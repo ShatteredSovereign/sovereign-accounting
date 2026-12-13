@@ -17,7 +17,7 @@ import { fromHex, sha256, toHex } from './hash.ts';
 import { readHead, walkChain } from './journal.ts';
 import { DOMAIN_TABLES, PRIMARY_KEYS, type DomainTable } from './schema.ts';
 import { verifySignoff } from './signing.ts';
-import { sourceFileStatus } from './source-docs.ts';
+import { sourceFileStatus, unreferencedSourceFiles } from './source-docs.ts';
 import { subjectContent } from './subjects.ts';
 import { big, bytes, bytesOrNull, num, str, Store, type Row } from './store.ts';
 import { canonicalize, type Json } from './canonical.ts';
@@ -87,10 +87,31 @@ function replayAndCompare(store: Store, f: Findings): number {
       if (row) replayOne(scratch, row.event.seq, row.hash, row.event, row.payloadText, f);
     }
     for (const table of DOMAIN_TABLES) compareTable(store, scratch, table, f);
+    compareSchema(store, scratch, f);
   } finally {
     scratch.close();
   }
   return rows;
+}
+
+/**
+ * The live database must have exactly the tables, indexes, triggers and columns that this code
+ * creates. The scratch store is built by the same code, so any difference is an added, dropped or
+ * altered schema object: a removed append-only trigger, a new trigger that rewrites rows, an extra
+ * column. The rows would still be compared, but the schema decides what future writes do.
+ */
+function compareSchema(live: Store, scratch: Store, f: Findings): void {
+  const sql = "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY type, name";
+  const describe = (s: Store): Map<string, string> => new Map(s.all(sql).map((r) => [`${str(r.type)} ${str(r.name)}`, `${str(r.tbl_name)}|${r.sql === null ? '' : str(r.sql)}`]));
+  const a = describe(live);
+  const b = describe(scratch);
+  for (const [key, text] of a) {
+    if (!b.has(key)) f.add({ code: 'SCHEMA_CHANGED', ref: key, message: `${key} exists in the file but is not part of this schema` });
+    else if (b.get(key) !== text) f.add({ code: 'SCHEMA_CHANGED', ref: key, message: `${key} was altered; it differs from what this version creates` });
+  }
+  for (const key of b.keys()) {
+    if (!a.has(key)) f.add({ code: 'SCHEMA_CHANGED', ref: key, message: `${key} is missing from the file (dropped?)` });
+  }
 }
 
 function replayOne(scratch: Store, seq: number, hash: Buffer, e: { ts: string; actorId: number; type: string; ref: string; payload: Json }, payloadText: string, f: Findings): void {
@@ -250,7 +271,9 @@ function checkTotals(store: Store, f: Findings): void {
 }
 
 function checkSourceFiles(store: Store, booksDir: string, f: Findings): void {
+  const known = new Set<string>();
   for (const r of store.stmt('SELECT display_no, stored_path, sha256 FROM source_docs ORDER BY id').iterate()) {
+    known.add(str(r.stored_path));
     const ref = `src:${str(r.display_no)}`;
     let status: string;
     try {
@@ -261,6 +284,9 @@ function checkSourceFiles(store: Store, booksDir: string, f: Findings): void {
     }
     if (status === 'missing') f.add({ code: 'SOURCE_MISSING', ref, message: `${ref} file is missing from sources/` });
     if (status === 'changed') f.add({ code: 'SOURCE_CHANGED', ref, message: `${ref} file no longer matches the hash recorded when it was received` });
+  }
+  for (const stray of unreferencedSourceFiles(booksDir, known)) {
+    f.warn({ code: 'SOURCE_UNREFERENCED', ref: stray, message: `${stray} is in the evidence folder but no source document refers to it` });
   }
 }
 

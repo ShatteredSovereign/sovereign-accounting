@@ -6,14 +6,14 @@ sovereign-accounting is tamper-evident, not tamper-proof. It makes changes visib
 
 1. **Append-only tables.** Database triggers refuse UPDATE and DELETE on every table, including the journal and the migration record. Corrections are new rows.
 2. **Hash-chained journal.** Each journal row's hash covers the previous row's hash and the row's canonical JSON (RFC 8785). A trigger refuses a row that does not extend the chain in order.
-3. **Replay.** `verify` replays the journal into an empty scratch database with the same code that wrote the live tables, and compares every table row by row.
+3. **Replay.** `verify` replays the journal into an empty scratch database with the same code that wrote the live tables, and compares every table row by row. It also compares the schema (tables, indexes, triggers, columns) with the one that code creates.
 4. **Rules.** Each entry must balance and be backed by a human approver sign-off whose content hash matches the proposal. Each sign-off must sit on the chain head it claims. The trial balance must net to zero. Foreign keys must hold.
 5. **Content-bound sign-offs.** A sign-off stores the sha-256 of exactly what was signed. Signing refuses if the content changed between showing it and signing it.
 6. **Optional ed25519 keys.** A person can register a public key; their sign-offs then carry a signature over the content hash and chain head. The private key never enters the books.
-7. **Source files.** Stored read-only under a name derived from their hash; `verify` re-hashes each one.
+7. **Source files.** Stored read-only under a name derived from their hash; `verify` re-hashes each one and warns about any file in `sources/` that no source document refers to.
 8. **External head.** `sa verify --head <hash>` checks that a head hash you kept somewhere else is still in the chain.
 
-## Red-team results (someone drops every trigger and edits the file directly)
+## Red-team results (someone drops the triggers and edits the file directly)
 
 | Attack | Result |
 |---|---|
@@ -28,6 +28,8 @@ sovereign-accounting is tamper-evident, not tamper-proof. It makes changes visib
 | Write a float (`1000.00`) into a payload amount | Detected: `PAYLOAD_NOT_CANONICAL`, `CHAIN_HASH` |
 | Corrupt a payload so it is not JSON | Detected: `PAYLOAD_NOT_JSON` |
 | Change a proposal after it was signed | Detected: `SIGNOFF_INVALID`, `ENTRY_NOT_APPROVED` |
+| Drop an append-only trigger, add a trigger, add a column or add a table | Detected: `SCHEMA_CHANGED` (dropping triggers, editing, then recreating them exactly leaves no trace beyond the row checks above) |
+| Add an unknown file under `sources/` | Reported as a warning: `SOURCE_UNREFERENCED` |
 | Replace or delete a stored source file | Detected: `SOURCE_CHANGED`, `SOURCE_MISSING` |
 | Point a stored path outside the books folder | Refused and reported: `SOURCE_PATH`; the path is never followed |
 | Zero out a key signature | Detected: `SIGNATURE_INVALID` |
@@ -41,7 +43,8 @@ Input-side checks that hold: amounts must be bigint cents or strictly formatted 
 ## Honest limits
 
 - **Whole-file rewrite.** Anyone who can write the file can rebuild a consistent history. Keep the head hash somewhere you control (the CLI prints it after `sa verify`) and check it later with `--head`. Later phases write the head into every sign-off and export manifest.
-- **Identity is not authenticated.** The core trusts the actor name it is given. `sa sign` requires a person to type a confirmation in a terminal, which stops scripts and most agents, but an agent with a shell inside a person's open terminal could still type it. Key signing with a key the agent cannot read closes most of that gap.
+- **Identity is not authenticated.** The core trusts the actor name it is given. Code that can call the library can register a new human actor and sign as them; the human-only rule separates registered agents from registered humans, it does not prove who is at the keyboard. `sa sign` requires a person to type a confirmation in a terminal, which stops scripts and most agents, but an agent with a shell inside a person's open terminal could still type it. Key signing with a key the agent cannot read closes most of that gap.
+- **The migration record's timestamp** (`applied_at`) is not covered by replay; the migration's hash is checked every time the file opens.
 - **Quotes in PDFs and images are not checked yet.** They are recorded with `quoteChecked: false` until text extraction arrives in P1.
 - **Disk encryption and backups** are the user's job. Back up `books.sqlite` and `sources/` together.
 - **No independent security review** has been done.

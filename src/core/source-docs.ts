@@ -6,7 +6,7 @@
  * and it is marked read-only. The database keeps only the hash and the relative path, so a books
  * folder can be moved or zipped as a whole. `verify` re-hashes every stored copy.
  */
-import { chmodSync, copyFileSync, existsSync, mkdirSync, openSync, readSync, closeSync, readFileSync, renameSync, unlinkSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readSync, closeSync, readFileSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fail } from './errors.ts';
 import { hashFile, toHex } from './hash.ts';
@@ -72,6 +72,24 @@ export function sourceFileStatus(booksDir: string, storedPath: string, expected:
   const full = resolveStoredPath(booksDir, storedPath);
   if (!existsSync(full)) return 'missing';
   return hashFile(full).sha256.equals(expected) ? 'ok' : 'changed';
+}
+
+/**
+ * Files under sources/ that the books do not know about, as stored paths. A stray file is harmless
+ * to the numbers, but it means someone wrote into the evidence folder, so verify reports it.
+ */
+export function unreferencedSourceFiles(booksDir: string, known: ReadonlySet<string>): string[] {
+  const root = resolve(booksDir, 'sources');
+  const found: string[] = [];
+  const walk = (dir: string, prefix: string): void => {
+    for (const name of readdirSync(dir)) {
+      const stored = `${prefix}/${name}`;
+      if (lstatSync(resolve(dir, name)).isDirectory()) walk(resolve(dir, name), stored);
+      else if (!known.has(stored)) found.push(stored);
+    }
+  };
+  if (existsSync(root) && lstatSync(root).isDirectory()) walk(root, 'sources');
+  return found.sort();
 }
 
 function safeExtension(filePath: string): string {

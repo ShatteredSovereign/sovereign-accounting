@@ -60,13 +60,18 @@ export function postVia(books: Books, draft: Parameters<Books['propose']>[0]): n
   return books.post(p.id, 'alex').number;
 }
 
-/** Open the file directly with every trigger removed, the way an attacker with file access would. */
-export function tamper(path: string, fn: (db: DatabaseSync) => void): void {
+/**
+ * Open the file directly with every trigger removed, the way an attacker with file access would.
+ * By default the triggers are put back exactly as they were afterwards, which models a careful
+ * attacker and keeps the schema check quiet; pass leaveTriggersDropped to test that check.
+ */
+export function tamper(path: string, fn: (db: DatabaseSync) => void, options: { leaveTriggersDropped?: boolean } = {}): void {
   const db = new DatabaseSync(path);
-  const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all();
+  const triggers = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").all();
   for (const t of triggers) db.exec(`DROP TRIGGER "${String(t.name)}"`);
   db.exec('PRAGMA foreign_keys = OFF');
   fn(db);
+  if (options.leaveTriggersDropped !== true) for (const t of triggers) db.exec(String(t.sql));
   db.close();
 }
 

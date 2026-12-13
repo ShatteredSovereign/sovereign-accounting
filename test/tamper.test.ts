@@ -5,7 +5,7 @@
  */
 import { strict as assert } from 'node:assert';
 import { generateKeyPairSync } from 'node:crypto';
-import { chmodSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
@@ -142,6 +142,35 @@ describe('red team: direct edits are detected', () => {
     has(verifyCodes(fx), 'SOURCE_CHANGED');
     unlinkSync(stored);
     has(verifyCodes(fx), 'SOURCE_MISSING');
+  });
+
+  it('a stray file in the evidence folder is reported as a warning, not an error', () => {
+    const fx = fixture();
+    mkdirSync(join(fx.dir, 'sources', 'zz'), { recursive: true });
+    writeFileSync(join(fx.dir, 'sources', 'zz', 'extra.csv'), 'hello');
+    const b = fx.reopen();
+    const report = b.verify();
+    b.close();
+    assert.ok(report.ok);
+    assert.deepEqual(report.warnings.map((w) => [w.code, w.ref]), [['SOURCE_UNREFERENCED', 'sources/zz/extra.csv']]);
+  });
+
+  it('a changed schema is detected: dropped trigger, added trigger, added column, added table', () => {
+    const dropped = fixture();
+    tamper(dropped.path, () => undefined, { leaveTriggersDropped: true });
+    has(verifyCodes(dropped), 'SCHEMA_CHANGED');
+
+    const trig = fixture();
+    tamper(trig.path, (db) => db.exec("CREATE TRIGGER sneaky AFTER INSERT ON lines BEGIN UPDATE lines SET memo = 'x' WHERE id = NEW.id; END"));
+    has(verifyCodes(trig), 'SCHEMA_CHANGED');
+
+    const col = fixture();
+    tamper(col.path, (db) => db.exec('ALTER TABLE journal ADD COLUMN hacked TEXT'));
+    has(verifyCodes(col), 'SCHEMA_CHANGED');
+
+    const tbl = fixture();
+    tamper(tbl.path, (db) => db.exec('CREATE TABLE notes (x TEXT)'));
+    has(verifyCodes(tbl), 'SCHEMA_CHANGED');
   });
 
   it('a stored path pointed outside the books folder is refused, not followed', () => {
