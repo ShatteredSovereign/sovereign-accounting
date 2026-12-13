@@ -2,6 +2,7 @@
 // taken in with accounts so every row becomes a proposed entry. Prints parse and intake time per
 // size, rows per second (to spot anything quadratic), verify time and peak memory.
 // Usage: node --expose-gc scripts/stress-intake.mjs [maxRows]
+import { Buffer } from 'node:buffer';
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
