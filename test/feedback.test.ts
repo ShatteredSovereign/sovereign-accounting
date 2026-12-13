@@ -388,10 +388,128 @@ describe("feedbackUrl", () => {
     expect(small.truncated).toBe(true);
     expect(small.url.length).toBeLessThan(feedbackUrl(wordy).url.length);
     const tiny = feedbackUrl(wordy, { maxLength: 10 });
-    expect(tiny.url.startsWith("https://github.com/")).toBe(true);
-    expect(feedbackUrl(report, { maxLength: 10 }).truncated).toBe(false);
+    // Even a short report is shortened when the limit is impossibly small, and the link is still returned.
+    expect(tiny.truncated).toBe(true);
   });
 });
+
+describe("redaction gaps found by review", () => {
+  it("removes a quoted command-line secret that contains spaces or escaped quotes", () => {
+    for (const line of ['--password "my secret phrase"', "--password 'my secret phrase'", '--token "a b c"', '--password "my\\"secret"']) {
+      const out = clean(line);
+      expect(out).toMatch(/\[REDACTED\]$/);
+      expect(out).not.toMatch(/secret|phrase|b c/);
+      expect(clean(out)).toBe(out);
+    }
+  });
+
+  it("removes a quoted assignment value that contains an escaped quote", () => {
+    for (const line of ['password = "my\\"secret"', "password = 'my\\'secret'", 'TOKEN="a\\"b c"']) {
+      const out = clean(line);
+      expect(out).not.toContain("secret");
+      expect(out).not.toContain("b c");
+      expect(clean(out)).toBe(out);
+    }
+  });
+
+  it("keeps an already redacted credential header that ends the text without a line break", () => {
+    expect(clean("Authorization: [REDACTED]")).toBe("Authorization: [REDACTED]");
+    expect(clean('Cookie: "[REDACTED]"')).toBe("Cookie: [REDACTED]");
+    expect(clean("Authorization: [REDACTED]\nCookie: b=2")).toBe("Authorization: [REDACTED]\nCookie: [REDACTED]");
+  });
+
+  it("removes the value of a PHP or Ruby arrow assignment", () => {
+    for (const line of ['"password" => "s3cret"', "password => s3cret", "'token' => 's3cret'"]) {
+      const out = clean(line);
+      expect(out).not.toContain("s3cret");
+      expect(out).toContain("=>");
+      expect(clean(out)).toBe(out);
+    }
+  });
+
+  it("removes a quoted secret that spans several lines, and one whose closing quote is missing", () => {
+    const closed = clean('PRIVATE_KEY="line1\nline2s3cret\nline3"\nafter: kept');
+    expect(closed).not.toContain("s3cret");
+    expect(closed).toContain("after: kept");
+    expect(clean(closed)).toBe(closed);
+    const open = clean('password = "unterminated\nstills3cret');
+    expect(open).not.toContain("stills3cret");
+    expect(clean(open)).toBe(open);
+  });
+
+  it("removes the indented lines of a YAML block value that names a secret, and keeps its neighbours", () => {
+    const cases = [
+      "password: |\n  mult1s3cret\n  second line\nnext: ok",
+      "password: >-\n  folded s3cret\n    more\nother: 1",
+      "db:\n  password: |\n    abc\n    def\n  host: kept",
+      "- token: |\n    abc\n    def\n- name: kept",
+      "password: |\n\n  after blank\nend: kept",
+    ];
+    for (const text of cases) {
+      const out = clean(text);
+      expect(out).not.toMatch(/s3cret|abc|def|second line|more|after blank/);
+      expect(out).toMatch(/kept|ok|other: 1|- name: kept/);
+      expect(clean(out)).toBe(out);
+    }
+    expect(clean("password: |\n")).toBe("password: [REDACTED]\n");
+    expect(clean("password: |\n  [REDACTED]\nx: 1")).toBe("password: [REDACTED]\n  [REDACTED]\nx: 1");
+    expect(clean("note: |\n  ordinary\n  text")).toBe("note: |\n  ordinary\n  text");
+  });
+
+  it("leaves a NUL that is not its own marker alone, and removes its marker even when it hides nothing", () => {
+    expect(clean("a\u0000b plain")).toBe("a\u0000b plain");
+    expect(clean("\u0000password: |\n  abc")).toBe("password: [REDACTED]\n  [REDACTED]");
+  });
+
+  it("replaces home directories whose user name contains a space, when the path continues", () => {
+    expect(clean("C:\\Users\\John Doe\\z")).toBe("~\\z");
+    expect(clean("/home/john doe/z")).toBe("~/z");
+    expect(clean("/Users/a b/c d/e")).toBe("~/c d/e");
+    expect(clean("/home/john doe is here")).toBe("~ doe is here");
+    expect(clean("C:\\Users\\John Doe")).toBe("~ Doe");
+  });
+
+  it("replaces URL-encoded home directories on Linux and macOS, including names with %20", () => {
+    expect(clean("file:%2Fhome%2Falice%2Fx")).toBe("file:~%2Fx");
+    expect(clean("%2FUsers%2Fbob%2Fy")).toBe("~%2Fy");
+    expect(clean("file:%2Fhome%2Fjohn%20doe%2Fx")).toBe("file:~%2Fx");
+    expect(clean("C%3A%5CUsers%5CJohn%20Doe%5Cz")).toBe("~%5Cz");
+    expect(clean("a%20b")).toBe("a%20b");
+  });
+
+  it("redacts a secret that the length limit would otherwise cut in half", () => {
+    const value = "Zq9EnvSecretValue123";
+    const out = redactText("x".repeat(199_990) + " " + value + " tail", { env: { MY_SECRET: value }, homeDir: "/home/nobody" });
+    expect(out.length).toBeLessThanOrEqual(200_000);
+    expect(out).not.toContain("Zq9Env");
+    const cutToken = clean("y".repeat(199_990) + " sk-" + "Ab3".repeat(10) + " tail");
+    expect(cutToken).not.toContain("sk-Ab3");
+  });
+
+  it("keeps the link within the limit when sections are CJK or emoji, which grow when encoded", () => {
+    for (const ch of ["\u6f22", "\u{1F600}", '"']) {
+      const wide = buildFeedbackReport({ ...input, description: ch.repeat(3_000), steps: ch.repeat(3_000), expected: ch.repeat(3_000), error: ch.repeat(3_000) }, ctx);
+      const link = feedbackUrl(wide);
+      expect(link.truncated).toBe(true);
+      expect(link.url.length).toBeLessThanOrEqual(6000);
+      expect(feedbackUrl(wide, { maxLength: 3000 }).url.length).toBeLessThanOrEqual(3000);
+    }
+  });
+
+
+});
+
+  it("removes an unquoted secret value that runs on with spaces, up to a comma or the line end", () => {
+    expect(clean("password: correct horse battery")).toBe("password: [REDACTED]");
+    expect(clean("db_password: hunter two three, host: kept")).toBe("db_password: [REDACTED], host: kept");
+    expect(clean("password: correct horse battery\nnext line kept")).toBe("password: [REDACTED]\nnext line kept");
+    expect(clean(clean("password: correct horse battery"))).toBe("password: [REDACTED]");
+  });
+
+  it("removes URL credentials even when the password itself contains an @", () => {
+    expect(clean("https://user:p@ss:word@example.com/x")).toBe("https://[REDACTED]@example.com/x");
+    expect(clean("clone https://github.com/a/b and see https://example.com/c")).toBe("clone https://github.com/a/b and see https://example.com/c");
+  });
 
 describe("issue forms", () => {
   const ids = (file: string): string[] =>

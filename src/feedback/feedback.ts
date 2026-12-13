@@ -123,7 +123,6 @@ const MAX_TITLE_CHARS = 120;
 const DEFAULT_OWNER = "ShatteredSovereign";
 const DEFAULT_MAX_URL = 6000;
 const TRUNCATION_NOTE = "\n[shortened to fit the link]";
-const MIN_FIELD_CHARS = 200;
 
 const TEMPLATES: Readonly<Record<FeedbackKind, string>> = {
   bug: "bug_report.yml",
@@ -163,7 +162,7 @@ const SECRET_NAME =
   "(?:api[_-]?key|access[_-]?key|secret|token|passw(?:or)?d|pwd|credential|private[_-]?key|authorization|session[_-]?id|signature|cookie)";
 
 const ASSIGNMENT = new RegExp(
-  "(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*[:=]\\s*)(\"[^\"\\r\\n]*\"|'[^'\\r\\n]*'|[^\\s,;&\"'})\\]]+)",
+  "(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*(?:[:=](?!>)|=>)\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|[^\\s,;&\"'})\\]]+)",
   "gi",
 );
 
@@ -221,8 +220,22 @@ function redactLongRun(match: string): string {
   return looksRandom(match.replace(/=+$/, "")) ? "[REDACTED:secret]" : match;
 }
 
+/** Hide the words that follow an already hidden unquoted secret value on the same line. */
+function redactRestOfValue(_match: string, head: string, mark: string): string {
+  return head + mark;
+}
+
 function redactFlag(match: string, head: string, value: string): string {
   return alreadyRedacted(value) ? match : head + MARK;
+}
+
+/**
+ * Hide everything after a credential header name, to the end of the line. A value cut off by the
+ * length limit has lost its line end, so then the value itself decides whether it was already hidden.
+ */
+function redactHeader(match: string, name: string, sep: string, lineEnd: string): string {
+  const hidden = lineEnd === "" ? alreadyRedacted(match.slice(name.length + sep.length).replace(/^["']?/, "")) : lineEnd === MARK;
+  return hidden ? match : name + sep + MARK + lineEnd;
 }
 
 const RULES: readonly Rule[] = [
@@ -233,25 +246,82 @@ const RULES: readonly Rule[] = [
     pattern: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
     replace: "[REDACTED:private-key]",
   },
-  { pattern: /:\/\/[^\s/@]+@/g, replace: "://" + MARK + "@" },
+  { pattern: /:\/\/[^\s/]*@/g, replace: "://" + MARK + "@" },
   {
-    pattern: /\b(authorization|proxy-authorization|x-api-key|api-key|x-auth-token|set-cookie|cookie)(["']?\s*[:=]\s*)["']?[^\r\n]*/gi,
-    replace: (_match: string, name: string, sep: string): string => name + sep + MARK,
+    pattern: /\b(authorization|proxy-authorization|x-api-key|api-key|x-auth-token|set-cookie|cookie)(["']?\s*[:=]\s*)["']?[^\r\n]*(\r?\n|$)/gi,
+    replace: redactHeader,
   },
   { pattern: /\b(bearer)[ \t]+([A-Za-z0-9._~+/=-]{8,})/gi, replace: redactBearer },
   { pattern: KNOWN_TOKEN, replace: MARK },
+  // A YAML block value ("password: |") continues on the indented lines below it.
+  {
+    pattern: new RegExp("^([ \\t]*(?:-[ \\t]+)?)([\"']?" + SECRET_NAME + "[A-Za-z0-9_.-]*[\"']?[ \\t]*:[ \\t]*[|>][-+]?[ \\t]*)\\r?$", "gim"),
+    replace: markBlockHeader,
+  },
+  // A quoted secret whose closing quote is missing: hide the rest rather than guess where it ends.
+  {
+    pattern: new RegExp("(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*(?:[:=](?!>)|=>)\\s*)(\"[^\"]*|'[^']*)$", "gi"),
+    replace: redactAssignment,
+  },
   { pattern: ASSIGNMENT, replace: redactAssignment },
-  { pattern: /(--?(?:api[_-]?key|access[_-]?key|token|secret|passw(?:or)?d|pwd)[A-Za-z0-9_-]{0,20}[ \t]+)(?!-)(\S+)/gi, replace: redactFlag },
+  // An unquoted secret value can run on with spaces ("password: correct horse"): hide the rest of the line.
+  {
+    pattern: new RegExp("(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*(?:[:=](?!>)|=>)\\s*)(\\[REDACTED[^\\]\\r\\n]*\\])[ \\t]+(?![,;&\\r\\n])[^\\r\\n,;&]+", "gi"),
+    replace: redactRestOfValue,
+  },
+  { pattern: /(--?(?:api[_-]?key|access[_-]?key|token|secret|passw(?:or)?d|pwd)[A-Za-z0-9_-]{0,20}[ \t]+)(?!-)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S+)/gi, replace: redactFlag },
   { pattern: /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, replace: "[REDACTED:email]" },
   // Home directories: Windows (also escaped or URL-encoded), macOS, Linux.
-  { pattern: /(?:[A-Za-z]:)?[\\/]+(?:Users|home)[\\/]+[^\\/\s"'<>:*?|,;()[\]{}]+/gi, replace: "~" },
-  { pattern: /[A-Za-z]%3A(?:%5C|%2F)+(?:Users|home)(?:%5C|%2F)+[^%\s"'&]+/gi, replace: "~" },
+  { pattern: /(?:[A-Za-z]:)?[\\/]+(?:Users|home)[\\/]+[^\\/\s"'<>:*?|,;()[\]{}]+(?: [^\\/\s"'<>:*?|,;()[\]{}]+(?=[\\/]))*/gi, replace: "~" },
+  { pattern: /(?:[A-Za-z]%3A)?(?:%5C|%2F)+(?:Users|home)(?:%5C|%2F)+[^%\s"'&]+(?:%20[^%\s"'&]+(?=(?:%5C|%2F)))*/gi, replace: "~" },
   { pattern: /(?<![A-Za-z0-9_.-])\/root(?![A-Za-z0-9_.-])/g, replace: "~" },
   { pattern: /(?<![A-Za-z0-9])[0-9a-fA-F]{32,}(?![A-Za-z0-9])/g, replace: "[REDACTED:hex]" },
   { pattern: /(?<![A-Za-z0-9+/_=-])[A-Za-z0-9+/_-]{40,}={0,2}/g, replace: redactLongRun },
   { pattern: /^([ \t]*(?:export[ \t]+|set[ \t]+)?)([A-Z][A-Z0-9_]{2,})=(.*)$/gm, replace: redactEnvLine },
-  { pattern: /(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]{2,}=)("[^"\r\n]*"|'[^'\r\n]*'|\S*)/g, replace: redactEnvAssignment },
+  { pattern: /(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]{2,}=)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S*)/g, replace: redactEnvAssignment },
 ];
+
+/**
+ * Mark the header of a YAML block value that names a secret. The indented lines under it are hidden
+ * by {@link redactBlocks}; the marker is removed again at the end of {@link redactText}.
+ */
+function markBlockHeader(_match: string, indent: string, head: string): string {
+  return indent + BLOCK_MARK + head;
+}
+
+/** Temporary marker on a block header whose indented lines must be hidden. */
+const BLOCK_MARK = "\u0000";
+
+/** Hide the lines indented under each marked YAML block header, then drop the markers. */
+function redactBlocks(text: string): string {
+  if (!text.includes(BLOCK_MARK)) return text;
+  const markedLines = new Set<number>();
+  const lines = text.split("\n").map((line, index) => {
+    const at = line.search(/\S/);
+    const dash = /^(?:-[ \t]+)/.exec(line.slice(Math.max(at, 0)));
+    const spot = Math.max(at, 0) + (dash === null ? 0 : dash[0].length);
+    if (at >= 0 && line.startsWith(BLOCK_MARK, spot)) {
+      markedLines.add(index);
+      return line.slice(0, spot) + line.slice(spot + BLOCK_MARK.length);
+    }
+    return line;
+  });
+  const out: string[] = [];
+  let hideDeeperThan: number | undefined;
+  lines.forEach((clean, index) => {
+    const marked = markedLines.has(index);
+    const indent = clean.length - clean.trimStart().length;
+    if (hideDeeperThan !== undefined && clean.trim() !== "" && indent <= hideDeeperThan) hideDeeperThan = undefined;
+    if (hideDeeperThan !== undefined) {
+      if (clean.trim() !== "" && !clean.includes(MARK)) out.push(clean.slice(0, indent) + MARK);
+      else out.push(clean);
+    } else {
+      out.push(clean);
+    }
+    if (marked) hideDeeperThan = indent;
+  });
+  return out.join("\n");
+}
 
 /** Escape text for use inside a regular expression. */
 function escapeRegExp(text: string): string {
@@ -298,14 +368,16 @@ function replaceEnvValues(text: string, env: Readonly<Record<string, string | un
 export function redactText(text: string, options: RedactOptions = {}): string {
   const env = options.env ?? process.env;
   const homeDir = options.homeDir ?? homedir();
-  let result = text.length > MAX_INPUT_CHARS ? text.slice(0, MAX_INPUT_CHARS) : text;
-  result = replaceEnvValues(result, env);
+  // Redact first and cut afterwards: a cut made first could split a secret so that no rule matches it.
+  let result = replaceEnvValues(text, env);
   result = replaceHome(result, homeDir);
   // Books folders go first: the long-random-string rule could otherwise eat part of a folder name
   // (a random-looking temp folder plus the next word) and leave the rest of a client name behind.
   result = redactBooksPaths(result);
   for (const rule of RULES) result = result.replace(rule.pattern, rule.replace as Replacer);
-  return redactFinancial(result);
+  result = redactBlocks(result);
+  result = redactFinancial(result);
+  return result.length > MAX_INPUT_CHARS ? cut(result, MAX_INPUT_CHARS) : result;
 }
 
 /** Message and stack of an Error, or the text as given. */
@@ -403,20 +475,32 @@ function buildUrl(report: FeedbackReport, fields: readonly FeedbackField[]): str
   return "https://github.com/" + report.owner + "/" + report.repo + "/issues/new?" + query;
 }
 
-/** Shorten the longest section by a fifth, keeping the start. Returns false when nothing can be shortened. */
+/** Encoded length of a value inside the link. */
+function encodedLength(value: string): number {
+  return encodeURIComponent(value).length;
+}
+
+/**
+ * Shorten the section that takes the most room in the link by a fifth, keeping the start.
+ * Returns false when nothing can be shortened. A section is never replaced by something
+ * that takes more room, so the loop that calls this always ends.
+ */
 function shortenLongest(fields: FeedbackField[]): boolean {
   let longest = -1;
-  let size = MIN_FIELD_CHARS;
+  let size = 0;
   fields.forEach((field, index) => {
-    if (field.value.length > size) {
-      size = field.value.length;
+    const base = field.value.endsWith(TRUNCATION_NOTE) ? field.value.slice(0, -TRUNCATION_NOTE.length) : field.value;
+    const encoded = encodedLength(field.value);
+    if (base.length > 0 && encoded > size && encoded > encodedLength(TRUNCATION_NOTE)) {
+      size = encoded;
       longest = index;
     }
   });
   const field = fields[longest];
   if (field === undefined) return false;
-  const base = field.value.replace(TRUNCATION_NOTE, "");
-  fields[longest] = { ...field, value: cut(base, Math.floor(base.length * 0.8)) + TRUNCATION_NOTE };
+  const base = field.value.endsWith(TRUNCATION_NOTE) ? field.value.slice(0, -TRUNCATION_NOTE.length) : field.value;
+  const shorter = cut(base, Math.floor(base.length * 0.8)) + TRUNCATION_NOTE;
+  fields[longest] = { ...field, value: encodedLength(shorter) < encodedLength(field.value) ? shorter : TRUNCATION_NOTE };
   return true;
 }
 
