@@ -178,6 +178,21 @@ Every command takes `--books FILE` and `--json`. References look like `proposal:
 
 Exit codes: 0 success, 1 refused or verify failed, 2 usage error.
 
+## Report a bug or request a feature
+
+```sh
+npx sa feedback
+```
+
+The command asks a few short questions (bug or feature, a title, what happened), drafts the report, and opens a pre-filled GitHub issue in your browser. Nothing is sent: you review the draft and submit it yourself. You can also give the answers directly:
+
+```sh
+npx sa feedback --bug --title "Intake skips a file" --message "The file is listed as skipped" --steps "sa intake drop --as me" --error-file intake.log --no-open
+npx sa feedback --feature --title "Add a CSV export" --message "I want proposals in a spreadsheet" --no-open
+```
+
+Home folders, e-mail addresses, keys, tokens, bank statement rows, account and routing numbers, amounts of money and the folders your books live in are removed from the draft. The books are never opened. Read the draft before you submit it anyway. `--out FILE` saves the full text, which helps when a long report had to be shortened to fit the link. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Using the core from code
 
 ```js

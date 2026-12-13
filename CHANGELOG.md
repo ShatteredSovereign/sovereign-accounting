@@ -2,6 +2,14 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+### Built-in feedback
+
+Added
+- `sa feedback`: drafts a bug report or feature request and opens a pre-filled GitHub issue that you review and submit yourself. No token, server or telemetry. Options: `--bug`, `--feature`, `--title`, `--message`, `--steps`, `--expected`, `--actual`, `--proposal`, `--alternatives`, `--error`, `--error-file`, `--out`, `--no-open`, `--gh` (creates the issue with the gh tool only after you confirm, or with `--yes`).
+- Redaction before anything is shown: home folders become `~`; e-mail addresses, API keys and tokens, Bearer and authorization headers, long secrets and environment-variable values are replaced. For bookkeeping, it also removes whole bank and card statement rows and headers (including records that run over two lines), account, routing, card, IBAN and tax-id numbers, amounts of money, and the folders a books file sits in. An attached books database is replaced by a marker. The books are never opened.
+- The link is kept to 6,000 characters; longer reports are shortened in the link and printed in full.
+- GitHub issue forms for bugs and feature requests.
+
 ### P1, first slice: intake
 
 Added
