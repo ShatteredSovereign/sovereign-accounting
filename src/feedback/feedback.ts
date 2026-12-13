@@ -14,7 +14,7 @@
  */
 
 import { arch, homedir, platform, release } from "node:os";
-import { redactFinancial } from "./financial.ts";
+import { redactBooksPaths, redactFinancial } from "./financial.ts";
 
 /** What the report is about. */
 export type FeedbackKind = "bug" | "feature";
@@ -301,6 +301,9 @@ export function redactText(text: string, options: RedactOptions = {}): string {
   let result = text.length > MAX_INPUT_CHARS ? text.slice(0, MAX_INPUT_CHARS) : text;
   result = replaceEnvValues(result, env);
   result = replaceHome(result, homeDir);
+  // Books folders go first: the long-random-string rule could otherwise eat part of a folder name
+  // (a random-looking temp folder plus the next word) and leave the rest of a client name behind.
+  result = redactBooksPaths(result);
   for (const rule of RULES) result = result.replace(rule.pattern, rule.replace as Replacer);
   return redactFinancial(result);
 }

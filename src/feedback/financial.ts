@@ -104,7 +104,7 @@ function spaceBelongsToPath(text: string, segStart: number, i: number): number {
   return j === segStart || !(before.includes('/') || before.includes('\\')) ? -1 : j;
 }
 
-function redactBooksPaths(text: string): string {
+export function redactBooksPaths(text: string): string {
   let out = '';
   let copied = 0;
   // Where the backward scan may start: moves past every file name seen, replaced or not.

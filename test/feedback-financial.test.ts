@@ -136,3 +136,11 @@ describe('financial redaction: whole reports', () => {
     assert.ok(Date.now() - started < 15_000, 'too slow');
   });
 });
+
+describe('financial redaction: books path beside a random-looking folder', () => {
+  it('removes the whole client folder even when an earlier folder name looks like a random secret', () => {
+    const out = clean('refused: cannot open /tmp/sa-fb-play-Qx7Zk2pLm9/my-books/clients/Zeta Holdings LLC/books.sqlite');
+    assert.ok(!out.includes('Holdings') && !out.includes('Zeta'), out);
+    assert.ok(out.includes('[REDACTED:books-path]/books.sqlite'), out);
+  });
+});
