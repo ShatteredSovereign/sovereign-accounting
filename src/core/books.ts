@@ -14,12 +14,12 @@
 import type { KeyObject } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { Json } from './canonical.ts';
+import { canonicalize, type Json } from './canonical.ts';
 import { HASH_SHA256, SIG_ED25519, SIG_NONE, SIGNOFF_FORMAT } from './algorithms.ts';
 import { fail, SaError } from './errors.ts';
 import {
   applyEvent, nextId, type AccountClass, type AccountPayload, type ActorKind, type ActorPayload, type EntryContent,
-  type EntryKind, type EventType, type NormalSide, type PostedPayload, type ProposalPayload, type Provenance,
+  type EntryKind, type EventType, type ExtractionPayload, type NormalSide, type PostedPayload, type ProposalPayload, type Provenance,
   type SignoffPayload, type SignRole, type SourcePayload,
 } from './events.ts';
 import { toHex } from './hash.ts';
@@ -30,7 +30,7 @@ import { generalLedger, trialBalance, type LedgerAccount, type LedgerQuery, type
 import { rawPublicKey, signSignoff, type SignoffIds } from './signing.ts';
 import { readSourceText, storeSourceFile, TEXT_MEDIA_TYPES } from './source-docs.ts';
 import { subjectContent } from './subjects.ts';
-import { bytesOrNull, num, numOrNull, str, Store } from './store.ts';
+import { bytesOrNull, num, numOrNull, str, Store, type Row } from './store.ts';
 import * as v from './validate.ts';
 import { verifyBooks, type VerifyOptions, type VerifyReport } from './verify.ts';
 
@@ -50,6 +50,12 @@ export interface EntryDraft {
 }
 export interface Proposal { readonly id: number; readonly entry: EntryContent; readonly contentHash: string; readonly proposedBy: string; readonly postedAs: number | null }
 export interface Signoff { readonly id: number; readonly subject: string; readonly role: SignRole; readonly signer: string; readonly contentHash: string; readonly headHash: string; readonly signed: boolean }
+/** What an extractor read from a source document, and the proposals it produced. */
+export interface Extraction {
+  readonly id: number; readonly source: string; readonly extractor: string; readonly profile: string; readonly rowCount: number;
+  readonly proposals: { readonly first: number; readonly last: number } | null; readonly checks: Json;
+  readonly recordedBy: string; readonly recordedAt: string;
+}
 export interface PostedEntry { readonly number: number; readonly proposalId: number; readonly date: string; readonly kind: EntryKind; readonly memo: string; readonly totalCents: bigint }
 
 export interface BooksOptions {
@@ -67,6 +73,10 @@ export class Books {
   readonly dir: string;
   private readonly store: Store;
   private readonly clock: () => string;
+  /** Lines of the last text source a quote was checked against. Sources are content-addressed and
+   *  read-only, so the cache can only be stale if the file was tampered with, which verify reports;
+   *  it keeps proposing thousands of rows from one CSV linear instead of re-reading it per row. */
+  private quoteCache: { readonly storedPath: string; readonly lines: readonly string[] } | null = null;
 
   private constructor(path: string, store: Store, clock: () => string) {
     this.path = path;
@@ -210,6 +220,69 @@ export class Books {
 
   sources(): SourceDoc[] {
     return this.store.all('SELECT display_no FROM source_docs ORDER BY id').map((r) => this.source(str(r.display_no)));
+  }
+
+  /** The source document with exactly these bytes (sha-256 as hex), or null if the books do not have it. */
+  sourceBySha256(hex: string): SourceDoc | null {
+    if (!/^[0-9a-f]{64}$/.test(hex)) fail('INVALID_INPUT', 'sha256 must be 64 lowercase hex characters');
+    const r = this.store.get('SELECT display_no FROM source_docs WHERE sha256 = ?', Buffer.from(hex, 'hex'));
+    return r ? this.source(str(r.display_no)) : null;
+  }
+
+  /** Sources that arrived under this original file name (used to flag a possible revision). */
+  sourcesNamed(originalName: string): SourceDoc[] {
+    return this.store.all('SELECT display_no FROM source_docs WHERE original_name = ? ORDER BY id', originalName).map((r) => this.source(str(r.display_no)));
+  }
+
+  // ---- extractions --------------------------------------------------------------------------
+
+  /** Record what an extractor read from a source and which proposals it made. Any actor may record
+   *  one; it is evidence of work done, not a decision, so it needs no sign-off. */
+  recordExtraction(input: {
+    source: string; extractor: string; profile: string; rowCount: number;
+    proposals: { first: number; last: number } | null; checks: Json;
+  }, by: string): Extraction {
+    const extractor = v.text(input.extractor, 'extractor', 100);
+    const profile = v.text(input.profile, 'profile', 100);
+    if (!Number.isSafeInteger(input.rowCount) || input.rowCount < 0) fail('INVALID_INPUT', 'rowCount must be a whole number of 0 or more');
+    canonicalize(input.checks);
+    return this.store.tx(() => {
+      const actor = this.actorRow(by);
+      const src = this.source(input.source);
+      const range = input.proposals;
+      if (range !== null) {
+        if (!(range.first >= 1 && range.first <= range.last)) fail('INVALID_INPUT', 'proposal range must have first <= last');
+        for (const id of [range.first, range.last]) this.proposal(id);
+      }
+      const p: ExtractionPayload = {
+        id: nextId(this.store, 'extractions'), sourceDocId: src.id, extractor, profile, rowCount: input.rowCount,
+        firstProposalId: range?.first ?? null, lastProposalId: range?.last ?? null, checks: input.checks, recordedBy: actor.id,
+      };
+      this.record(actor.id, 'extraction.recorded', `src:${src.displayNo}`, p);
+      return this.extractionRow(p.id);
+    });
+  }
+
+  /** Extractions, oldest first; pass a source number (S-0001) for just that document. */
+  extractions(source?: string): Extraction[] {
+    const rows = source === undefined
+      ? this.store.all('SELECT id FROM extractions ORDER BY id')
+      : this.store.all('SELECT x.id FROM extractions x JOIN source_docs s ON s.id = x.source_doc_id WHERE s.display_no = ? ORDER BY x.id', source);
+    return rows.map((r) => this.extractionRow(num(r.id)));
+  }
+
+  private extractionRow(id: number): Extraction {
+    const r = this.store.get(
+      `SELECT x.*, s.display_no, a.handle, j.ts FROM extractions x JOIN source_docs s ON s.id = x.source_doc_id
+       JOIN actors a ON a.id = x.recorded_by JOIN journal j ON j.seq = x.journal_seq WHERE x.id = ?`, id,
+    ) as Row;
+    const first = numOrNull(r.first_proposal_id);
+    const last = numOrNull(r.last_proposal_id);
+    return {
+      id, source: str(r.display_no), extractor: str(r.extractor), profile: str(r.profile), rowCount: num(r.row_count),
+      proposals: first === null || last === null ? null : { first, last }, checks: JSON.parse(str(r.checks)) as Json,
+      recordedBy: str(r.handle), recordedAt: str(r.ts),
+    };
   }
 
   // ---- proposals, sign-offs, posting --------------------------------------------------------
@@ -442,8 +515,11 @@ export class Books {
   /** For text sources the quote must really be there, on the cited line if one is given. PDF and
    *  image quotes cannot be checked until text extraction arrives, and are recorded as unchecked. */
   private checkQuote(storedPath: string, line: number | null, quote: string, label: string): void {
-    const content = readSourceText(this.dir, storedPath).normalize('NFC');
-    const haystack = line === null ? content : content.split(/\r?\n/)[line - 1];
+    if (this.quoteCache?.storedPath !== storedPath) {
+      this.quoteCache = { storedPath, lines: readSourceText(this.dir, storedPath).normalize('NFC').split(/\r?\n/) };
+    }
+    const lines = this.quoteCache.lines;
+    const haystack = line === null ? lines.join('\n') : lines[line - 1];
     if (haystack?.includes(quote) !== true) {
       fail('INVALID_INPUT', `${label}: the quote does not appear ${line === null ? 'in the source' : `on line ${line} of the source`}`);
     }

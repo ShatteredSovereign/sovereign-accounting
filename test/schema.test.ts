@@ -10,7 +10,8 @@ describe('database-level rules (triggers and constraints)', () => {
   function raw() {
     const { books, path, src } = smallBooks();
     postVia(books, rentDraft(src));
-    books.propose(rentDraft(src), 'bot');
+    const open = books.propose(rentDraft(src), 'bot');
+    books.recordExtraction({ source: src, extractor: 'test@1', profile: 'generic', rowCount: 1, proposals: { first: open.id, last: open.id }, checks: {} }, 'bot');
     books.close();
     const db = new DatabaseSync(path);
     db.exec('PRAGMA foreign_keys = ON');

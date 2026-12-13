@@ -12,7 +12,10 @@
  */
 import { sha256, toHex } from './hash.ts';
 
-export const DOMAIN_TABLES = ['actors', 'accounts', 'source_docs', 'proposals', 'cites', 'signoffs', 'entries', 'lines'] as const;
+// The P0 list is frozen: migration 1's SQL (and so its recorded hash) is generated from it.
+const P0_DOMAIN_TABLES = ['actors', 'accounts', 'source_docs', 'proposals', 'cites', 'signoffs', 'entries', 'lines'] as const;
+const P1_DOMAIN_TABLES = ['extractions'] as const;
+export const DOMAIN_TABLES = [...P0_DOMAIN_TABLES, ...P1_DOMAIN_TABLES] as const;
 export type DomainTable = (typeof DOMAIN_TABLES)[number];
 
 /** Primary key columns per table, used to order rows when the journal is replayed and compared. */
@@ -25,6 +28,7 @@ export const PRIMARY_KEYS: Record<DomainTable, readonly string[]> = {
   signoffs: ['id'],
   entries: ['id'],
   lines: ['entry_id', 'line_no'],
+  extractions: ['id'],
 };
 
 const P0_TABLES = `
@@ -171,9 +175,34 @@ BEGIN SELECT RAISE(ABORT, '${table}: row must be written with its journal event'
 
 const P0_SQL =
   P0_TABLES +
-  ['journal', ...DOMAIN_TABLES].map(appendOnlyTriggers).join('') +
-  DOMAIN_TABLES.map(sameTransactionTrigger).join('') +
+  ['journal', ...P0_DOMAIN_TABLES].map(appendOnlyTriggers).join('') +
+  P0_DOMAIN_TABLES.map(sameTransactionTrigger).join('') +
   '\n';
+
+/**
+ * P1: what an extractor read out of a source document. One row per extraction run: which
+ * extractor and column profile, how many rows became proposals (and which ids), and the checks it
+ * ran on its own output as canonical JSON. A later re-read is a new row, never an edit.
+ */
+const P1_TABLES = `
+CREATE TABLE extractions(
+  id INTEGER PRIMARY KEY,
+  source_doc_id INTEGER NOT NULL REFERENCES source_docs(id),
+  extractor TEXT NOT NULL,
+  profile TEXT NOT NULL,
+  row_count INTEGER NOT NULL CHECK (row_count >= 0),
+  first_proposal_id INTEGER REFERENCES proposals(id),
+  last_proposal_id INTEGER REFERENCES proposals(id),
+  checks TEXT NOT NULL,
+  recorded_by INTEGER NOT NULL REFERENCES actors(id),
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq),
+  CHECK ((first_proposal_id IS NULL) = (last_proposal_id IS NULL))
+) STRICT;
+
+CREATE INDEX extractions_by_source ON extractions(source_doc_id);
+`;
+
+const P1_SQL = P1_TABLES + P1_DOMAIN_TABLES.map(appendOnlyTriggers).join('') + P1_DOMAIN_TABLES.map(sameTransactionTrigger).join('') + '\n';
 
 export interface Migration {
   readonly id: number;
@@ -186,7 +215,7 @@ function migration(id: number, name: string, sql: string): Migration {
   return { id, name, sql, sha256: toHex(sha256(sql)) };
 }
 
-export const MIGRATIONS: readonly Migration[] = [migration(1, 'p0-bookkeeping-core', P0_SQL)];
+export const MIGRATIONS: readonly Migration[] = [migration(1, 'p0-bookkeeping-core', P0_SQL), migration(2, 'p1-intake-extractions', P1_SQL)];
 
 /** The migrations table is created before any migration runs and is append-only like the rest. */
 export const BOOTSTRAP_SQL = `
