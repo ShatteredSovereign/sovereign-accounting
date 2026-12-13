@@ -57,6 +57,7 @@
     "data-guard": "node scripts/data-guard.mjs",
     "smoke": "node scripts/smoke.mjs",
     "stress": "node --expose-gc scripts/stress.mjs",
+    "stress:intake": "node --expose-gc scripts/stress-intake.mjs",
     "verify": "npm run typecheck && npm run lint && npm run data-guard && npm run test:coverage && npm run build && npm run smoke",
     "prepack": "npm run build"
   },

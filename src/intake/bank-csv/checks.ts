@@ -10,8 +10,6 @@
  * - Formula-looking text: a description a spreadsheet could run as a formula. It is stored as
  *   plain text, and every CSV export neutralises it.
  */
-import type { Json } from '../../core/canonical.ts';
-
 export interface CheckedRow {
   readonly line: number;
   readonly date: string;
@@ -107,9 +105,4 @@ function duplicates(rows: readonly CheckedRow[]): number[][] {
     else groups.set(key, [r.line]);
   }
   return [...groups.values()].filter((g) => g.length > 1).slice(0, MAX_LISTED);
-}
-
-/** The checks as plain JSON for the journal. */
-export function checksJson(c: BankChecks): Json {
-  return JSON.parse(JSON.stringify(c)) as Json;
 }
