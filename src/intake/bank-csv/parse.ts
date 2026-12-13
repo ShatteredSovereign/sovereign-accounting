@@ -1,0 +1,192 @@
+/**
+ * Bank and card CSV files to rows of (line, date, description, signed cents), plus the checks.
+ *
+ * The parser is strict about money and lenient about layout. Any row whose date or amount it cannot
+ * read with certainty is an error, and one error stops the whole file from producing proposals:
+ * a statement with a silently missing row is worse than no proposals at all. Summary lines, blank
+ * lines and balance-only lines are skipped and listed, never dropped quietly.
+ */
+import { decodeText, looksLikeFormula, readCsv, type CsvRecord } from '../../core/csv.ts';
+import { SaError } from '../../core/errors.ts';
+import { parseBankAmount } from './amount.ts';
+import { runChecks, type BankChecks } from './checks.ts';
+import { inferDateOrder, parseBankDate, type DateOrder } from './dates.ts';
+import { detectProfile, type AmountRule, type Mapping } from './profiles.ts';
+
+/** Larger CSVs are stored as source documents but not parsed; split them first. */
+export const MAX_CSV_BYTES = 20 * 1024 * 1024;
+export const MAX_CSV_ROWS = 50_000;
+const MAX_LISTED = 100;
+
+export interface BankRow {
+  readonly line: number;
+  readonly date: string;
+  readonly description: string;
+  /** Positive is money into the account, negative is money out. */
+  readonly amountCents: bigint;
+  readonly balanceCents: bigint | null;
+  /** Text that appears verbatim on the cited line, for the core's quote check; null if none is safe. */
+  readonly quote: string | null;
+  readonly formulaLike: boolean;
+}
+
+export interface RowNote {
+  readonly line: number;
+  readonly message: string;
+}
+
+export interface BankStatement {
+  readonly profile: string;
+  readonly label: string;
+  readonly encoding: string;
+  readonly headerLine: number | null;
+  readonly dateOrder: DateOrder;
+  readonly dateOrderAssumed: boolean;
+  readonly assumptions: readonly string[];
+  readonly rows: readonly BankRow[];
+  readonly skipped: readonly RowNote[];
+  readonly skippedCount: number;
+  readonly errors: readonly RowNote[];
+  readonly errorCount: number;
+  readonly checks: BankChecks;
+}
+
+export interface ParseOptions {
+  readonly profile?: string;
+  readonly dateOrder?: DateOrder;
+}
+
+/** Parse a whole file. Throws SaError INVALID_INPUT when the file as a whole cannot be read
+ *  (not text, malformed quoting, no recognisable header, too big). Row-level problems are returned. */
+export function parseBankCsv(bytes: Uint8Array, options: ParseOptions = {}): BankStatement {
+  if (bytes.length > MAX_CSV_BYTES) throw new SaError('INVALID_INPUT', 'the CSV is larger than ' + String(MAX_CSV_BYTES / 1024 / 1024) + ' MiB; split it into smaller files');
+  const decoded = decodeText(bytes);
+  const records = readCsv(decoded.text, { limits: { maxRecords: MAX_CSV_ROWS + 50, maxFields: 100, maxFieldChars: 10_000 } });
+  const mapping = detectProfile(records, options.profile);
+  const body = records.slice(mapping.headerIndex + 1);
+  const quoteLines = decoded.encoding === 'utf-8' && !/\r(?!\n)/u.test(decoded.text) ? decoded.text.normalize('NFC').split(/\r?\n/u) : null;
+  const dateCol = col(mapping, mapping.profile.date);
+  const order = options.dateOrder !== undefined ? { order: options.dateOrder, assumed: false }
+    : mapping.profile.order !== null ? { order: mapping.profile.order, assumed: false }
+      : inferDateOrder(body.map((r) => r.fields[dateCol] ?? ''));
+  const out = new Collector();
+  for (const rec of body) out.add(rec, () => toRow(rec, mapping, order.order, quoteLines));
+  return {
+    profile: mapping.profile.id,
+    label: mapping.profile.label,
+    encoding: decoded.encoding,
+    headerLine: mapping.headerIndex < 0 ? null : (records[mapping.headerIndex]?.line ?? null),
+    dateOrder: order.order,
+    dateOrderAssumed: order.assumed,
+    assumptions: [...mapping.assumptions, ...(order.assumed ? ['every day in the file is 12 or less, so month/day/year was assumed; pass --date-format dmy if the bank is not American'] : [])],
+    rows: out.rows,
+    skipped: out.skipped.slice(0, MAX_LISTED),
+    skippedCount: out.skipped.length,
+    errors: out.errors.slice(0, MAX_LISTED),
+    errorCount: out.errors.length,
+    checks: runChecks(out.rows),
+  };
+}
+
+type Outcome = BankRow | { readonly skip: string };
+
+class Collector {
+  readonly rows: BankRow[] = [];
+  readonly skipped: RowNote[] = [];
+  readonly errors: RowNote[] = [];
+  add(rec: CsvRecord, convert: () => Outcome): void {
+    try {
+      const r = convert();
+      if ('skip' in r) this.skipped.push({ line: rec.line, message: r.skip });
+      else this.rows.push(r);
+    } catch (err) {
+      if (!(err instanceof SaError)) throw err;
+      this.errors.push({ line: rec.line, message: err.message });
+    }
+  }
+}
+
+function col(m: Mapping, name: string): number {
+  const i = m.columns.get(name);
+  if (i === undefined) throw new SaError('INVALID_INPUT', 'the header has no "' + name + '" column');
+  return i;
+}
+
+function cell(rec: CsvRecord, m: Mapping, name: string): string {
+  const i = col(m, name);
+  if (i >= rec.fields.length) throw new SaError('INVALID_INPUT', 'the row has ' + String(rec.fields.length) + ' fields; the "' + name + '" column is number ' + String(i + 1));
+  return rec.fields[i] ?? '';
+}
+
+function toRow(rec: CsvRecord, m: Mapping, order: DateOrder, quoteLines: readonly string[] | null): Outcome {
+  if (rec.fields.every((f) => f.trim() === '')) return { skip: 'blank line' };
+  const p = m.profile;
+  const balanceText = p.balance === null || !m.columns.has(p.balance) ? '' : (rec.fields[col(m, p.balance)] ?? '');
+  const amount = readAmount(rec, m, p.amount);
+  const dateText = cell(rec, m, p.date);
+  if (amount === null) {
+    if (balanceText.trim() !== '') return { skip: 'balance line with no amount' };
+    if (dateText.trim() === '') return { skip: 'line with no date and no amount' };
+    throw new SaError('INVALID_INPUT', 'no amount');
+  }
+  if (amount === 0n) return { skip: 'zero amount' };
+  const date = parseBankDate(dateText, order);
+  const descText = p.description === '' || !m.columns.has(p.description) ? '' : (rec.fields[col(m, p.description)] ?? '');
+  const description = cleanText(descText);
+  return {
+    line: rec.line, date, description, amountCents: amount,
+    balanceCents: balanceText.trim() === '' ? null : parseBankAmount(balanceText),
+    quote: quoteFor(description, rec.line, quoteLines),
+    formulaLike: rec.fields.some((f) => looksLikeFormula(f) && parseOrNull(f) === null),
+  };
+}
+
+function readAmount(rec: CsvRecord, m: Mapping, rule: AmountRule): bigint | null {
+  switch (rule.kind) {
+    case 'signed':
+      return parseBankAmount(cell(rec, m, rule.column));
+    case 'split': {
+      const out = parseBankAmount(cell(rec, m, rule.out));
+      const inn = parseBankAmount(cell(rec, m, rule.in));
+      if (out !== null && inn !== null && out !== 0n && inn !== 0n) throw new SaError('INVALID_INPUT', 'both the money-out and money-in columns are filled');
+      if (out === null && inn === null) return null;
+      return abs(inn ?? 0n) - abs(out ?? 0n);
+    }
+    case 'typed': {
+      const a = parseBankAmount(cell(rec, m, rule.column));
+      if (a === null) return null;
+      const type = cell(rec, m, rule.type).trim().toLowerCase();
+      if (rule.outWords.includes(type)) return -abs(a);
+      if (rule.inWords.includes(type)) return abs(a);
+      throw new SaError('INVALID_INPUT', 'unknown transaction type ' + JSON.stringify(type));
+    }
+  }
+}
+
+function abs(v: bigint): bigint {
+  return v < 0n ? -v : v;
+}
+
+function parseOrNull(f: string): bigint | null {
+  try {
+    return parseBankAmount(f);
+  } catch {
+    return null;
+  }
+}
+
+// eslint-disable-next-line no-control-regex -- removing control characters is the point
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/gu;
+
+/** Descriptions become memos: control and direction-override characters become spaces, runs of
+ *  space collapse, and the text is NFC-normalised and cut to the core's 500-character memo limit. */
+export function cleanText(s: string): string {
+  return s.normalize('NFC').replace(CONTROL, ' ').replace(/\s+/gu, ' ').trim().slice(0, 500).trim();
+}
+
+/** The description is used as a citation quote only when it appears, byte for byte, on the line the
+ *  record starts on, exactly as the core will look for it. Otherwise the citation has no quote. */
+function quoteFor(description: string, line: number, lines: readonly string[] | null): string | null {
+  if (lines === null || description === '') return null;
+  return lines[line - 1]?.includes(description) === true ? description : null;
+}

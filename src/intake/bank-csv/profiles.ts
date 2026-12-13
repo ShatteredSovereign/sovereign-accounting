@@ -1,0 +1,173 @@
+/**
+ * Column profiles for bank and card CSV exports, and the one function that picks a profile.
+ *
+ * A profile says which column holds the date, description, amount (or money out and money in) and
+ * running balance, and which way the amount's sign points. Every profile is normalised to one
+ * convention: a positive amount is money INTO the account (a deposit, a card payment) and a
+ * negative amount is money OUT (a withdrawal, a card purchase). That single convention is what lets
+ * one rule turn a row into an entry for both a bank account (an asset) and a card (a liability).
+ *
+ * The named profiles describe the export layouts these banks have published and users have shared;
+ * they are built and tested against synthetic look-alike files, not real statements, and a bank can
+ * change its export at any time. When no named profile matches, a generic profile is built from
+ * common header names and its guesses are listed so a person can check them.
+ */
+import { fail } from '../../core/errors.ts';
+import type { CsvRecord } from '../../core/csv.ts';
+import type { DateOrder } from './dates.ts';
+
+export type AmountRule =
+  /** One signed column; positive means money in. */
+  | { readonly kind: 'signed'; readonly column: string }
+  /** Separate money-out and money-in columns, each written as a positive number. */
+  | { readonly kind: 'split'; readonly out: string; readonly in: string }
+  /** One unsigned column and a type column whose words say which way the money went. */
+  | { readonly kind: 'typed'; readonly column: string; readonly type: string; readonly outWords: readonly string[]; readonly inWords: readonly string[] };
+
+export interface Profile {
+  readonly id: string;
+  readonly label: string;
+  /** Header names (lower case) that identify this layout. Empty for a file with no header row. */
+  readonly header: readonly string[];
+  /** For a file with no header row: names for its columns, in order, and a test of one record. */
+  readonly headerless?: { readonly names: readonly string[]; readonly test: (fields: readonly string[]) => boolean };
+  readonly date: string;
+  /** Fixed date order, or null to infer it from the file. */
+  readonly order: DateOrder | null;
+  readonly description: string;
+  readonly amount: AmountRule;
+  readonly balance: string | null;
+}
+
+export const PROFILES: readonly Profile[] = [
+  {
+    id: 'chase-checking', label: 'Chase checking or savings', header: ['details', 'posting date', 'description', 'amount', 'type', 'balance'],
+    date: 'posting date', order: 'mdy', description: 'description', amount: { kind: 'signed', column: 'amount' }, balance: 'balance',
+  },
+  {
+    id: 'chase-card', label: 'Chase credit card', header: ['transaction date', 'post date', 'description', 'category', 'type', 'amount'],
+    date: 'post date', order: 'mdy', description: 'description', amount: { kind: 'signed', column: 'amount' }, balance: null,
+  },
+  {
+    id: 'bofa-checking', label: 'Bank of America checking or savings', header: ['date', 'description', 'amount', 'running bal.'],
+    date: 'date', order: 'mdy', description: 'description', amount: { kind: 'signed', column: 'amount' }, balance: 'running bal.',
+  },
+  {
+    id: 'bofa-card', label: 'Bank of America credit card', header: ['posted date', 'reference number', 'payee', 'address', 'amount'],
+    date: 'posted date', order: 'mdy', description: 'payee', amount: { kind: 'signed', column: 'amount' }, balance: null,
+  },
+  {
+    id: 'wells-fargo', label: 'Wells Fargo (no header row)', header: [],
+    headerless: {
+      names: ['date', 'amount', 'marker', 'check number', 'description'],
+      test: (f) => f.length === 5 && /^[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}$/.test((f[0] ?? '').trim()) && (f[2] ?? '').trim() === '*' && /[0-9]/.test(f[1] ?? ''),
+    },
+    date: 'date', order: 'mdy', description: 'description', amount: { kind: 'signed', column: 'amount' }, balance: null,
+  },
+  {
+    id: 'capital-one-card', label: 'Capital One credit card', header: ['transaction date', 'posted date', 'card no.', 'description', 'category', 'debit', 'credit'],
+    date: 'posted date', order: null, description: 'description', amount: { kind: 'split', out: 'debit', in: 'credit' }, balance: null,
+  },
+  {
+    id: 'capital-one-360', label: 'Capital One 360 checking or savings',
+    header: ['account number', 'transaction description', 'transaction date', 'transaction type', 'transaction amount', 'balance'],
+    date: 'transaction date', order: 'mdy', description: 'transaction description',
+    amount: { kind: 'typed', column: 'transaction amount', type: 'transaction type', outWords: ['debit'], inWords: ['credit'] }, balance: 'balance',
+  },
+];
+
+export const PROFILE_IDS: readonly string[] = [...PROFILES.map((p) => p.id), 'generic'];
+
+export interface Mapping {
+  readonly profile: Profile;
+  /** Index into the records of the header row, or -1 when the file has none. */
+  readonly headerIndex: number;
+  readonly columns: ReadonlyMap<string, number>;
+  /** What a generic mapping had to guess; empty for a named profile. */
+  readonly assumptions: readonly string[];
+}
+
+const SEARCH_ROWS = 30;
+
+export function normaliseHeader(cell: string): string {
+  return cell.replace(/^\uFEFF/u, '').trim().toLowerCase().replace(/\s+/gu, ' ');
+}
+
+/** Pick the profile for a file: the named one asked for, else the first record that matches a
+ *  named profile (the most specific wins), else a generic guess from header names. */
+export function detectProfile(records: readonly CsvRecord[], forced?: string): Mapping {
+  if (forced !== undefined && !PROFILE_IDS.includes(forced)) {
+    fail('INVALID_INPUT', 'unknown profile ' + JSON.stringify(forced) + '; known: ' + PROFILE_IDS.join(', '));
+  }
+  const candidates = forced === undefined ? PROFILES : PROFILES.filter((p) => p.id === forced);
+  const limit = Math.min(records.length, SEARCH_ROWS);
+  for (let i = 0; i < limit && forced !== 'generic'; i++) {
+    const fields = records[i]?.fields ?? [];
+    const found = matchNamed(candidates, fields, i);
+    if (found) return found;
+  }
+  if (forced !== undefined && forced !== 'generic') fail('INVALID_INPUT', 'the file does not have the ' + forced + ' layout in its first ' + String(SEARCH_ROWS) + ' rows');
+  for (let i = 0; i < limit; i++) {
+    const g = genericMapping(records[i]?.fields ?? [], i);
+    if (g) return g;
+  }
+  return fail('INVALID_INPUT', 'no header row with a date column and an amount (or debit and credit) column was found; this does not look like a bank or card CSV');
+}
+
+function matchNamed(candidates: readonly Profile[], fields: readonly string[], index: number): Mapping | null {
+  const names = fields.map(normaliseHeader);
+  let best: Mapping | null = null;
+  for (const p of candidates) {
+    if (p.headerless !== undefined) {
+      if (index === 0 && p.headerless.test(fields)) return { profile: p, headerIndex: -1, columns: indexOf(p.headerless.names), assumptions: [] };
+      continue;
+    }
+    if (p.header.every((h) => names.includes(h)) && (best === null || p.header.length > best.profile.header.length)) {
+      best = { profile: p, headerIndex: index, columns: indexOf(names), assumptions: [] };
+    }
+  }
+  return best;
+}
+
+function indexOf(names: readonly string[]): Map<string, number> {
+  const m = new Map<string, number>();
+  names.forEach((n, i) => {
+    if (n !== '' && !m.has(n)) m.set(n, i);
+  });
+  return m;
+}
+
+const SYNONYMS = {
+  date: ['posted date', 'posting date', 'post date', 'date', 'transaction date', 'trans date', 'trans. date', 'value date', 'booking date'],
+  description: ['description', 'transaction description', 'payee', 'merchant', 'name', 'memo', 'narrative', 'details'],
+  amount: ['amount', 'transaction amount', 'amt', 'amount (usd)'],
+  out: ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'charges'],
+  in: ['credit', 'credits', 'credit amount', 'deposit', 'deposits', 'deposit amount', 'money in', 'paid in', 'payments'],
+  balance: ['balance', 'running balance', 'running bal.', 'running bal', 'closing balance', 'available balance'],
+} as const;
+
+function firstOf(names: readonly string[], options: readonly string[]): string | null {
+  return options.find((o) => names.includes(o)) ?? null;
+}
+
+function genericMapping(fields: readonly string[], index: number): Mapping | null {
+  const names = fields.map(normaliseHeader);
+  const date = firstOf(names, SYNONYMS.date);
+  const amount = firstOf(names, SYNONYMS.amount);
+  const out = firstOf(names, SYNONYMS.out);
+  const inn = firstOf(names, SYNONYMS.in);
+  if (date === null || (amount === null && (out === null || inn === null))) return null;
+  const description = firstOf(names, SYNONYMS.description) ?? '';
+  const assumptions = [
+    'generic layout: no named bank profile matched, so columns were picked by header name',
+    amount !== null ? 'the "' + amount + '" column is read as positive = money in, negative = money out; check one deposit and one payment'
+      : 'the "' + (out ?? '') + '" column is read as money out and "' + (inn ?? '') + '" as money in',
+    ...(description === '' ? ['no description column was found'] : []),
+  ];
+  const rule: AmountRule = amount !== null ? { kind: 'signed', column: amount } : { kind: 'split', out: out ?? '', in: inn ?? '' };
+  const profile: Profile = {
+    id: 'generic', label: 'Generic bank CSV', header: names.filter((n) => n !== ''), date, order: null, description,
+    amount: rule, balance: firstOf(names, SYNONYMS.balance),
+  };
+  return { profile, headerIndex: index, columns: indexOf(names), assumptions };
+}

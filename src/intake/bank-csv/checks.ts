@@ -1,0 +1,115 @@
+/**
+ * The checks a bank CSV extraction runs on its own output, so a person reviews numbers that code
+ * has already tied out where it can. Nothing here changes a row; it only reports.
+ *
+ * - Totals: money in, money out and net, in cents.
+ * - Running balance: when the file has a balance column, every row must move the balance by
+ *   exactly its amount, read oldest-first or newest-first (banks do both). Breaks are listed by line.
+ * - Possible duplicates: rows with the same date, amount and description. Two coffees on one day
+ *   are real, so these are flagged for a person, never dropped.
+ * - Formula-looking text: a description a spreadsheet could run as a formula. It is stored as
+ *   plain text, and every CSV export neutralises it.
+ */
+import type { Json } from '../../core/canonical.ts';
+
+export interface CheckedRow {
+  readonly line: number;
+  readonly date: string;
+  readonly description: string;
+  readonly amountCents: bigint;
+  readonly balanceCents: bigint | null;
+  readonly formulaLike: boolean;
+}
+
+export interface BalanceCheck {
+  readonly status: 'tied' | 'not_tied' | 'no_balance_column' | 'too_few_rows';
+  readonly order?: 'oldest_first' | 'newest_first';
+  readonly openingCents?: string;
+  readonly closingCents?: string;
+  readonly breaks?: readonly number[];
+}
+
+export interface BankChecks {
+  readonly rows: number;
+  readonly inCents: string;
+  readonly outCents: string;
+  readonly netCents: string;
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly balance: BalanceCheck;
+  readonly possibleDuplicates: readonly (readonly number[])[];
+  readonly formulaLike: readonly number[];
+}
+
+const MAX_LISTED = 50;
+
+export function runChecks(rows: readonly CheckedRow[]): BankChecks {
+  let inC = 0n;
+  let outC = 0n;
+  for (const r of rows) {
+    if (r.amountCents > 0n) inC += r.amountCents;
+    else outC -= r.amountCents;
+  }
+  const dates = rows.map((r) => r.date).sort();
+  return {
+    rows: rows.length,
+    inCents: inC.toString(),
+    outCents: outC.toString(),
+    netCents: (inC - outC).toString(),
+    from: dates[0] ?? null,
+    to: dates[dates.length - 1] ?? null,
+    balance: balanceCheck(rows),
+    possibleDuplicates: duplicates(rows),
+    formulaLike: rows.filter((r) => r.formulaLike).map((r) => r.line).slice(0, MAX_LISTED),
+  };
+}
+
+function balanceCheck(rows: readonly CheckedRow[]): BalanceCheck {
+  if (!rows.some((r) => r.balanceCents !== null)) return { status: 'no_balance_column' };
+  if (rows.length < 2) return { status: 'too_few_rows' };
+  const forward = breaksReading(rows, true);
+  const backward = breaksReading(rows, false);
+  const oldestFirst = forward.length <= backward.length;
+  const breaks = oldestFirst ? forward : backward;
+  const first = rows[oldestFirst ? 0 : rows.length - 1];
+  const last = rows[oldestFirst ? rows.length - 1 : 0];
+  const opening = first?.balanceCents ?? null;
+  const closing = last?.balanceCents ?? null;
+  return {
+    status: breaks.length === 0 ? 'tied' : 'not_tied',
+    order: oldestFirst ? 'oldest_first' : 'newest_first',
+    ...(opening === null || first === undefined ? {} : { openingCents: (opening - first.amountCents).toString() }),
+    ...(closing === null ? {} : { closingCents: closing.toString() }),
+    breaks: breaks.slice(0, MAX_LISTED),
+  };
+}
+
+/** Lines where the running balance does not move by exactly the row's amount. Read oldest-first,
+ *  row i must equal row i-1 plus its amount; newest-first, row i-1 must equal row i plus i-1's. */
+function breaksReading(rows: readonly CheckedRow[], oldestFirst: boolean): number[] {
+  const breaks: number[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const older = oldestFirst ? rows[i - 1] : rows[i];
+    const newer = oldestFirst ? rows[i] : rows[i - 1];
+    if (older === undefined || newer === undefined) continue;
+    const ok = older.balanceCents !== null && newer.balanceCents !== null && newer.balanceCents === older.balanceCents + newer.amountCents;
+    if (!ok) breaks.push(newer.line);
+  }
+  return breaks;
+}
+
+function duplicates(rows: readonly CheckedRow[]): number[][] {
+  const groups = new Map<string, number[]>();
+  for (const r of rows) {
+    const key = r.date + '\u0000' + r.amountCents.toString() + '\u0000' + r.description;
+    const g = groups.get(key);
+    if (g) g.push(r.line);
+    else groups.set(key, [r.line]);
+  }
+  return [...groups.values()].filter((g) => g.length > 1).slice(0, MAX_LISTED);
+}
+
+/** The checks as plain JSON for the journal. */
+export function checksJson(c: BankChecks): Json {
+  return JSON.parse(JSON.stringify(c)) as Json;
+}

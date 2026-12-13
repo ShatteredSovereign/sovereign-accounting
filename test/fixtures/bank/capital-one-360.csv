@@ -1,0 +1,3 @@
+Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
+0000,Deposit from EXAMPLE CLIENT,01/02/25,Credit,750.00,1750.00
+0000,Debit Card Purchase - SYNTHETIC MARKET,01/03/25,Debit,23.45,1726.55

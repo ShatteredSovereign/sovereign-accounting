@@ -1,0 +1,5 @@
+Transaction Date,Post Date,Description,Category,Type,Amount,Memo
+01/03/2025,01/04/2025,SYNTHETIC SOFTWARE CO,Shopping,Sale,-29.99,
+01/08/2025,01/08/2025,AUTOMATIC PAYMENT - THANK,,Payment,29.99,
+01/09/2025,01/10/2025,EXAMPLE DINER,Food & Drink,Sale,-12.34,
+01/11/2025,01/12/2025,EXAMPLE DINER,Food & Drink,Return,5.00,

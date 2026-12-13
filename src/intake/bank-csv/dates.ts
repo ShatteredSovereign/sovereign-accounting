@@ -1,0 +1,54 @@
+/**
+ * Bank-export dates to ISO 8601 (YYYY-MM-DD).
+ *
+ * US banks write month/day/year, others day/month/year, and some ISO. "03/04/2025" is either
+ * March 4 or April 3, so the order is a property of the whole file, not of one cell: it is decided
+ * by inferDateOrder from every date in the file, and when no date settles it (every day is 12 or
+ * less) the US order is assumed and the result says so, so the reviewer is told. Two-digit years
+ * are read as 20YY. Every result is checked against the real calendar.
+ */
+import { fail } from '../../core/errors.ts';
+import { isoDate } from '../../core/validate.ts';
+
+export type DateOrder = 'mdy' | 'dmy' | 'ymd';
+export const DATE_ORDERS: readonly DateOrder[] = ['mdy', 'dmy', 'ymd'];
+
+const YMD = /^([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})$/;
+const XYZ = /^([0-9]{1,2})[-/.]([0-9]{1,2})[-/.]([0-9]{2}|[0-9]{4})$/;
+
+export function parseBankDate(cell: string, order: DateOrder): string {
+  const s = cell.trim();
+  const ymd = YMD.exec(s);
+  if (ymd) return iso(ymd[1], ymd[2], ymd[3], cell);
+  const m = XYZ.exec(s);
+  if (!m || order === 'ymd') return fail('INVALID_INPUT', 'not a date this reader understands: ' + JSON.stringify(cell));
+  const year = (m[3] ?? '').length === 2 ? '20' + (m[3] ?? '') : (m[3] ?? '');
+  return order === 'mdy' ? iso(year, m[1], m[2], cell) : iso(year, m[2], m[1], cell);
+}
+
+function iso(y: string | undefined, mo: string | undefined, d: string | undefined, cell: string): string {
+  const text = (y ?? '') + '-' + (mo ?? '').padStart(2, '0') + '-' + (d ?? '').padStart(2, '0');
+  try {
+    return isoDate(text);
+  } catch {
+    return fail('INVALID_INPUT', 'not a real calendar date: ' + JSON.stringify(cell));
+  }
+}
+
+/** Decide the order for a whole file. Returns whether it had to be assumed. */
+export function inferDateOrder(cells: readonly string[]): { order: DateOrder; assumed: boolean } {
+  let firstOver12 = false;
+  let secondOver12 = false;
+  let slashed = 0;
+  for (const c of cells) {
+    const m = XYZ.exec(c.trim());
+    if (!m) continue;
+    slashed++;
+    if (Number(m[1]) > 12) firstOver12 = true;
+    if (Number(m[2]) > 12) secondOver12 = true;
+  }
+  if (slashed === 0) return { order: 'ymd', assumed: false };
+  if (firstOver12 && secondOver12) fail('INVALID_INPUT', 'the dates mix day-first and month-first; pass --date-format');
+  if (firstOver12) return { order: 'dmy', assumed: false };
+  return { order: 'mdy', assumed: !secondOver12 };
+}
