@@ -195,7 +195,9 @@ const FINANCIAL: readonly Rule[] = [
  * @returns The text with financial details replaced by markers.
  */
 export function redactFinancial(text: string): string {
-  if (text.startsWith('SQLite format 3')) return '[REDACTED:books-file]';
+  // An attached books database can follow an --error message, so look for its header anywhere.
+  const sqlite = text.indexOf('SQLite format 3');
+  if (sqlite >= 0) text = text.slice(0, sqlite) + '[REDACTED:books-file]';
   let result = redactBooksPaths(redactBankLines(text));
   for (const [pattern, replace] of FINANCIAL) result = result.replace(pattern, replace as (m: string) => string);
   return result;

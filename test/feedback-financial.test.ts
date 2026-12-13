@@ -172,3 +172,9 @@ describe('financial redaction: rows without a date', () => {
     assert.equal(clean('DEBIT,"synthetic coffee roasters",-4.50'), '[REDACTED:bank-row]');
   });
 });
+
+describe('financial redaction: books database after an error message', () => {
+  it('replaces an attached books database even when --error text comes first', () => {
+    assert.equal(clean('boom\n\nSQLite format 3\u0000\u0010\u0000Zeta Holdings LLC client data'), 'boom\n\n[REDACTED:books-file]');
+  });
+});
