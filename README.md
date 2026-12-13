@@ -1,11 +1,198 @@
 # sovereign-accounting
 
-**Status: early and under construction. Nothing here is ready to use yet.**
+**Status: pre-alpha (0.0.0). Only the bookkeeping core exists. Not on npm. Do not use it for real books yet.**
 
-An open-source bookkeeping and work-paper tool built on one rule: agents propose, code checks, and only people sign off.
+An open-source bookkeeping and work-paper tool built on one rule: **agents propose, code checks, and only people sign off.**
 
-The first piece being built is the bookkeeping core: a chart of accounts, balanced journal entries in whole cents, an append-only journal that shows tampering, source documents that entries cite, and sign-offs tied to the exact content a person approved.
+An agent (or a person) proposes a journal entry and cites the document it came from. Code refuses anything that does not balance to the cent, cites nothing, or quotes a line that is not in the cited file. A person reviews the exact content, signs it, and posts it. Every fact is written to an append-only journal where each row's hash covers the row before it, so `sa verify` shows if anything was edited, deleted or slipped in afterwards.
 
-Use synthetic data only. Never commit real client or personal financial data to this repository.
+## What works today (P0)
 
-License: MIT.
+- A chart of accounts, and journal entries in whole cents that must balance.
+- Source documents: files are copied into `sources/` read-only, named by their sha-256, and entries cite them by id (`S-0001`), line and quote. Quotes are checked for CSV and text files.
+- Proposals versus posted entries: anyone can propose; only a person can sign and post.
+- Sign-offs tied to the sha-256 of exactly what was signed, with an optional ed25519 key per person.
+- An append-only, hash-chained journal in one SQLite file, and `verify`, which checks the chain, replays the whole journal and compares every table, re-checks every rule and re-hashes every source file.
+- Trial balance and general ledger, as data or as plain-text tables.
+- Reversing entries for corrections (nothing is ever edited).
+- The `sa` command and a made-up example business to explore.
+- Zero runtime dependencies. It uses Node's built-in `node:sqlite` and `node:crypto`.
+
+## What does not exist yet
+
+No reading of PDFs, QuickBooks reports or receipts. No bank CSV import. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.
+
+## Try it
+
+You need [Node.js](https://nodejs.org/) 24 or newer and git. The package is not published, so you build it from the source and install the file that produces:
+
+```sh
+git clone https://github.com/ShatteredSovereign/sovereign-accounting.git
+cd sovereign-accounting
+npm ci
+npm pack
+cd ..
+mkdir my-books
+cd my-books
+npm init -y
+npm install ../sovereign-accounting/sovereign-accounting-0.0.0.tgz
+npx sa --help
+```
+
+### Explore the example business
+
+```sh
+npx sa example widget-co
+cd widget-co
+npx sa status
+npx sa proposals
+```
+
+`example` builds "Example Widget Co. (SYNTHETIC)": twelve made-up bank statements, about a hundred entries that a bookkeeping agent proposed and the owner (`pat`) approved and posted, and two December proposals still waiting for a person. Look at one:
+
+```sh
+npx sa show proposal:101
+```
+
+Sign it as the owner. The command shows the entry and its content hash and asks you to type the first 8 characters of the hash. This has to be typed in a terminal; scripts and agents are refused.
+
+```sh
+npx sa sign proposal:101 --as pat --role approver --statement "Matches the December bank statement"
+npx sa post 101 --as pat
+```
+
+Now try the same as the agent. It is refused:
+
+```sh
+npx sa sign proposal:102 --as ledger-agent --role approver --statement "looks fine"
+```
+
+Reports and the integrity check:
+
+```sh
+npx sa tb
+npx sa gl --account 1000 --from 2025-12-01
+npx sa verify
+```
+
+`verify` prints the journal's head hash. Keep a copy of it somewhere else. Later, `npx sa verify --head <that hash>` proves the history up to that point was not rewritten.
+
+### Start your own books
+
+Make a new folder inside `my-books` (where the package is installed, so `npx sa` finds it) and run these there. Every command uses `./books.sqlite` unless you pass `--books <file>`. The example below cites a bank statement saved as `statement.csv`; to follow along exactly, save this as `statement.csv` first:
+
+```
+date,description,amount
+2026-01-03,Rent January,-1800.00
+```
+
+```sh
+npx sa init --name "My Business"
+npx sa actor add me --kind human --name "Your Name"
+npx sa actor add helper --kind agent --name "My assistant"
+npx sa account add 1000 Checking --class A --as me
+npx sa account add 6100 Rent --class X --as me
+npx sa source add statement.csv --as me
+```
+
+Account classes: `A` asset, `L` liability, `E` equity, `R` revenue, `X` expense. Write an entry as a JSON file, here `rent.json`:
+
+```json
+{
+  "date": "2026-01-03",
+  "memo": "January rent",
+  "lines": [
+    { "account": "6100", "debit": "1800.00" },
+    { "account": "1000", "credit": "1800.00" }
+  ],
+  "cites": [{ "source": "S-0001", "line": 2, "quote": "Rent" }]
+}
+```
+
+Amounts are text with at most two decimals. JSON numbers are refused, because `JSON.parse` turns them into binary floats before anything can check them. `line` and `quote` are optional; when given for a CSV or text file, the quote must appear on that line. Optional fields: `kind` (`book`, `adjusting`, `opening`), a `memo` on each line, and `page` on a citation.
+
+```sh
+npx sa propose rent.json --as helper
+npx sa sign proposal:1 --as me --role approver --statement "Checked against the statement"
+npx sa post 1 --as me
+npx sa tb
+```
+
+To correct a posted entry, reverse it and post a new one: `npx sa reverse 1 --date 2026-01-31 --as me` proposes an entry that undoes it exactly.
+
+## Commands
+
+```
+init --name NAME          example FOLDER          status
+actor add HANDLE --kind human|agent|code --name NAME [--public-key FILE]      actors
+account add NUMBER NAME --class A|L|E|R|X [--normal D|C] --as HANDLE          accounts
+source add FILE --as HANDLE [--provenance client|firm|third_party|agent_derived]  sources
+propose FILE --as HANDLE  proposals [--all|--posted]  show REF
+sign proposal:N|tb:DATE --as HUMAN --role approver|reviewer|preparer --statement TEXT [--key FILE]
+post N --as HUMAN         reverse N --date DATE --as HANDLE [--memo TEXT]
+tb [--as-of DATE]         gl [--account N] [--from DATE] [--to DATE]      verify [--head HASH]
+```
+
+Every command takes `--books FILE` and `--json`. References look like `proposal:3`, `je:12`, `src:S-0001`, `acct:1000` and `tb:2025-12-31`. Signing a `tb:` reference approves the trial balance as of that date; if a back-dated entry later changes those numbers, `verify` warns that the sign-off is stale.
+
+Exit codes: 0 success, 1 refused or verify failed, 2 usage error.
+
+## Using the core from code
+
+```js
+import { Books } from 'sovereign-accounting/core';
+
+const books = Books.create('books.sqlite', { name: 'Example Co.' });
+books.addActor({ handle: 'me', kind: 'human', displayName: 'Me' });
+books.addAccount({ number: '1000', name: 'Cash', class: 'A' }, 'me');
+// ...addSource, propose, subject, sign, post, trialBalance, generalLedger, verify
+books.close();
+```
+
+Amounts are `bigint` cents (`125000n` is $1,250.00). The core API trusts the actor handle it is given; the terminal confirmation lives in the CLI. See [docs/security-model.md](docs/security-model.md).
+
+## How it protects the books, and where that stops
+
+It is tamper-evident, not tamper-proof. Database triggers refuse edits and deletes; the journal is hash-chained; `verify` replays the journal and compares every table. Someone who can write the file can still rebuild a consistent history from scratch. That is caught only by comparing against a head hash you kept elsewhere (`verify --head`) or by key-signed sign-offs. The core does not authenticate people. The full red-team table is in [docs/security-model.md](docs/security-model.md).
+
+## Limits
+
+- Pre-alpha. The file format may change before 0.1, and there is no migration path promised yet.
+- Needs Node 24 or newer. `node:sqlite` is still marked release candidate by Node.
+- One writer at a time per books file (others wait up to 5 seconds, then get a clear error).
+- Quotes are only checked for CSV and text sources. PDF and image quotes are recorded as unchecked.
+- `verify` holds a replay copy of the books in memory: about 600 MB at 100,000 entries. Numbers are in [docs/performance.md](docs/performance.md).
+- Keep backups of `books.sqlite` and `sources/` together, and use disk encryption. The tool does neither.
+- Synthetic data only in this repository. Never commit real client or personal financial data.
+
+## Roadmap
+
+| Phase | What |
+|---|---|
+| P0 (this) | Bookkeeping core, CLI, example business |
+| P1 | Intake and agents: folder convention, QuickBooks PDF and bank CSV extractors, review queue, MCP server, generated agent instructions |
+| P2 | Read-only local viewer; every reference a clickable link |
+| P3 | Excel-compatible workbooks; edits come back as signed change sets |
+| P4 | Work papers and a bookmarked, linked PDF binder with the workbooks and sources, for an accountant |
+| P5 | Browser spreadsheet editor, firm features, tax work papers (never return preparation or filing) |
+| P6 | Embedding the core in host applications |
+
+Design: [docs/architecture.md](docs/architecture.md), [docs/pipeline.md](docs/pipeline.md), decisions in [docs/adr/](docs/adr/), agent rules in [docs/agent-instructions.md](docs/agent-instructions.md).
+
+## Development
+
+```sh
+npm ci
+npm run verify     # type check, lint, data guard, tests with coverage, build, smoke test of the packed package
+npm run stress     # 100,000 entries; prints timings and peak memory
+```
+
+Tests use Node's built-in test runner and run the TypeScript sources directly. CI runs on Linux, macOS and Windows.
+
+## Credits
+
+Ideas borrowed with thanks: RFC 8785 (JSON canonicalization), the balance assertions of beancount and hledger, the correcting-transfer model of TigerBeetle, and the double-entry immutability write-ups from Modern Treasury and Square. Work-paper conventions follow AU-C 230, AR-C 90 and the PCAOB's 2024 staff spotlight on generative AI.
+
+## License
+
+MIT. Copyright (c) 2026 Tyler Tolbert.

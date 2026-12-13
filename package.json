@@ -1,0 +1,67 @@
+{
+  "name": "sovereign-accounting",
+  "version": "0.0.0",
+  "description": "Bookkeeping core where agents propose entries, code checks them, and only people sign off. Pre-alpha.",
+  "license": "MIT",
+  "author": "Tyler Tolbert",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShatteredSovereign/sovereign-accounting.git"
+  },
+  "homepage": "https://github.com/ShatteredSovereign/sovereign-accounting#readme",
+  "bugs": {
+    "url": "https://github.com/ShatteredSovereign/sovereign-accounting/issues"
+  },
+  "keywords": [
+    "bookkeeping",
+    "accounting",
+    "ledger",
+    "double-entry",
+    "audit-trail",
+    "sqlite",
+    "hash-chain"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "sovereign-accounting": "dist/cli/bin.js",
+    "sa": "dist/cli/bin.js"
+  },
+  "files": [
+    "dist/",
+    "docs/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=90 --test-coverage-branches=85 \"test/**/*.test.ts\"",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
+    "data-guard": "node scripts/data-guard.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "stress": "node --expose-gc scripts/stress.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run data-guard && npm run test:coverage && npm run build && npm run smoke",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "fast-check": "^4.11.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.75.0"
+  }
+}

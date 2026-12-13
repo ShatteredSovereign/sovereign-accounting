@@ -1,0 +1,130 @@
+/**
+ * Source documents on disk: content-addressed, read-only copies under `<books folder>/sources/`.
+ *
+ * The original file is never moved or changed. Its bytes are copied to
+ * `sources/<first two hex chars>/<sha256><.ext>`, the copy is re-hashed to prove it is identical,
+ * and it is marked read-only. The database keeps only the hash and the relative path, so a books
+ * folder can be moved or zipped as a whole. `verify` re-hashes every stored copy.
+ */
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readSync, closeSync, readFileSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { fail } from './errors.ts';
+import { hashFile, toHex } from './hash.ts';
+
+export const TEXT_MEDIA_TYPES: ReadonlySet<string> = new Set(['text/csv', 'text/plain']);
+
+export interface StoredFile {
+  readonly sha256: Buffer;
+  readonly bytes: number;
+  readonly storedPath: string;
+  readonly mediaType: string;
+  readonly originalName: string;
+}
+
+/** Copy a file into the store. Returns where it went; does not touch the database. */
+export function storeSourceFile(booksDir: string, filePath: string, mediaTypeOverride?: string): StoredFile {
+  if (!existsSync(filePath)) fail('NOT_FOUND', `no file at ${filePath}`);
+  const original = hashFile(filePath);
+  const hex = toHex(original.sha256);
+  const ext = safeExtension(filePath);
+  const storedPath = `sources/${hex.slice(0, 2)}/${hex}${ext}`;
+  const target = resolveStoredPath(booksDir, storedPath);
+  if (!existsSync(target) || !hashFile(target).sha256.equals(original.sha256)) {
+    mkdirSync(dirname(target), { recursive: true });
+    // Copy to a temporary name and rename, so a crash never leaves a half-written file under the
+    // final name.
+    const tmp = `${target}.partial-${process.pid}`;
+    copyFileSync(filePath, tmp);
+    if (!hashFile(tmp).sha256.equals(original.sha256)) {
+      unlinkSync(tmp);
+      fail('IO', `the copy of ${filePath} did not match the original; the file may be changing`);
+    }
+    if (existsSync(target)) chmodSync(target, 0o644);
+    renameSync(tmp, target);
+  }
+  chmodSync(target, 0o444);
+  return {
+    sha256: original.sha256,
+    bytes: original.bytes,
+    storedPath,
+    mediaType: mediaTypeOverride ?? detectMediaType(filePath),
+    originalName: safeOriginalName(filePath),
+  };
+}
+
+/** Resolve a stored path and refuse anything that would land outside the books folder. */
+export function resolveStoredPath(booksDir: string, storedPath: string): string {
+  if (isAbsolute(storedPath) || storedPath.includes('..') || storedPath.includes('\\') || !storedPath.startsWith('sources/')) {
+    fail('NOT_ALLOWED', `unsafe stored path: ${storedPath}`);
+  }
+  const root = resolve(booksDir);
+  const full = resolve(root, ...storedPath.split('/'));
+  const rel = relative(root, full);
+  if (rel.startsWith('..') || isAbsolute(rel) || !rel.startsWith(`sources${sep}`)) fail('NOT_ALLOWED', `unsafe stored path: ${storedPath}`);
+  return full;
+}
+
+export function readSourceText(booksDir: string, storedPath: string): string {
+  return readFileSync(resolveStoredPath(booksDir, storedPath), 'utf8');
+}
+
+export function sourceFileStatus(booksDir: string, storedPath: string, expected: Buffer): 'ok' | 'missing' | 'changed' {
+  const full = resolveStoredPath(booksDir, storedPath);
+  if (!existsSync(full)) return 'missing';
+  return hashFile(full).sha256.equals(expected) ? 'ok' : 'changed';
+}
+
+/**
+ * Files under sources/ that the books do not know about, as stored paths. A stray file is harmless
+ * to the numbers, but it means someone wrote into the evidence folder, so verify reports it.
+ */
+export function unreferencedSourceFiles(booksDir: string, known: ReadonlySet<string>): string[] {
+  const root = resolve(booksDir, 'sources');
+  const found: string[] = [];
+  const walk = (dir: string, prefix: string): void => {
+    for (const name of readdirSync(dir)) {
+      const stored = `${prefix}/${name}`;
+      if (lstatSync(resolve(dir, name)).isDirectory()) walk(resolve(dir, name), stored);
+      else if (!known.has(stored)) found.push(stored);
+    }
+  };
+  if (existsSync(root) && lstatSync(root).isDirectory()) walk(root, 'sources');
+  return found.sort();
+}
+
+function safeExtension(filePath: string): string {
+  const ext = extname(filePath).toLowerCase();
+  return /^\.[a-z0-9]{1,8}$/.test(ext) ? ext : '';
+}
+
+function safeOriginalName(filePath: string): string {
+  // Keep only the file name, and replace anything that could confuse a terminal or a path.
+  // eslint-disable-next-line no-control-regex -- matching control characters is the point
+  const name = basename(filePath).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069/\\]/gu, '_');
+  return name.slice(0, 255) || 'unnamed';
+}
+
+const MAGIC: readonly { bytes: number[]; type: string }[] = [
+  { bytes: [0x25, 0x50, 0x44, 0x46, 0x2d], type: 'application/pdf' },
+  { bytes: [0x89, 0x50, 0x4e, 0x47], type: 'image/png' },
+  { bytes: [0xff, 0xd8, 0xff], type: 'image/jpeg' },
+  { bytes: [0x50, 0x4b, 0x03, 0x04], type: 'application/zip' },
+];
+
+const BY_EXTENSION: Record<string, string> = { '.csv': 'text/csv', '.txt': 'text/plain' };
+
+export function detectMediaType(filePath: string): string {
+  const head = Buffer.alloc(8);
+  const fd = openSync(filePath, 'r');
+  let n: number;
+  try {
+    n = readSync(fd, head, 0, 8, 0);
+  } finally {
+    closeSync(fd);
+  }
+  for (const m of MAGIC) {
+    if (n >= m.bytes.length && m.bytes.every((b, i) => head[i] === b)) return m.type;
+  }
+  return BY_EXTENSION[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
+}
+

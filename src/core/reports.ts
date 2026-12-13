@@ -1,0 +1,111 @@
+/**
+ * Reports as plain data: the trial balance and the general ledger. Formatting for people is the
+ * caller's job (the CLI prints them; later phases render workbooks and PDFs from the same data).
+ * Sums are done in bigint in JS rather than SQL, so no total can overflow.
+ */
+import type { AccountClass, NormalSide } from './events.ts';
+import { big, num, str, type Store } from './store.ts';
+import { isoDate } from './validate.ts';
+
+export interface TrialBalanceRow {
+  readonly account: string;
+  readonly name: string;
+  readonly class: AccountClass;
+  readonly normal: NormalSide;
+  /** Net balance, debit positive. */
+  readonly balanceCents: bigint;
+  readonly debitCents: bigint;
+  readonly creditCents: bigint;
+}
+
+export interface TrialBalance {
+  readonly asOf: string | null;
+  readonly rows: readonly TrialBalanceRow[];
+  readonly totalDebitCents: bigint;
+  readonly totalCreditCents: bigint;
+  readonly balanced: boolean;
+}
+
+export function trialBalance(store: Store, asOf: string | null = null): TrialBalance {
+  if (asOf !== null) isoDate(asOf, 'asOf');
+  const sums = new Map<string, bigint>();
+  const sql = `SELECT a.number, l.amount_cents FROM lines l JOIN entries e ON e.id = l.entry_id JOIN accounts a ON a.id = l.account_id
+               WHERE (?1 IS NULL OR e.entry_date <= ?1)`;
+  for (const r of store.stmt(sql).iterate(asOf)) {
+    const k = str(r.number);
+    sums.set(k, (sums.get(k) ?? 0n) + big(r.amount_cents));
+  }
+  const rows: TrialBalanceRow[] = [];
+  let totalDebitCents = 0n;
+  let totalCreditCents = 0n;
+  for (const a of store.all('SELECT number, name, class, normal FROM accounts ORDER BY number')) {
+    const balance = sums.get(str(a.number));
+    if (balance === undefined || balance === 0n) continue;
+    const debit = balance > 0n ? balance : 0n;
+    const credit = balance < 0n ? -balance : 0n;
+    totalDebitCents += debit;
+    totalCreditCents += credit;
+    rows.push({
+      account: str(a.number), name: str(a.name), class: str(a.class) as AccountClass, normal: str(a.normal) as NormalSide,
+      balanceCents: balance, debitCents: debit, creditCents: credit,
+    });
+  }
+  return { asOf, rows, totalDebitCents, totalCreditCents, balanced: totalDebitCents === totalCreditCents };
+}
+
+export interface LedgerLine {
+  readonly date: string;
+  readonly entry: number;
+  readonly lineNo: number;
+  readonly memo: string;
+  readonly amountCents: bigint;
+  readonly balanceCents: bigint;
+}
+
+export interface LedgerAccount {
+  readonly account: string;
+  readonly name: string;
+  readonly normal: NormalSide;
+  readonly openingCents: bigint;
+  readonly lines: readonly LedgerLine[];
+  readonly closingCents: bigint;
+}
+
+export interface LedgerQuery {
+  readonly account?: string;
+  readonly from?: string;
+  readonly to?: string;
+}
+
+/** General ledger for one account or all accounts with activity, optionally limited to a date range.
+ *  The opening balance covers everything before `from`. */
+export function generalLedger(store: Store, q: LedgerQuery = {}): LedgerAccount[] {
+  const from = q.from === undefined ? null : isoDate(q.from, 'from');
+  const to = q.to === undefined ? null : isoDate(q.to, 'to');
+  const accounts = q.account === undefined
+    ? store.all('SELECT id, number, name, normal FROM accounts WHERE id IN (SELECT DISTINCT account_id FROM lines) ORDER BY number')
+    : store.all('SELECT id, number, name, normal FROM accounts WHERE number = ?', q.account);
+  return accounts.map((a) => {
+    const id = num(a.id);
+    const opening = from === null ? 0n : sumBefore(store, id, from);
+    let running = opening;
+    const lines: LedgerLine[] = [];
+    const sql = `SELECT e.entry_date, e.number, l.line_no, COALESCE(l.memo, e.memo) AS memo, l.amount_cents
+                 FROM lines l JOIN entries e ON e.id = l.entry_id
+                 WHERE l.account_id = ?1 AND (?2 IS NULL OR e.entry_date >= ?2) AND (?3 IS NULL OR e.entry_date <= ?3)
+                 ORDER BY e.entry_date, e.number, l.line_no`;
+    for (const r of store.stmt(sql).iterate(id, from, to)) {
+      const amount = big(r.amount_cents);
+      running += amount;
+      lines.push({ date: str(r.entry_date), entry: num(r.number), lineNo: num(r.line_no), memo: str(r.memo), amountCents: amount, balanceCents: running });
+    }
+    return { account: str(a.number), name: str(a.name), normal: str(a.normal) as NormalSide, openingCents: opening, lines, closingCents: running };
+  });
+}
+
+function sumBefore(store: Store, accountId: number, from: string): bigint {
+  let total = 0n;
+  const sql = 'SELECT l.amount_cents FROM lines l JOIN entries e ON e.id = l.entry_id WHERE l.account_id = ? AND e.entry_date < ?';
+  for (const r of store.stmt(sql).iterate(accountId, from)) total += big(r.amount_cents);
+  return total;
+}
