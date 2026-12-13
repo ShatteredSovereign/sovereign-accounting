@@ -15,6 +15,9 @@ Added
 - Trial balance and general ledger as data.
 - `sa` command with a terminal-only signing step, and a seeded example business.
 
+Fixed
+- A write that failed after appending its journal row, when the caller caught the error inside `books.batch()`, could leave that journal row behind. Nested writes now run under a savepoint, so a failed write is undone on its own.
+
 Known limits
 - No intake, PDF or OCR reading, viewer, workbooks, binder or MCP server yet.
 - Quotes in PDFs and images are not checked.

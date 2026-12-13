@@ -71,9 +71,20 @@ export class Store {
    */
   tx<T>(fn: () => T): T {
     if (this.depth > 0) {
+      // A nested call gets its own savepoint, so if it fails, only its own writes are undone, even
+      // when the caller catches the error and lets the outer batch commit. Without this, a write
+      // that failed after its journal row was appended could leave that row with no matching data.
+      const name = `nested_${this.depth}`;
+      this.db.exec(`SAVEPOINT ${name}`);
       this.depth++;
       try {
-        return fn();
+        const result = fn();
+        this.db.exec(`RELEASE ${name}`);
+        return result;
+      } catch (err) {
+        this.db.exec(`ROLLBACK TO ${name}`);
+        this.db.exec(`RELEASE ${name}`);
+        throw err;
       } finally {
         this.depth--;
       }

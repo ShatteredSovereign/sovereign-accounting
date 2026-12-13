@@ -81,3 +81,26 @@ describe('database-level rules (triggers and constraints)', () => {
     assert.throws(() => Books.open(path), /upgrade sovereign-accounting/);
   });
 });
+
+describe('batch atomicity when the caller catches a failed write', () => {
+  it('a write that fails after its journal row was appended leaves nothing behind, even if the error is swallowed', () => {
+    const { books, path, src } = smallBooks();
+    // A trigger the library did not create makes the domain insert fail after the journal row is in.
+    const db = new DatabaseSync(path);
+    db.exec("CREATE TRIGGER boom BEFORE INSERT ON proposals BEGIN SELECT RAISE(ABORT, 'boom'); END");
+    db.close();
+    const before = books.verify().journalRows;
+    let caught = false;
+    books.batch(() => {
+      try {
+        books.propose(rentDraft(src), 'bot');
+      } catch {
+        caught = true;
+      }
+    });
+    assert.ok(caught, 'the failing write threw');
+    const after = books.verify();
+    assert.equal(after.journalRows, before, 'no journal row from the failed write');
+    assert.deepEqual(after.problems.map((p) => p.code), ['SCHEMA_CHANGED'], 'only the added trigger is reported');
+  });
+});
