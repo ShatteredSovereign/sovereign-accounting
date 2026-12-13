@@ -1,19 +1,28 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
+import { feedbackMain, realProcess } from '../feedback/feedbackSystem.ts';
 import { main } from './main.ts';
 
-const interactive = process.stdin.isTTY && process.stdout.isTTY;
+const args = process.argv.slice(2);
 
-process.exitCode = await main(process.argv.slice(2), {
-  out: (t) => process.stdout.write(t + '\n'),
-  err: (t) => process.stderr.write(t + '\n'),
-  interactive,
-  prompt: async (q) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    try {
-      return await rl.question(q);
-    } finally {
-      rl.close();
-    }
-  },
-});
+if (args[0] === 'feedback') {
+  // Feedback never opens the books: it only drafts text from what the user types or attaches.
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
+  process.exitCode = await feedbackMain(args.slice(1), pkg, 'sa', undefined, realProcess());
+} else {
+  const interactive = process.stdin.isTTY && process.stdout.isTTY;
+  process.exitCode = await main(args, {
+    out: (t) => process.stdout.write(t + '\n'),
+    err: (t) => process.stderr.write(t + '\n'),
+    interactive,
+    prompt: async (q) => {
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        return await rl.question(q);
+      } finally {
+        rl.close();
+      }
+    },
+  });
+}

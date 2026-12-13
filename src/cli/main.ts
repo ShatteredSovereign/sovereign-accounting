@@ -91,6 +91,11 @@ Entries
   reverse <entry-number> --date YYYY-MM-DD --as <handle> [--memo "..."]
                                          proposes an entry that undoes a posted one
 
+Feedback
+  feedback [--bug | --feature] [--title T --message M] [--error-file F] [--out F] [--no-open]
+                                         draft a bug report or feature request with financial details,
+                                         keys and home paths removed; you submit it on GitHub yourself
+
 Reports and checks
   tb [--as-of DATE]                      trial balance
   gl [--account N] [--from DATE] [--to DATE]
