@@ -4,6 +4,7 @@ import type { AccountClass, ActorKind, NormalSide, Provenance, SignRole } from '
 import { fail } from '../core/errors.ts';
 import { formatEntryNo, parseRef } from '../core/refs.ts';
 import { parseEntryJson } from './entry-json.ts';
+import { citeDetail, intakeCommand, proposalsList } from './intake-commands.ts';
 import { json, money, table } from './format.ts';
 import { UsageError, type Io } from './main.ts';
 
@@ -95,7 +96,7 @@ const show = (c: Ctx): number => {
   switch (r.kind) {
     case 'proposal': {
       const p = c.books.proposal(r.id);
-      return print(c, { ...p, signoffs: c.books.signoffs(ref) }, () => `${proposalText(p)}\n${signoffText(c, ref)}`);
+      return print(c, { ...p, signoffs: c.books.signoffs(ref) }, () => [proposalText(p), 'where it came from:', ...citeDetail(c.books, p), signoffText(c, ref)].join('\n'));
     }
     case 'je': {
       const p = c.books.proposals('posted').find((x) => x.postedAs === r.number);
@@ -209,12 +210,10 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   'source add': sourceAdd,
   sources: (c) => print(c, c.books.sources(), () => table(['id', 'name', 'type', 'bytes', 'sha256'], c.books.sources().map((s) => [s.displayNo, s.originalName, s.mediaType, String(s.bytes), s.sha256.slice(0, 16)]), [3])),
   propose,
-  proposals: (c) => {
-    const which = c.opts.all === true ? 'all' : c.opts.posted === true ? 'posted' : 'open';
-    const list = c.books.proposals(which);
-    return print(c, list, () => list.length === 0 ? `No ${which === 'all' ? '' : `${which} `}proposals.` : table(['proposal', 'date', 'memo', 'amount', 'by', 'posted'],
-      list.map((p) => [`proposal:${p.id}`, p.entry.date, p.entry.memo, money(p.entry.lines.reduce((t, l) => (BigInt(l.amountCents) > 0n ? t + BigInt(l.amountCents) : t), 0n)), p.proposedBy, p.postedAs === null ? '' : `je:${p.postedAs}`]), [3]));
-  },
+  intake: intakeCommand,
+  proposals: proposalsList,
+  'proposals list': proposalsList,
+  'proposals show': (c) => show({ ...c, args: [`proposal:${String(intArg(c, 0, 'proposal number'))}`] }),
   show,
   sign,
   post,
