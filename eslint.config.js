@@ -17,7 +17,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/core/money.ts', 'src/core/ledger.ts', 'src/core/reports.ts'],
+    files: ['src/core/money.ts', 'src/core/ledger.ts', 'src/core/reports.ts', 'src/intake/bank-csv/amount.ts', 'src/intake/bank-csv/checks.ts'],
     rules: {
       'no-restricted-syntax': ['error',
         { selector: 'Literal[raw=/\\./][value>0]', message: 'No decimal number literals in money code. Use bigint cents.' },

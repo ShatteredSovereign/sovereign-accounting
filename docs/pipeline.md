@@ -108,6 +108,8 @@ Package split. Anything with a dependency lives outside the core.
 
 ### 1.4 Extractor: bank and card CSVs (second)
 
+> **Built in P1 (first slice), with differences recorded in [ADR 0015](adr/0015-bank-csv-intake-first-slice.md):** layouts are code profiles (named banks plus a generic one that states its guesses), not yet human-approved mapping-profile rows; rows are proposed against an offset account the person names; period, overlap and printed-total checks are not built yet. What exists is described in [intake.md](intake.md).
+
 - A **mapping profile** (which column is date, description, amount, debit, credit, balance; date format; sign convention) is proposed by code on first sight, approved once by a human, stored as an append-only row, and reused for later files with the same header.
 - Checks: row count, sum of rows against the change in balance when balances are present, duplicate rows inside one file, dates outside the statement period, and overlap with an earlier file (statements that overlap a year end are kept whole and the out-of-period rows are marked, as in Tyler's personal setup).
 - Each row cites the file and the line number.

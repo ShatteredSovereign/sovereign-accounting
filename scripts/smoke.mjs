@@ -30,6 +30,20 @@ try {
   const books = join('demo', 'books.sqlite');
   run('npx', ['sa', 'verify', '--books', books], app);
 
+  // Intake through the packed package: a synthetic Chase-layout CSV becomes three proposals,
+  // a second run stores and proposes nothing, the CSV export neutralises a formula, verify passes.
+  writeFileSync(join(app, 'stmt.csv'), 'Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #\r\n'
+    + 'DEBIT,01/15/2026,=HYPERLINK("x"),-4.50,DEBIT_CARD,5195.50,,\r\nCREDIT,01/10/2026,DEPOSIT,2500.00,ACH_CREDIT,5200.00,,\r\n'
+    + 'DEBIT,01/05/2026,SUPPLIES,-100.00,DEBIT_CARD,2700.00,,\r\n');
+  run('npx', ['sa', 'account', 'add', '9999', 'Suspense', '--class', 'A', '--as', 'pat', '--books', books], app);
+  const first = run('npx', ['sa', 'intake', 'stmt.csv', '--as', 'ledger-agent', '--bank-account', '1000', '--offset-account', '9999', '--books', books], app);
+  if (!/1 added/.test(first) || !/running balance ties/.test(first)) throw new Error('intake did not add the CSV:\n' + first);
+  const second = run('npx', ['sa', 'intake', 'stmt.csv', '--as', 'ledger-agent', '--bank-account', '1000', '--offset-account', '9999', '--books', books], app);
+  if (!/1 duplicate/.test(second)) throw new Error('second intake was not a duplicate:\n' + second);
+  const csv = run('npx', ['sa', 'proposals', 'list', '--csv', '--books', books], app);
+  if (!csv.includes("'=HYPERLINK") || /(^|,)=HYPERLINK/m.test(csv)) throw new Error('CSV export did not neutralise a formula:\n' + csv);
+  run('npx', ['sa', 'verify', '--books', books], app);
+
   // Tamper 1: change a stored source file.
   const sourcesDir = join(app, 'demo', 'sources');
   const sub = readdirSync(sourcesDir)[0];
@@ -48,7 +62,7 @@ try {
     db.close();`);
   run(process.execPath, ['tamper.mjs'], app);
   run('npx', ['sa', 'verify', '--books', join('demo2', 'books.sqlite')], app, 1);
-  console.log('smoke: pack, install, example, verify and both tamper checks passed');
+  console.log('smoke: pack, install, example, verify, intake and both tamper checks passed');
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 5 });
 }

@@ -1,0 +1,11 @@
+/**
+ * Public API of intake: take files into a set of books, and the bank CSV reader on its own.
+ * Zero runtime dependencies, like the core. OCR and PDF text extraction arrive in a later phase.
+ */
+export { intake, EXTRACTOR_ID, MAX_INTAKE_BYTES, MAX_INTAKE_FILES, SUPPORTED, type DocKind, type IntakeItem, type IntakeOptions } from './intake.ts';
+export { parseBankCsv, MAX_CSV_BYTES, MAX_CSV_ROWS, type BankRow, type BankStatement, type ParseOptions, type RowNote } from './bank-csv/parse.ts';
+export { parseBankAmount } from './bank-csv/amount.ts';
+export { parseBankDate, inferDateOrder, DATE_ORDERS, type DateOrder } from './bank-csv/dates.ts';
+export { PROFILES, PROFILE_IDS, type Profile, type AmountRule } from './bank-csv/profiles.ts';
+export type { BankChecks, BalanceCheck } from './bank-csv/checks.ts';
+export { readCsv, toCsv, csvCell, looksLikeFormula, decodeText, type CsvRecord } from '../core/csv.ts';

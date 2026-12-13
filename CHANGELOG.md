@@ -2,6 +2,30 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+### P1, first slice: intake
+
+Added
+- `sa intake <file|folder>`: PDFs, images (PNG, JPEG, GIF, TIFF, WEBP, HEIC) and CSVs are detected by their bytes, hashed, deduplicated by SHA-256 and stored read-only as source documents. Symbolic links are never followed; hidden files, the books file and the books' own `sources/` are skipped and listed; files over 100 MiB are refused before copying. A different file under a name already seen is flagged as a possible revision.
+- A zero-dependency bank and card CSV reader (`sovereign-accounting/intake`): Chase checking and card, Bank of America checking and card, Wells Fargo (no header), Capital One card and 360, and a generic profile that states its guesses. Quoted fields, BOM, CRLF/LF/CR, UTF-16LE and Windows-1252, signed or debit/credit or typed amount columns, three date orders. Exact integer cents.
+- Each bank row becomes a proposed entry (bank or card account against an offset account) citing the stored file and line, with the description as a checked quote when it is verbatim on that line. Nothing is posted.
+- Fixed during review
+- A file or folder that the operating system would not let intake read (permission denied, or removed while the folder was being read) stopped the whole intake with a crash. It is now skipped with a reason, and the rest of the folder is still taken in.
+
+Extractor self-checks: running balance (either order), totals, possible duplicate rows, formula-looking text, skipped lines. One unreadable row and the file proposes nothing.
+- Migration 2: an append-only `extractions` table and `extraction.recorded` journal event, replayed by `verify`. P0 books files are upgraded on open. Each extraction names its format version (`extraction_ver`), hash algorithm (`hash_alg`) and the hash of the source bytes it read (`source_hash`), all inside the hashed journal payload, following the journal and sign-off pattern; `verify` refuses unknown identifiers (`EXTRACTION_ALG_UNKNOWN`) and a source hash that does not match its document (`EXTRACTION_SOURCE`).
+- `sa proposals list` (`--csv` export with formula-injection protection, a citation column) and `sa proposals show N` (each citation's file hash and line). `sa proposals` still works.
+- A core RFC 4180 CSV reader with line numbers and hard limits, and a formula-safe CSV writer.
+- `npm run stress:intake`; property and red-team tests for the parser and intake.
+
+Changed
+- Media sniffing also recognises GIF, TIFF, WEBP and HEIC.
+- Quote checks reuse the last source's lines, so proposing thousands of rows from one CSV stays linear.
+
+Known limits
+- Bank layouts are built against synthetic look-alikes, not real statements. No categorisation, no human-approved mapping profiles, no statement-period or printed-total ties, no withdrawing a proposal, no OCR or PDF text yet.
+
+### P0: bookkeeping core
+
 First code: the bookkeeping core (phase P0). Not published to npm.
 
 Added

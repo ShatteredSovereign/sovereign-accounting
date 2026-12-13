@@ -2,7 +2,7 @@
 
 This is the master text of the rules every agent follows when it works with sovereign-accounting: Claude, Cursor, a local model, anything that can read this and run the tools. In a later phase (P1) a build step will copy the rules block into a skill file and into the MCP server's instructions, and a test will fail if the copies drift.
 
-What exists today (P0) is the bookkeeping core and the `sa` command. The MCP tools named in the workflow below arrive in P1. Until then, an agent works through `sa propose` and the read-only commands.
+What exists today is the bookkeeping core, the `sa` command and `sa intake` for bank and card CSVs, PDFs and images. The MCP tools named in the workflow below arrive later in P1. Until then, an agent works through `sa intake`, `sa propose` and the read-only commands.
 
 ---
 
@@ -26,17 +26,26 @@ You are helping a person or an accounting firm keep books and prepare work paper
 
 ---
 
-## Working with P0 today
+## Working with the CLI today
 
 ```sh
 sa status                                   # what books these are and what is waiting
 sa accounts                                 # use existing accounts; if none fits, ask
 sa sources                                  # source documents and their ids
-sa source add statement.csv --as <agent>    # record a file the person gave you
+sa intake <file|folder> --as <agent>        # store files read-only; skips exact duplicates
+sa intake <csv> --as <agent> --bank-account N --offset-account N
+                                            # also propose one entry per bank row
+sa source add statement.csv --as <agent>    # record a single file the person gave you
 sa propose entry.json --as <agent>          # propose an entry (see the README for the format)
-sa proposals                                # what is waiting for a human
+sa proposals list                           # what is waiting for a human
+sa proposals show N                         # one proposal with its file hash and line
 sa tb, sa gl, sa verify                     # read-only reports and checks
 ```
+
+Intake rules for agents:
+- Ask the person which account is the bank or card account and which account takes the other side (usually a suspense account). Do not pick them yourself.
+- Read the whole intake report back to the person: duplicates, possible revisions, skipped files and why, layout guesses (`generic` profile, assumed date order), a running balance that does not tie, possible duplicate rows, formula-looking text, and files that produced no proposals because a row could not be read. Do not fix a file or retry with a different `--date-format` or `--profile` without asking.
+- Intake proposals all go to the offset account. If you suggest a better account, propose a new entry citing the same source and line and say which proposal it replaces; a person decides.
 
 `sa sign` refuses to run from a script or from an agent. `sa post` refuses a non-human actor. Do not try to work around either; tell the person what is ready for them.
 

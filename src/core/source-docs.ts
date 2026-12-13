@@ -97,7 +97,7 @@ function safeExtension(filePath: string): string {
   return /^\.[a-z0-9]{1,8}$/.test(ext) ? ext : '';
 }
 
-function safeOriginalName(filePath: string): string {
+export function safeOriginalName(filePath: string): string {
   // Keep only the file name, and replace anything that could confuse a terminal or a path.
   // eslint-disable-next-line no-control-regex -- matching control characters is the point
   const name = basename(filePath).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069/\\]/gu, '_');
@@ -109,22 +109,33 @@ const MAGIC: readonly { bytes: number[]; type: string }[] = [
   { bytes: [0x89, 0x50, 0x4e, 0x47], type: 'image/png' },
   { bytes: [0xff, 0xd8, 0xff], type: 'image/jpeg' },
   { bytes: [0x50, 0x4b, 0x03, 0x04], type: 'application/zip' },
+  { bytes: [0x47, 0x49, 0x46, 0x38], type: 'image/gif' },
+  { bytes: [0x49, 0x49, 0x2a, 0x00], type: 'image/tiff' },
+  { bytes: [0x4d, 0x4d, 0x00, 0x2a], type: 'image/tiff' },
 ];
+
+/** Formats whose signature is not at offset 0: WEBP ("RIFF....WEBP") and HEIC/HEIF ("....ftypheic"). */
+function detectContainer(head: Buffer, n: number): string | null {
+  if (n >= 12 && head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  const brand = n >= 12 && head.toString('latin1', 4, 8) === 'ftyp' ? head.toString('latin1', 8, 12) : '';
+  if (['heic', 'heix', 'hevc', 'heim', 'heis', 'mif1', 'msf1'].includes(brand)) return 'image/heic';
+  return null;
+}
 
 const BY_EXTENSION: Record<string, string> = { '.csv': 'text/csv', '.txt': 'text/plain' };
 
 export function detectMediaType(filePath: string): string {
-  const head = Buffer.alloc(8);
+  const head = Buffer.alloc(12);
   const fd = openSync(filePath, 'r');
   let n: number;
   try {
-    n = readSync(fd, head, 0, 8, 0);
+    n = readSync(fd, head, 0, 12, 0);
   } finally {
     closeSync(fd);
   }
   for (const m of MAGIC) {
     if (n >= m.bytes.length && m.bytes.every((b, i) => head[i] === b)) return m.type;
   }
-  return BY_EXTENSION[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
+  return detectContainer(head, n) ?? BY_EXTENSION[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
 }
 

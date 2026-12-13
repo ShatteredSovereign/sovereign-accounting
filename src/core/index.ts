@@ -3,7 +3,7 @@
  * node:sqlite and node:crypto only. Everything not exported here is internal and may change.
  */
 export { Books } from './books.ts';
-export type { Account, Actor, BooksOptions, EntryDraft, PostedEntry, Proposal, Signoff, SourceDoc } from './books.ts';
+export type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './books.ts';
 export type { AccountClass, ActorKind, EntryContent, EntryKind, NormalSide, Provenance, SignRole } from './events.ts';
 export { SaError, type ErrorCode } from './errors.ts';
 export { formatMoney, MAX_ABS_CENTS, parseMoney } from './money.ts';

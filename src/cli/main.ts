@@ -45,6 +45,11 @@ const OPTIONS = {
   seed: { type: 'string' },
   all: { type: 'boolean', default: false },
   posted: { type: 'boolean', default: false },
+  csv: { type: 'boolean', default: false },
+  'bank-account': { type: 'string' },
+  'offset-account': { type: 'string' },
+  profile: { type: 'string' },
+  'date-format': { type: 'string' },
 } as const;
 
 export const USAGE = `sovereign-accounting (sa): bookkeeping where agents propose, code checks and people sign.
@@ -66,9 +71,19 @@ Source documents
   source add <file> --as <handle> [--provenance client|firm|third_party|agent_derived]
   sources
 
+Intake (bank and card CSVs, PDFs, receipt images)
+  intake <file|folder> --as <handle> [--bank-account N --offset-account N]
+         [--profile ID] [--date-format mdy|dmy|ymd] [--provenance ...]
+                                         store each file read-only (exact duplicates are skipped);
+                                         with both accounts, each CSV row becomes a PROPOSED entry
+                                         profiles: chase-checking, chase-card, bofa-checking, bofa-card,
+                                         wells-fargo, capital-one-card, capital-one-360, generic
+
 Entries
   propose <entry.json> --as <handle>     any actor, including an agent, may propose
-  proposals [--all | --posted]
+  proposals list [--all | --posted] [--csv]
+                                         --csv writes spreadsheet-safe CSV (formulas neutralised)
+  proposals show <N>                     the entry, its citations with file hash and line, sign-offs
   show <ref>                             proposal:N, je:N, src:S-0001, acct:1000, tb:2025-12-31
   sign <proposal:N | tb:DATE> --as <human> --role approver|reviewer|preparer --statement "..." [--key FILE]
                                          humans only, typed in a terminal
