@@ -13,7 +13,7 @@
  */
 import { fail } from './errors.ts';
 import { applyEvent } from './events.ts';
-import { KNOWN_HASH_ALGS, KNOWN_SIG_ALGS, SIG_NONE, SIGNOFF_FORMAT } from './algorithms.ts';
+import { EXTRACTION_FORMAT, KNOWN_HASH_ALGS, KNOWN_SIG_ALGS, SIG_NONE, SIGNOFF_FORMAT } from './algorithms.ts';
 import { fromHex, sha256, toHex } from './hash.ts';
 import { readHead, walkChain } from './journal.ts';
 import { DOMAIN_TABLES, PRIMARY_KEYS, type DomainTable } from './schema.ts';
@@ -68,6 +68,7 @@ export function verifyBooks(store: Store, options: VerifyOptions = {}): VerifyRe
   checkProposals(store, f);
   checkEntries(store, f);
   checkSignoffs(store, f);
+  checkExtractions(store, f);
   checkTotals(store, f);
   for (const r of store.all('PRAGMA foreign_key_check')) {
     f.add({ code: 'FK_VIOLATION', message: `${String(r.table)} row ${String(r.rowid)} points at a missing ${String(r.parent)} row` });
@@ -279,6 +280,27 @@ function checkSubject(store: Store, ref: string, subject: string, contentHash: B
   if (current.equals(contentHash)) return;
   if (kind === 'tb') f.warn({ code: 'SIGNOFF_STALE', ref, message: `${ref} approved ${subject}, but those numbers have changed since (a back-dated entry?)` });
   else f.add({ code: 'SIGNOFF_INVALID', ref, message: `${ref} no longer matches the content of ${subject}` });
+}
+
+/**
+ * Extraction records (P1): the format version and hash algorithm must be ones this version knows,
+ * and the recorded source hash must be the hash of the source document it names, so an extraction
+ * can never be moved onto different bytes.
+ */
+function checkExtractions(store: Store, f: Findings): void {
+  const sql = 'SELECT x.id, x.extraction_ver, x.hash_alg, x.source_hash, s.sha256 FROM extractions x LEFT JOIN source_docs s ON s.id = x.source_doc_id ORDER BY x.id';
+  for (const r of store.all(sql)) {
+    const ref = 'extraction:' + String(num(r.id));
+    const known = Number(r.extraction_ver) === EXTRACTION_FORMAT && typeof r.hash_alg === 'string' && KNOWN_HASH_ALGS.has(r.hash_alg);
+    if (!known) {
+      f.add({ code: 'EXTRACTION_ALG_UNKNOWN', ref, message: ref + ' names extraction format ' + String(r.extraction_ver) + ' with hash ' + String(r.hash_alg) + ', which this version does not know' });
+    }
+    const recorded = bytesOrNull(r.source_hash);
+    const actual = bytesOrNull(r.sha256);
+    if (recorded === null || actual === null || !recorded.equals(actual)) {
+      f.add({ code: 'EXTRACTION_SOURCE', ref, message: ref + ' does not match the hash of the source document it names' });
+    }
+  }
 }
 
 function checkTotals(store: Store, f: Findings): void {

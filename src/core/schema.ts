@@ -183,6 +183,9 @@ const P0_SQL =
  * P1: what an extractor read out of a source document. One row per extraction run: which
  * extractor and column profile, how many rows became proposals (and which ids), and the checks it
  * ran on its own output as canonical JSON. A later re-read is a new row, never an edit.
+ * Like journal rows and sign-offs, each row names its format version and the hash algorithm of the
+ * source bytes it read (source_hash), and all three sit inside the journal payload, so they are
+ * covered by the chain hash. verify refuses identifiers it does not know.
  */
 const P1_TABLES = `
 CREATE TABLE extractions(
@@ -194,6 +197,9 @@ CREATE TABLE extractions(
   first_proposal_id INTEGER REFERENCES proposals(id),
   last_proposal_id INTEGER REFERENCES proposals(id),
   checks TEXT NOT NULL,
+  extraction_ver INTEGER NOT NULL,
+  hash_alg TEXT NOT NULL,
+  source_hash BLOB NOT NULL CHECK (length(source_hash) = 32),
   recorded_by INTEGER NOT NULL REFERENCES actors(id),
   journal_seq INTEGER NOT NULL REFERENCES journal(seq),
   CHECK ((first_proposal_id IS NULL) = (last_proposal_id IS NULL))

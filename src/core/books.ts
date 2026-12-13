@@ -15,7 +15,7 @@ import type { KeyObject } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { canonicalize, type Json } from './canonical.ts';
-import { HASH_SHA256, SIG_ED25519, SIG_NONE, SIGNOFF_FORMAT } from './algorithms.ts';
+import { EXTRACTION_FORMAT, HASH_SHA256, SIG_ED25519, SIG_NONE, SIGNOFF_FORMAT } from './algorithms.ts';
 import { fail, SaError } from './errors.ts';
 import {
   applyEvent, nextId, type AccountClass, type AccountPayload, type ActorKind, type ActorPayload, type EntryContent,
@@ -55,6 +55,8 @@ export interface Extraction {
   readonly id: number; readonly source: string; readonly extractor: string; readonly profile: string; readonly rowCount: number;
   readonly proposals: { readonly first: number; readonly last: number } | null; readonly checks: Json;
   readonly recordedBy: string; readonly recordedAt: string;
+  /** Record format, and the algorithm and hash of the exact source bytes that were read. */
+  readonly extractionVer: number; readonly hashAlg: string; readonly sourceHash: string;
 }
 export interface PostedEntry { readonly number: number; readonly proposalId: number; readonly date: string; readonly kind: EntryKind; readonly memo: string; readonly totalCents: bigint }
 
@@ -257,6 +259,7 @@ export class Books {
       const p: ExtractionPayload = {
         id: nextId(this.store, 'extractions'), sourceDocId: src.id, extractor, profile, rowCount: input.rowCount,
         firstProposalId: range?.first ?? null, lastProposalId: range?.last ?? null, checks: input.checks, recordedBy: actor.id,
+        extractionVer: EXTRACTION_FORMAT, hashAlg: HASH_SHA256, sourceHash: src.sha256,
       };
       this.record(actor.id, 'extraction.recorded', `src:${src.displayNo}`, p);
       return this.extractionRow(p.id);
@@ -282,6 +285,7 @@ export class Books {
       id, source: str(r.display_no), extractor: str(r.extractor), profile: str(r.profile), rowCount: num(r.row_count),
       proposals: first === null || last === null ? null : { first, last }, checks: JSON.parse(str(r.checks)) as Json,
       recordedBy: str(r.handle), recordedAt: str(r.ts),
+      extractionVer: num(r.extraction_ver), hashAlg: str(r.hash_alg), sourceHash: toHex(bytesOrNull(r.source_hash) ?? Buffer.alloc(0)),
     };
   }
 

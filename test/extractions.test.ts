@@ -5,7 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { Books } from '../src/core/index.ts';
 import { detectMediaType } from '../src/core/source-docs.ts';
-import { smallBooks, tempDir } from './helpers.ts';
+import { type Json } from '../src/core/canonical.ts';
+import { eventHash, GENESIS } from '../src/core/journal.ts';
+import { codes, smallBooks, tamper, tempDir } from './helpers.ts';
 
 describe('extractions in the core', () => {
   it('validates its input, is journaled and is replayed by verify', () => {
@@ -38,6 +40,97 @@ describe('extractions in the core', () => {
     assert.throws(() => b.sourceBySha256('XYZ'), /64 lowercase hex/);
     assert.deepEqual(b.sourcesNamed('statement.csv').map((s) => s.displayNo), [src]);
     assert.deepEqual(b.sourcesNamed('other.csv'), []);
+  });
+});
+
+describe('extraction format and algorithm identifiers', () => {
+  function withExtraction() {
+    const s = smallBooks();
+    s.books.recordExtraction({ source: s.src, extractor: 'x@1', profile: 'p', rowCount: 0, proposals: null, checks: {} }, 'bot');
+    const x = s.books.extractions()[0]!;
+    s.books.close();
+    return { ...s, x };
+  }
+
+  it('every extraction records its format, hash algorithm and the hash of the bytes it read, inside the hashed payload', () => {
+    const { path, x } = withExtraction();
+    const b = Books.open(path);
+    assert.equal(x.extractionVer, 1);
+    assert.equal(x.hashAlg, 'sha256');
+    assert.equal(x.sourceHash, b.source(x.source).sha256);
+    b.close();
+    const db = new DatabaseSync(path);
+    const row = db.prepare("SELECT payload FROM journal WHERE type = 'extraction.recorded'").get();
+    const payload = JSON.parse(String(row?.payload)) as Record<string, unknown>;
+    db.close();
+    assert.equal(payload.extractionVer, 1);
+    assert.equal(payload.hashAlg, 'sha256');
+    assert.equal(payload.sourceHash, x.sourceHash);
+  });
+
+  it('an unknown format or algorithm, or a source hash moved onto other bytes, is refused', () => {
+    const cases: [string, string, string][] = [
+      ['extraction_ver', '2', 'EXTRACTION_ALG_UNKNOWN'],
+      ['extraction_ver', '0', 'EXTRACTION_ALG_UNKNOWN'],
+      ['hash_alg', "'md5'", 'EXTRACTION_ALG_UNKNOWN'],
+      ['hash_alg', "'SHA256'", 'EXTRACTION_ALG_UNKNOWN'],
+      ['source_hash', 'zeroblob(32)', 'EXTRACTION_SOURCE'],
+    ];
+    for (const [col, val, want] of cases) {
+      const { path } = withExtraction();
+      tamper(path, (db) => db.exec('UPDATE extractions SET ' + col + ' = ' + val));
+      const b = Books.open(path);
+      const c = codes(b);
+      b.close();
+      assert.ok(c.includes(want), col + '=' + val + ': ' + c.join(', '));
+      assert.ok(c.includes('ROW_CHANGED'), 'replay sees the edited row: ' + c.join(', '));
+    }
+  });
+
+  it('a rewritten, correctly re-hashed journal that claims an unknown extraction format is still refused', () => {
+    const { path } = withExtraction();
+    tamper(path, (db) => {
+      const rows = db.prepare('SELECT * FROM journal ORDER BY seq').all();
+      let prev: Buffer = GENESIS;
+      for (const r of rows) {
+        let payloadText = String(r.payload);
+        if (r.type === 'extraction.recorded') {
+          payloadText = payloadText.replace('"extractionVer":1', '"extractionVer":9');
+          db.exec('UPDATE extractions SET extraction_ver = 9');
+        }
+        const e = { seq: Number(r.seq), ts: String(r.ts), actorId: Number(r.actor_id), type: String(r.type), ref: String(r.ref), payload: JSON.parse(payloadText) as Json, chainVer: Number(r.chain_ver), hashAlg: String(r.hash_alg) };
+        const hash = eventHash(prev, e);
+        db.prepare('UPDATE journal SET prev_hash = ?, hash = ?, payload = ? WHERE seq = ?').run(prev, hash, payloadText, e.seq);
+        prev = hash;
+      }
+    });
+    const b = Books.open(path);
+    const c = codes(b);
+    b.close();
+    assert.deepEqual(c, ['EXTRACTION_ALG_UNKNOWN']);
+  });
+});
+
+describe('verify knows the P1 schema', () => {
+  it('dropping any trigger or index on extractions, or adding a column, is SCHEMA_CHANGED', () => {
+    const probe = smallBooks();
+    probe.books.close();
+    const db = new DatabaseSync(probe.path);
+    const objects = db.prepare("SELECT type, name FROM sqlite_master WHERE tbl_name = 'extractions' AND type IN ('trigger', 'index') AND sql IS NOT NULL").all();
+    db.close();
+    assert.ok(objects.length >= 3, 'extractions has triggers and an index: ' + JSON.stringify(objects));
+    const edits = [...objects.map((o) => 'DROP ' + String(o.type).toUpperCase() + ' ' + String(o.name)), 'ALTER TABLE extractions ADD COLUMN note TEXT'];
+    for (const sql of edits) {
+      const s = smallBooks();
+      s.books.close();
+      const d = new DatabaseSync(s.path);
+      d.exec(sql);
+      d.close();
+      const b = Books.open(s.path);
+      const c = codes(b);
+      b.close();
+      assert.ok(c.includes('SCHEMA_CHANGED'), sql + ': ' + c.join(', '));
+    }
   });
 });
 

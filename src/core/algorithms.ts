@@ -12,6 +12,8 @@ export const HASH_SHA256 = 'sha256';
 export const SIGNOFF_FORMAT = 1;
 export const SIG_NONE = 'none';
 export const SIG_ED25519 = 'ed25519';
+/** Format of an extraction record (P1): which source bytes were read, by which extractor, with what checks. */
+export const EXTRACTION_FORMAT = 1;
 
 /** Hash algorithms this version can verify. */
 export const KNOWN_HASH_ALGS: ReadonlySet<string> = new Set([HASH_SHA256]);

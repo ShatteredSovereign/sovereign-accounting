@@ -42,6 +42,8 @@ export type PostedPayload = { id: number; number: number; proposalId: number; si
 export type ExtractionPayload = {
   id: number; sourceDocId: number; extractor: string; profile: string; rowCount: number;
   firstProposalId: number | null; lastProposalId: number | null; checks: Json; recordedBy: number;
+  /** Format version, the algorithm of sourceHash, and the hash of the exact source bytes read. */
+  extractionVer: number; hashAlg: string; sourceHash: string;
 };
 
 export type EventType =
@@ -84,9 +86,10 @@ const APPLIERS: Record<EventType, Applier> = {
   },
   'extraction.recorded': (store, seq, _ts, p: ExtractionPayload) => {
     store.run(
-      `INSERT INTO extractions(id, source_doc_id, extractor, profile, row_count, first_proposal_id, last_proposal_id, checks, recorded_by, journal_seq)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      p.id, p.sourceDocId, p.extractor, p.profile, p.rowCount, p.firstProposalId, p.lastProposalId, canonicalize(p.checks), p.recordedBy, seq,
+      `INSERT INTO extractions(id, source_doc_id, extractor, profile, row_count, first_proposal_id, last_proposal_id, checks,
+         extraction_ver, hash_alg, source_hash, recorded_by, journal_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      p.id, p.sourceDocId, p.extractor, p.profile, p.rowCount, p.firstProposalId, p.lastProposalId, canonicalize(p.checks),
+      p.extractionVer, p.hashAlg, fromHex(p.sourceHash, 32, 'sourceHash'), p.recordedBy, seq,
     );
   },
 };

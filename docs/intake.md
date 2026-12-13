@@ -10,7 +10,7 @@ This is what `sa intake` does today (phase P1, first slice), how it reads a bank
 4. **Store.** The bytes are copied to `sources/<2 hex>/<sha256>.<ext>`, re-hashed, and made read-only. A `source_docs` row records the hash, size, media type, original name (cleaned of path and control characters), provenance and who took it in. The original file is not moved or changed.
 5. **Read a CSV** (bank or card exports only, below). The **stored copy** is read, never the original, so every citation points at exactly the bytes that were parsed.
 6. **Propose.** With `--bank-account` and `--offset-account`, every transaction row becomes one proposed entry. Nothing is posted.
-7. **Record the extraction.** An `extraction.recorded` journal event stores which extractor and layout were used, the row count, the proposal ids and the checks, so `verify` can replay it.
+7. **Record the extraction.** An `extraction.recorded` journal event stores which extractor and layout were used, the row count, the proposal ids and the checks, plus its format version, hash algorithm and the hash of the source bytes it read, so `verify` can replay it and refuse anything it does not recognise.
 
 Each file is one transaction: it is recorded with all of its proposals, or not at all. One bad file in a folder does not stop the others.
 

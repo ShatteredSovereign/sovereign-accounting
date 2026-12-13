@@ -15,7 +15,7 @@ sovereign-accounting is tamper-evident, not tamper-proof. It makes changes visib
 
 ## Algorithm identifiers
 
-Algorithms are identified per record so they can be upgraded later, e.g. to post-quantum signatures. Every journal row stores a chain format version (`chain_ver`, now 1) and a hash algorithm (`hash_alg`, now `sha256`). Every sign-off stores a sign-off format version (`signoff_ver`, now 1), the hash algorithm of its content hash (`hash_alg`, now `sha256`) and its signature algorithm (`sig_alg`: `ed25519`, or `none` when unsigned). `verify` reads these identifiers and picks the matching check. An identifier this version does not know is refused (`CHAIN_ALG_UNKNOWN`, `SIGNOFF_ALG_UNKNOWN`), never treated as the current algorithm. A sign-off whose `sig_alg` disagrees with whether it has a signature is refused too (`SIGNOFF_ALG_MISMATCH`). No new algorithms are implemented yet; a later version can add one and keep checking old records under the algorithm they name.
+Algorithms are identified per record so they can be upgraded later, e.g. to post-quantum signatures. Every journal row stores a chain format version (`chain_ver`, now 1) and a hash algorithm (`hash_alg`, now `sha256`). Every sign-off stores a sign-off format version (`signoff_ver`, now 1), the hash algorithm of its content hash (`hash_alg`, now `sha256`) and its signature algorithm (`sig_alg`: `ed25519`, or `none` when unsigned). `verify` reads these identifiers and picks the matching check. An identifier this version does not know is refused (`CHAIN_ALG_UNKNOWN`, `SIGNOFF_ALG_UNKNOWN`), never treated as the current algorithm. A sign-off whose `sig_alg` disagrees with whether it has a signature is refused too (`SIGNOFF_ALG_MISMATCH`). Every extraction record (P1) stores an extraction format version (`extraction_ver`, now 1), the hash algorithm (`hash_alg`, now `sha256`) and the hash of the exact source bytes it read (`source_hash`). All three are inside the journal payload, so the chain hash covers them. `verify` refuses unknown identifiers (`EXTRACTION_ALG_UNKNOWN`) and an extraction whose `source_hash` is not the hash of the source document it names (`EXTRACTION_SOURCE`). No new algorithms are implemented yet; a later version can add one and keep checking old records under the algorithm they name.
 
 ## Red-team results (someone drops the triggers and edits the file directly)
 
@@ -43,6 +43,9 @@ Algorithms are identified per record so they can be upgraded later, e.g. to post
 | Change the recorded migration hash | The file refuses to open |
 | Edit or delete an extraction record behind the journal | Detected: `ROW_CHANGED`, `ROW_MISSING` |
 | Insert an extraction row without its journal event | Refused by the database |
+| Change an extraction's format or algorithm identifiers, or point its source hash at other bytes | Detected: `EXTRACTION_ALG_UNKNOWN` or `EXTRACTION_SOURCE`, `ROW_CHANGED` |
+| Rewrite the journal and recompute every hash so an extraction claims an unknown format | Detected: `EXTRACTION_ALG_UNKNOWN` |
+| Drop or add a trigger, column or index on the `extractions` table | Detected: `SCHEMA_CHANGED` |
 | **Rewrite history and recompute every hash** | **Not detected by `verify` alone.** Detected by `verify --head` with a head kept elsewhere (`HEAD_NOT_FOUND`), and by key-signed sign-offs (`SIGNATURE_INVALID`) when the attacker does not hold the key |
 | **Delete the newest rows (truncate the tail)** | **Not detected by `verify` alone.** Detected by `verify --head` |
 
