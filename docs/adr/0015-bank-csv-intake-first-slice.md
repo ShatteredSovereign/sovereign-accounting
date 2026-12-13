@@ -1,4 +1,4 @@
-# ADR 0011: Bank CSV intake, first slice
+# ADR 0015: Bank CSV intake, first slice
 
 Status: proposed (P1 build, Dec 12, 2026). Refines ADR 0009 for the first intake slice.
 
