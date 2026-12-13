@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { Books } from '../src/core/index.ts';
@@ -203,5 +203,33 @@ describe('intake', () => {
     intake(b, join(drop, 'n.csv'), { by: 'bot', ...ACCTS });
     assert.equal(b.proposal(1).entry.memo, '(no description)');
     assert.equal(b.proposal(1).entry.cites[0]?.quote, null);
+  });
+});
+
+describe('intake: a file the operating system will not let us read', () => {
+  it('is skipped with a reason, and the other files in the folder are still taken in', (t) => {
+    if (process.platform === 'win32' || process.getuid?.() === 0) {
+      t.skip('file permissions do not stop reading on Windows or as root');
+      return;
+    }
+    const { b, drop } = books();
+    copyFileSync(join(FIX, 'chase-checking.csv'), join(drop, 'a.csv'));
+    copyFileSync(join(FIX, 'bofa-checking.csv'), join(drop, 'b-locked.csv'));
+    copyFileSync(join(FIX, 'wells-fargo.csv'), join(drop, 'c.csv'));
+    chmodSync(join(drop, 'b-locked.csv'), 0o000);
+    mkdirSync(join(drop, 'd-locked-dir'));
+    copyFileSync(join(FIX, 'chase-card.csv'), join(drop, 'd-locked-dir', 'inside.csv'));
+    chmodSync(join(drop, 'd-locked-dir'), 0o000);
+    try {
+      const items = intake(b, drop, { by: 'bot', ...ACCTS });
+      assert.deepEqual(items.map((i) => [i.path, i.status]), [['a.csv', 'added'], ['b-locked.csv', 'skipped'], ['c.csv', 'added'], ['d-locked-dir', 'skipped']]);
+      assert.match(items[1]?.reason ?? '', /permission denied/);
+      assert.match(items[3]?.reason ?? '', /permission denied/);
+      assert.ok(b.verify().ok);
+    } finally {
+      chmodSync(join(drop, 'b-locked.csv'), 0o644);
+      chmodSync(join(drop, 'd-locked-dir'), 0o755);
+      b.close();
+    }
   });
 });

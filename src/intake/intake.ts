@@ -83,13 +83,39 @@ function collect(books: Books, root: string): Found[] {
   return out;
 }
 
+/** Why the file system refused to look at a path, or null when the error is not the file system's. */
+function fsProblem(err: unknown): string | null {
+  const code = (err as NodeJS.ErrnoException | null)?.code;
+  if (typeof code !== 'string') return null;
+  if (code === 'EACCES' || code === 'EPERM') return 'cannot be read (permission denied)';
+  if (code === 'ENOENT') return 'disappeared while the folder was being read';
+  return 'cannot be read (' + code + ')';
+}
+
 function walk(books: Books, root: string, dir: string, depth: number, out: Found[]): void {
-  const names = readdirSync(dir).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  let names: string[];
+  try {
+    names = readdirSync(dir).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  } catch (err) {
+    // One unreadable folder is reported and skipped, like one bad file; it does not stop the rest.
+    const why = fsProblem(err);
+    if (why === null) throw err;
+    out.push({ abs: dir, rel: displayPath(relative(root, dir)) || '.', skip: 'folder ' + why });
+    return;
+  }
   for (const name of names) {
     if (out.length >= MAX_INTAKE_FILES) fail('INVALID_INPUT', 'more than ' + String(MAX_INTAKE_FILES) + ' files; take in one folder at a time');
     const abs = join(dir, name);
     const rel = displayPath(relative(root, abs));
-    const st = lstatSync(abs);
+    let st;
+    try {
+      st = lstatSync(abs);
+    } catch (err) {
+      const why = fsProblem(err);
+      if (why === null) throw err;
+      out.push({ abs, rel, skip: why });
+      continue;
+    }
     if (name.startsWith('.')) out.push({ abs, rel, skip: st.isDirectory() ? 'hidden folder; not searched' : 'hidden file' });
     else if (st.isSymbolicLink()) out.push({ abs, rel, skip: 'symbolic link; links are never followed' });
     else if (st.isDirectory()) {
@@ -130,25 +156,30 @@ function kindOf(abs: string): { kind: DocKind } | { unsupported: string } {
 }
 
 function intakeFile(books: Books, abs: string, rel: string, options: IntakeOptions, accounts: Accounts | null): IntakeItem {
-  const size = lstatSync(abs).size;
-  if (size === 0) return skipped(rel, 'empty file');
-  if (size > MAX_INTAKE_BYTES) return skipped(rel, 'larger than ' + String(MAX_INTAKE_BYTES / 1024 / 1024) + ' MiB');
-  const sniffed = kindOf(abs);
-  if ('unsupported' in sniffed) return skipped(rel, sniffed.unsupported);
-  const kind = sniffed.kind;
+  let kind: DocKind | null = null;
   try {
+    const size = lstatSync(abs).size;
+    if (size === 0) return skipped(rel, 'empty file');
+    if (size > MAX_INTAKE_BYTES) return skipped(rel, 'larger than ' + String(MAX_INTAKE_BYTES / 1024 / 1024) + ' MiB');
+    const sniffed = kindOf(abs);
+    if ('unsupported' in sniffed) return skipped(rel, sniffed.unsupported);
+    kind = sniffed.kind;
+    const k = sniffed.kind;
     const sha = toHex(hashFile(abs).sha256);
     const existing = books.sourceBySha256(sha);
-    if (existing) return duplicate(books, rel, kind, existing, options, accounts);
+    if (existing) return duplicate(books, rel, k, existing, options, accounts);
     const revisions = books.sourcesNamed(safeOriginalName(abs)).map((s) => s.displayNo);
     return books.batch(() => {
       const src = books.addSource({ path: abs, ...(options.provenance === undefined ? {} : { provenance: options.provenance }) }, options.by);
       const notes = revisions.length === 0 ? [] : ['same file name as ' + revisions.join(', ') + ' but different content: possibly a revised copy; a person decides which counts'];
-      const read = kind === 'bank_csv' ? extract(books, src, options, accounts) : referenceOnly(kind);
+      const read = k === 'bank_csv' ? extract(books, src, options, accounts) : referenceOnly(k);
       return { path: rel, status: 'added' as const, kind, source: src.displayNo, sha256: src.sha256, reason: null, proposals: read.proposals, notes: [...notes, ...read.notes], statement: read.statement };
     });
   } catch (err) {
     if (err instanceof SaError) return skipped(rel, err.message, kind);
+    // A file the operating system will not let us read is one bad file, not a reason to stop the folder.
+    const why = fsProblem(err);
+    if (why !== null) return skipped(rel, why, kind);
     throw err;
   }
 }
