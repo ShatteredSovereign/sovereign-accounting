@@ -98,7 +98,7 @@ describe('red team: direct edits are detected', () => {
     const fx = fixture();
     tamper(fx.path, (db) => {
       const p = db.prepare('SELECT payload_sha FROM proposals WHERE id = 3').get();
-      db.prepare("INSERT INTO signoffs VALUES (90, 'proposal:3', ?, 'approver', 2, 'forged', ?, NULL, '2026-01-01T00:00:00Z', 1)").run(p?.payload_sha ?? null, Buffer.alloc(32, 1));
+      db.prepare("INSERT INTO signoffs VALUES (90, 'proposal:3', ?, 'approver', 2, 'forged', ?, NULL, '2026-01-01T00:00:00Z', 1, 'sha256', 'none', 1)").run(p?.payload_sha ?? null, Buffer.alloc(32, 1));
       db.exec("INSERT INTO entries VALUES (90, 90, '2025-03-03', 'book', 'Rent January', 130000, 130000, NULL, 3, 90, 2, 1)");
       db.exec('INSERT INTO lines VALUES (90, 1, 3, 130000, NULL, 1), (90, 2, 1, -130000, NULL, 1)');
     });
@@ -112,10 +112,10 @@ describe('red team: direct edits are detected', () => {
       const seq = Number(last?.seq) + 1;
       const prev = Buffer.from(last?.hash as Uint8Array);
       const sha = db.prepare('SELECT payload_sha FROM proposals WHERE id = 3').get()?.payload_sha as Uint8Array;
-      const payload = { id: 3, subjectRef: 'proposal:3', contentHash: Buffer.from(sha).toString('hex'), role: 'approver', actorId: 3, statement: 'agent approves', headHash: prev.toString('hex'), signature: null };
-      const ev = { seq, ts: '2026-02-01T00:00:00.000Z', actorId: 3, type: 'signoff.added', ref: 'sig:3', payload };
-      db.prepare('INSERT INTO journal VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(seq, prev, eventHash(prev, ev), ev.ts, 3, ev.type, ev.ref, canonicalize(payload));
-      db.prepare("INSERT INTO signoffs VALUES (3, 'proposal:3', ?, 'approver', 3, 'agent approves', ?, NULL, ?, ?)").run(sha, prev, ev.ts, seq);
+      const payload = { id: 3, subjectRef: 'proposal:3', contentHash: Buffer.from(sha).toString('hex'), role: 'approver', actorId: 3, statement: 'agent approves', headHash: prev.toString('hex'), signature: null, signoffVer: 1, hashAlg: 'sha256', sigAlg: 'none' };
+      const ev = { seq, ts: '2026-02-01T00:00:00.000Z', actorId: 3, type: 'signoff.added', ref: 'sig:3', payload, chainVer: 1, hashAlg: 'sha256' };
+      db.prepare('INSERT INTO journal VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)').run(seq, prev, eventHash(prev, ev), ev.ts, 3, ev.type, ev.ref, canonicalize(payload), 'sha256');
+      db.prepare("INSERT INTO signoffs VALUES (3, 'proposal:3', ?, 'approver', 3, 'agent approves', ?, NULL, ?, 1, 'sha256', 'none', ?)").run(sha, prev, ev.ts, seq);
     });
     has(verifyCodes(fx), 'SIGNOFF_NOT_HUMAN', 'REPLAY_FAILED');
   });
@@ -221,7 +221,7 @@ function rewriteHistory(db: DatabaseSync): void {
       payload.headHash = prev.toString('hex');
       db.prepare('UPDATE signoffs SET content_hash = ?, head_hash = ? WHERE id = ?').run(Buffer.from(String(payload.contentHash), 'hex'), prev, Number(payload.id));
     }
-    const ev = { seq: Number(r.seq), ts: String(r.ts), actorId: Number(r.actor_id), type: String(r.type), ref: String(r.ref), payload: payload as never };
+    const ev = { seq: Number(r.seq), ts: String(r.ts), actorId: Number(r.actor_id), type: String(r.type), ref: String(r.ref), payload: payload as never, chainVer: 1, hashAlg: 'sha256' };
     const h = eventHash(prev, ev);
     db.prepare('UPDATE journal SET prev_hash = ?, hash = ?, payload = ? WHERE seq = ?').run(prev, h, canonicalize(payload), ev.seq);
     prev = h;

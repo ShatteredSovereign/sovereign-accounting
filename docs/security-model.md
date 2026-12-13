@@ -5,13 +5,17 @@ sovereign-accounting is tamper-evident, not tamper-proof. It makes changes visib
 ## The mechanisms
 
 1. **Append-only tables.** Database triggers refuse UPDATE and DELETE on every table, including the journal and the migration record. Corrections are new rows.
-2. **Hash-chained journal.** Each journal row's hash covers the previous row's hash and the row's canonical JSON (RFC 8785). A trigger refuses a row that does not extend the chain in order.
+2. **Hash-chained journal.** Each journal row's hash covers the previous row's hash and the row's canonical JSON (RFC 8785), including the row's chain format version and hash algorithm. A trigger refuses a row that does not extend the chain in order.
 3. **Replay.** `verify` replays the journal into an empty scratch database with the same code that wrote the live tables, and compares every table row by row. It also compares the schema (tables, indexes, triggers, columns) with the one that code creates.
 4. **Rules.** Each entry must balance and be backed by a human approver sign-off whose content hash matches the proposal. Each sign-off must sit on the chain head it claims. The trial balance must net to zero. Foreign keys must hold.
 5. **Content-bound sign-offs.** A sign-off stores the sha-256 of exactly what was signed. Signing refuses if the content changed between showing it and signing it.
-6. **Optional ed25519 keys.** A person can register a public key; their sign-offs then carry a signature over the content hash and chain head. The private key never enters the books.
+6. **Optional ed25519 keys.** A person can register a public key; their sign-offs then carry a signature over the content hash and chain head, with the sign-off format version and algorithm identifiers included in the signed bytes. The private key never enters the books.
 7. **Source files.** Stored read-only under a name derived from their hash; `verify` re-hashes each one and warns about any file in `sources/` that no source document refers to.
 8. **External head.** `sa verify --head <hash>` checks that a head hash you kept somewhere else is still in the chain.
+
+## Algorithm identifiers
+
+Algorithms are identified per record so they can be upgraded later, e.g. to post-quantum signatures. Every journal row stores a chain format version (`chain_ver`, now 1) and a hash algorithm (`hash_alg`, now `sha256`). Every sign-off stores a sign-off format version (`signoff_ver`, now 1), the hash algorithm of its content hash (`hash_alg`, now `sha256`) and its signature algorithm (`sig_alg`: `ed25519`, or `none` when unsigned). `verify` reads these identifiers and picks the matching check. An identifier this version does not know is refused (`CHAIN_ALG_UNKNOWN`, `SIGNOFF_ALG_UNKNOWN`), never treated as the current algorithm. A sign-off whose `sig_alg` disagrees with whether it has a signature is refused too (`SIGNOFF_ALG_MISMATCH`). No new algorithms are implemented yet; a later version can add one and keep checking old records under the algorithm they name.
 
 ## Red-team results (someone drops the triggers and edits the file directly)
 
@@ -34,6 +38,8 @@ sovereign-accounting is tamper-evident, not tamper-proof. It makes changes visib
 | Point a stored path outside the books folder | Refused and reported: `SOURCE_PATH`; the path is never followed |
 | Zero out a key signature | Detected: `SIGNATURE_INVALID` |
 | Change any single character of any journal field, flip any bit of any stored hash, delete any journal row but the newest, or delete any domain row | Detected in every generated case (property tests) |
+| Change a journal row's hash algorithm or chain format to one this version does not know | Detected: `CHAIN_ALG_UNKNOWN` |
+| Change a sign-off's algorithm identifiers to unknown values, or make them contradict the signature | Detected: `SIGNOFF_ALG_UNKNOWN` or `SIGNOFF_ALG_MISMATCH`, `ROW_CHANGED` |
 | Change the recorded migration hash | The file refuses to open |
 | **Rewrite history and recompute every hash** | **Not detected by `verify` alone.** Detected by `verify --head` with a head kept elsewhere (`HEAD_NOT_FOUND`), and by key-signed sign-offs (`SIGNATURE_INVALID`) when the attacker does not hold the key |
 | **Delete the newest rows (truncate the tail)** | **Not detected by `verify` alone.** Detected by `verify --head` |

@@ -35,6 +35,7 @@ export type ProposalPayload = { id: number; kind: 'entry'; entry: EntryContent; 
 export type SignoffPayload = {
   id: number; subjectRef: string; contentHash: string; role: SignRole; actorId: number;
   statement: string; headHash: string; signature: string | null;
+  signoffVer: number; hashAlg: string; sigAlg: string;
 };
 export type PostedPayload = { id: number; number: number; proposalId: number; signoffId: number; postedBy: number };
 
@@ -66,10 +67,11 @@ const APPLIERS: Record<EventType, Applier> = {
   },
   'signoff.added': (store, seq, ts, p: SignoffPayload) => {
     store.run(
-      `INSERT INTO signoffs(id, subject_ref, content_hash, role, actor_id, statement, head_hash, signature, signed_at, journal_seq)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO signoffs(id, subject_ref, content_hash, role, actor_id, statement, head_hash, signature, signed_at, signoff_ver, hash_alg, sig_alg, journal_seq)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       p.id, p.subjectRef, fromHex(p.contentHash, 32, 'contentHash'), p.role, p.actorId, p.statement,
-      fromHex(p.headHash, 32, 'headHash'), p.signature === null ? null : fromHex(p.signature, 64, 'signature'), ts, seq,
+      fromHex(p.headHash, 32, 'headHash'), p.signature === null ? null : fromHex(p.signature, 64, 'signature'), ts,
+      p.signoffVer, p.hashAlg, p.sigAlg, seq,
     );
   },
   'entry.posted': (store, seq, _ts, p: PostedPayload) => {

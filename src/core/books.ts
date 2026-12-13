@@ -15,6 +15,7 @@ import type { KeyObject } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Json } from './canonical.ts';
+import { HASH_SHA256, SIG_ED25519, SIG_NONE, SIGNOFF_FORMAT } from './algorithms.ts';
 import { fail, SaError } from './errors.ts';
 import {
   applyEvent, nextId, type AccountClass, type AccountPayload, type ActorKind, type ActorPayload, type EntryContent,
@@ -26,7 +27,7 @@ import { appendEvent, readHead } from './journal.ts';
 import { assertCents, formatMoney } from './money.ts';
 import { formatSourceNo } from './refs.ts';
 import { generalLedger, trialBalance, type LedgerAccount, type LedgerQuery, type TrialBalance } from './reports.ts';
-import { rawPublicKey, signSignoff } from './signing.ts';
+import { rawPublicKey, signSignoff, type SignoffIds } from './signing.ts';
 import { readSourceText, storeSourceFile, TEXT_MEDIA_TYPES } from './source-docs.ts';
 import { subjectContent } from './subjects.ts';
 import { bytesOrNull, num, numOrNull, str, Store } from './store.ts';
@@ -283,10 +284,11 @@ export class Books {
       const dup = this.store.get('SELECT id FROM signoffs WHERE subject_ref = ? AND content_hash = ? AND role = ? AND actor_id = ?', s.ref, s.contentHash, input.role, actor.id);
       if (dup) fail('DUPLICATE', `${actor.handle} already signed ${s.ref} as ${input.role} (sig:${num(dup.id)})`);
       const head = readHead(this.store).hash;
-      const signature = this.signatureFor(actor, input.privateKey, s.contentHash, head);
+      const ids = { signoffVer: SIGNOFF_FORMAT, hashAlg: HASH_SHA256, sigAlg: actor.hasKey ? SIG_ED25519 : SIG_NONE };
+      const signature = this.signatureFor(actor, input.privateKey, ids, s.contentHash, head);
       const p: SignoffPayload = {
         id: nextId(this.store, 'signoffs'), subjectRef: s.ref, contentHash: toHex(s.contentHash), role: input.role,
-        actorId: actor.id, statement, headHash: toHex(head), signature,
+        actorId: actor.id, statement, headHash: toHex(head), signature, ...ids,
       };
       this.record(actor.id, 'signoff.added', `sig:${p.id}`, p);
       return { id: p.id, subject: s.ref, role: input.role, signer: actor.handle, contentHash: p.contentHash, headHash: p.headHash, signed: signature !== null };
@@ -377,14 +379,14 @@ export class Books {
     return { id: num(r.id), handle: str(r.handle), kind: str(r.kind) as ActorKind, displayName: str(r.display_name), hasKey: r.pubkey !== null };
   }
 
-  private signatureFor(actor: Actor, key: KeyObject | string | undefined, contentHash: Buffer, head: Buffer): string | null {
+  private signatureFor(actor: Actor, key: KeyObject | string | undefined, ids: SignoffIds, contentHash: Buffer, head: Buffer): string | null {
     if (!actor.hasKey) {
       if (key !== undefined) fail('INVALID_INPUT', `${actor.handle} has no registered public key; register one before signing with a key`);
       return null;
     }
     if (key === undefined) fail('NOT_ALLOWED', `${actor.handle} has a registered key; this sign-off must be signed with it`);
     const pub = this.store.get('SELECT pubkey FROM actors WHERE id = ?', actor.id);
-    const sig = signSignoff(key, contentHash, head);
+    const sig = signSignoff(key, ids, contentHash, head);
     const expected = bytesOrNull(pub?.pubkey);
     try {
       if (expected === null || !rawPublicKey(key).equals(expected)) fail('NOT_ALLOWED', 'that key does not match the one registered for this person');

@@ -5,6 +5,7 @@
 First code: the bookkeeping core (phase P0). Not published to npm.
 
 Added
+- Algorithm identifiers on every journal row (chain format version and hash algorithm) and every sign-off (format version, hash algorithm, signature algorithm). `verify` dispatches on them and refuses unknown identifiers.
 - SQLite storage through Node's built-in `node:sqlite`; every table append-only, enforced by triggers; migrations recorded with their hashes.
 - Hash-chained journal (sha-256 over the previous hash and RFC 8785 canonical JSON).
 - `verify`: chain check, full journal replay compared row by row with the live tables, entry balance, approval and sign-off checks, trial balance total, foreign keys, source file hashes, a schema comparison (dropped or added triggers, columns and tables), a warning for stray files in sources/, and an optional externally kept head hash.

@@ -30,7 +30,7 @@ describe('database-level rules (triggers and constraints)', () => {
     const { db } = raw();
     const head = db.prepare('SELECT max(seq) AS s FROM journal').get();
     const seq = Number(head?.s);
-    const ins = db.prepare("INSERT INTO journal VALUES (?, ?, ?, '2026-01-01T00:00:00Z', 1, 'x', 'x', '{}')");
+    const ins = db.prepare("INSERT INTO journal VALUES (?, ?, ?, '2026-01-01T00:00:00Z', 1, 'x', 'x', '{}', 1, 'sha256')");
     assert.throws(() => ins.run(seq + 2, Buffer.alloc(32), Buffer.alloc(32, 7)), /extend the chain/);
     assert.throws(() => ins.run(seq + 1, Buffer.alloc(32), Buffer.alloc(32, 7)), /extend the chain/);
     db.close();
@@ -46,8 +46,8 @@ describe('database-level rules (triggers and constraints)', () => {
     const { db } = raw();
     db.exec('BEGIN');
     const last = db.prepare('SELECT seq, hash FROM journal ORDER BY seq DESC LIMIT 1').get();
-    db.prepare("INSERT INTO journal VALUES (?, ?, ?, '2026-01-01T00:00:00Z', 3, 'signoff.added', 'sig:9', '{}')").run(Number(last?.seq) + 1, last?.hash ?? null, Buffer.alloc(32, 9));
-    assert.throws(() => db.prepare("INSERT INTO signoffs VALUES (9, 'proposal:2', ?, 'approver', 3, 'agent says ok', ?, NULL, 'now', ?)").run(Buffer.alloc(32), Buffer.alloc(32), Number(last?.seq) + 1), /only humans sign/);
+    db.prepare("INSERT INTO journal VALUES (?, ?, ?, '2026-01-01T00:00:00Z', 3, 'signoff.added', 'sig:9', '{}', 1, 'sha256')").run(Number(last?.seq) + 1, last?.hash ?? null, Buffer.alloc(32, 9));
+    assert.throws(() => db.prepare("INSERT INTO signoffs VALUES (9, 'proposal:2', ?, 'approver', 3, 'agent says ok', ?, NULL, 'now', 1, 'sha256', 'none', ?)").run(Buffer.alloc(32), Buffer.alloc(32), Number(last?.seq) + 1), /only humans sign/);
     assert.throws(() => db.prepare("INSERT INTO entries VALUES (9, 9, '2025-01-01', 'book', 'x', 1, 1, NULL, 2, 1, 3, ?)").run(Number(last?.seq) + 1), /only humans post/);
     db.exec('ROLLBACK');
     db.close();

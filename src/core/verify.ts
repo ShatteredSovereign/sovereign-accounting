@@ -13,6 +13,7 @@
  */
 import { fail } from './errors.ts';
 import { applyEvent } from './events.ts';
+import { KNOWN_HASH_ALGS, KNOWN_SIG_ALGS, SIG_NONE, SIGNOFF_FORMAT } from './algorithms.ts';
 import { fromHex, sha256, toHex } from './hash.ts';
 import { readHead, walkChain } from './journal.ts';
 import { DOMAIN_TABLES, PRIMARY_KEYS, type DomainTable } from './schema.ts';
@@ -114,13 +115,13 @@ function compareSchema(live: Store, scratch: Store, f: Findings): void {
   }
 }
 
-function replayOne(scratch: Store, seq: number, hash: Buffer, e: { ts: string; actorId: number; type: string; ref: string; payload: Json }, payloadText: string, f: Findings): void {
+function replayOne(scratch: Store, seq: number, hash: Buffer, e: { ts: string; actorId: number; type: string; ref: string; payload: Json; chainVer: number; hashAlg: string }, payloadText: string, f: Findings): void {
   scratch.db.exec('SAVEPOINT ev');
   try {
     const prev = readHead(scratch);
     scratch.run(
-      'INSERT INTO journal(seq, prev_hash, hash, ts, actor_id, type, ref, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      prev.seq + 1, prev.hash, hash, e.ts, e.actorId, e.type, e.ref, payloadText,
+      'INSERT INTO journal(seq, prev_hash, hash, ts, actor_id, type, ref, payload, chain_ver, hash_alg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      prev.seq + 1, prev.hash, hash, e.ts, e.actorId, e.type, e.ref, payloadText, e.chainVer, e.hashAlg,
     );
     applyEvent(scratch, prev.seq + 1, e.ts, e.type, e.payload);
     scratch.db.exec('RELEASE ev');
@@ -227,8 +228,22 @@ function approvedBy(r: Row): boolean {
   return hashOk && r.subject_ref === `proposal:${num(r.proposal_id)}` && r.role === 'approver' && r.signer_kind === 'human';
 }
 
+/**
+ * Algorithm identifiers on a sign-off. An identifier this version does not know, or one that
+ * contradicts the row (says signed but has no signature, or the reverse), is refused outright.
+ */
+function checkSignoffAlgorithms(r: Row, ref: string, sig: Uint8Array | null, f: Findings): void {
+  const ver = Number(r.signoff_ver);
+  const known = ver === SIGNOFF_FORMAT && typeof r.hash_alg === 'string' && KNOWN_HASH_ALGS.has(r.hash_alg) && typeof r.sig_alg === 'string' && KNOWN_SIG_ALGS.has(r.sig_alg);
+  if (!known) {
+    f.add({ code: 'SIGNOFF_ALG_UNKNOWN', ref, message: ref + ' names sign-off format ' + String(r.signoff_ver) + ', hash ' + String(r.hash_alg) + ', signature ' + String(r.sig_alg) + ', which this version does not know' });
+  } else if ((sig === null) !== (r.sig_alg === SIG_NONE)) {
+    f.add({ code: 'SIGNOFF_ALG_MISMATCH', ref, message: ref + ' says signature algorithm ' + String(r.sig_alg) + ' but ' + (sig === null ? 'has no signature' : 'has one') });
+  }
+}
+
 function checkSignoffs(store: Store, f: Findings): void {
-  const sql = `SELECT s.id, s.subject_ref, s.content_hash, s.head_hash, s.signature, a.kind, a.pubkey, j.prev_hash
+  const sql = `SELECT s.id, s.subject_ref, s.content_hash, s.head_hash, s.signature, s.signoff_ver, s.hash_alg, s.sig_alg, a.kind, a.pubkey, j.prev_hash
                FROM signoffs s LEFT JOIN actors a ON a.id = s.actor_id LEFT JOIN journal j ON j.seq = s.journal_seq ORDER BY s.id`;
   for (const r of store.all(sql)) {
     const ref = `sig:${num(r.id)}`;
@@ -241,8 +256,10 @@ function checkSignoffs(store: Store, f: Findings): void {
     checkSubject(store, ref, str(r.subject_ref), contentHash, f);
     const pub = bytesOrNull(r.pubkey);
     const sig = bytesOrNull(r.signature);
+    const ids = { signoffVer: Number(r.signoff_ver), hashAlg: typeof r.hash_alg === 'string' ? r.hash_alg : '', sigAlg: typeof r.sig_alg === 'string' ? r.sig_alg : '' };
+    checkSignoffAlgorithms(r, ref, sig, f);
     if (pub !== null && sig === null) f.add({ code: 'SIGNATURE_MISSING', ref, message: `${ref} is unsigned but its signer has a registered key` });
-    if (sig !== null && (pub === null || !verifySignoff(pub, contentHash, headHash, sig))) {
+    if (sig !== null && (pub === null || !verifySignoff(pub, ids, contentHash, headHash, sig))) {
       f.add({ code: 'SIGNATURE_INVALID', ref, message: `${ref} has a signature that does not verify` });
     }
   }

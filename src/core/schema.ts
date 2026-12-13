@@ -36,7 +36,9 @@ CREATE TABLE journal(
   actor_id INTEGER NOT NULL REFERENCES actors(id) DEFERRABLE INITIALLY DEFERRED,
   type TEXT NOT NULL,
   ref TEXT NOT NULL,
-  payload TEXT NOT NULL
+  payload TEXT NOT NULL,
+  chain_ver INTEGER NOT NULL,
+  hash_alg TEXT NOT NULL
 ) STRICT;
 
 CREATE TABLE actors(
@@ -102,6 +104,9 @@ CREATE TABLE signoffs(
   head_hash BLOB NOT NULL CHECK (length(head_hash) = 32),
   signature BLOB CHECK (signature IS NULL OR length(signature) = 64),
   signed_at TEXT NOT NULL,
+  signoff_ver INTEGER NOT NULL,
+  hash_alg TEXT NOT NULL,
+  sig_alg TEXT NOT NULL,
   journal_seq INTEGER NOT NULL REFERENCES journal(seq),
   UNIQUE (subject_ref, content_hash, role, actor_id)
 ) STRICT;

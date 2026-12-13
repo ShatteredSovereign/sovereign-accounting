@@ -5,6 +5,7 @@
  * (but not the person's key) from producing a sign-off that verifies.
  */
 import { createPrivateKey, createPublicKey, sign as cryptoSign, verify as cryptoVerify, type KeyObject } from 'node:crypto';
+import { SIG_ED25519 } from './algorithms.ts';
 import { fail } from './errors.ts';
 
 const SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
@@ -20,19 +21,31 @@ function publicKeyFromRaw(raw: Uint8Array): KeyObject {
   return createPublicKey({ key: Buffer.concat([SPKI_PREFIX, raw]), format: 'der', type: 'spki' });
 }
 
-export function signoffMessage(contentHash: Uint8Array, headHash: Uint8Array): Buffer {
-  return Buffer.concat([Buffer.from('sovereign-accounting/signoff/v1\n'), contentHash, headHash]);
+/**
+ * The bytes a key signs. The format version and both algorithm identifiers are in them, so a
+ * signature cannot be replayed as if it had been made under a different format or algorithm.
+ * Each text field ends in a newline and none may contain one, so the encoding is unambiguous.
+ */
+export function signoffMessage(ids: SignoffIds, contentHash: Uint8Array, headHash: Uint8Array): Buffer {
+  return Buffer.concat([Buffer.from(`sovereign-accounting/signoff/v${ids.signoffVer}/${ids.hashAlg}/${ids.sigAlg}\n`), contentHash, headHash]);
 }
 
-export function signSignoff(privateKey: KeyObject | string, contentHash: Uint8Array, headHash: Uint8Array): Buffer {
+export interface SignoffIds {
+  readonly signoffVer: number;
+  readonly hashAlg: string;
+  readonly sigAlg: string;
+}
+
+export function signSignoff(privateKey: KeyObject | string, ids: SignoffIds, contentHash: Uint8Array, headHash: Uint8Array): Buffer {
   const k = typeof privateKey === 'string' ? createPrivateKey(privateKey) : privateKey;
   if (k.type !== 'private' || k.asymmetricKeyType !== 'ed25519') fail('INVALID_INPUT', 'signing key must be an ed25519 private key');
-  return cryptoSign(null, signoffMessage(contentHash, headHash), k);
+  return cryptoSign(null, signoffMessage(ids, contentHash, headHash), k);
 }
 
-export function verifySignoff(rawPub: Uint8Array, contentHash: Uint8Array, headHash: Uint8Array, signature: Uint8Array): boolean {
+export function verifySignoff(rawPub: Uint8Array, ids: SignoffIds, contentHash: Uint8Array, headHash: Uint8Array, signature: Uint8Array): boolean {
   try {
-    return cryptoVerify(null, signoffMessage(contentHash, headHash), publicKeyFromRaw(rawPub), signature);
+    if (ids.sigAlg !== SIG_ED25519) return false;
+    return cryptoVerify(null, signoffMessage(ids, contentHash, headHash), publicKeyFromRaw(rawPub), signature);
   } catch {
     return false;
   }
