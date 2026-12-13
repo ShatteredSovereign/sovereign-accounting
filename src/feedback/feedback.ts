@@ -390,14 +390,23 @@ function lastLineBeforeBlank(lines: readonly string[], start: number): number {
   return j;
 }
 
+/** True when the text holds the quote character not escaped by a backslash. */
+function hasUnescapedQuote(text: string, quote: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === quote) return true;
+  }
+  return false;
+}
+
 /** The line on which a multi-line quoted environment value that starts on line start closes, or the last line to hide if it never closes (lines up to a blank line), or start if there is nothing to join. */
 function closingLine(lines: readonly string[], start: number): number {
   const line = lines[start] as string;
   const open = /^[ \t]*(?:export[ \t]+|set[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=[ \t]*(["'])/.exec(line);
   const quote = open?.[1];
-  if (open === null || quote === undefined || line.slice(open[0].length).includes(quote)) return start;
+  if (open === null || quote === undefined || hasUnescapedQuote(line.slice(open[0].length), quote)) return start;
   for (let j = start + 1; j < lines.length && j - start <= 200; j++) {
-    if ((lines[j] as string).includes(quote)) return j;
+    if (hasUnescapedQuote(lines[j] as string, quote)) return j;
   }
   // Never closed: hide the lines that follow until a blank line, the end, or the same limit.
   return lastLineBeforeBlank(lines, start);

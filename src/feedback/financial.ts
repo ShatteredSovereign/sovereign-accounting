@@ -85,7 +85,8 @@ function redactBankLines(text: string): string {
     if (previous !== undefined && (previous.match(/"/g) ?? []).length % 2 === 1 && previous.split('\n').length < 200 && startsLikeRow(previous)) records[records.length - 1] = previous + '\n' + line;
     else records.push(line);
   }
-  for (const line of records) {
+  const joined = joinJsonObjects(records);
+  for (const line of joined) {
     // A statement record whose quoted field never closes (or runs past the join limit) is hidden rather than shown.
     const unclosedRow = (line.match(/"/g) ?? []).length % 2 === 1 && startsLikeRow(line);
     if (unclosedRow || isBankLine(line.replace(/\n/g, ' '))) {
@@ -98,6 +99,28 @@ function redactBankLines(text: string): string {
 }
 
 const DATE_SHAPES = [/^\d{4}-\d{2}-\d{2}$/, /^\d{1,2}-\d{1,2}-\d{2,4}$/, /^\d{4} \d{2} \d{2}$/, /^\d{1,2} \d{1,2} \d{4}$/];
+
+/** Join a pretty-printed JSON object (a line ending in `{` through its closing `}`) into one record, up to 50 lines. */
+function joinJsonObjects(records: readonly string[]): string[] {
+  const out: string[] = [];
+  const closes = (s: string): boolean => /^\s*\}[,\s]*$/.test(s);
+  for (let i = 0; i < records.length; i++) {
+    const line = records[i] as string;
+    if (/\{\s*$/.test(line) && !line.includes('}')) {
+      let j = i + 1;
+      while (j < records.length && j - i <= 50 && !closes(records[j] as string)) j += 1;
+      if (j < records.length && closes(records[j] as string)) {
+        const piece = records.slice(i, j + 1).join(' ');
+        if (isBankLine(piece)) out.push(piece);
+        else out.push(...records.slice(i, j + 1));
+        i = j;
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
 
 /** A run of digits, possibly grouped by spaces or hyphens; dates stay. */
 function redactNumberRun(match: string): string {
@@ -119,6 +142,9 @@ function spaceBelongsToPath(text: string, segStart: number, i: number): number {
   let j = i - 1;
   while (j > segStart && /[ \t]/.test(text[j - 1] ?? '')) j -= 1;
   const before = text.slice(segStart, j);
+  // A token that starts with a separator, ~ or a drive letter begins a new path, so the spaces before it end this path.
+  const next = text.slice(i, i + 3);
+  if (/^[\\/~[]/.test(next) || /^[A-Za-z]:[\\/]/.test(next)) return -1;
   if (before.includes('/') || before.includes('\\')) return j;
   // Inside quotes, a relative path such as "Acme Corp/books.sqlite" starts right after the quote.
   const quoted = segStart > 0 && /["']/.test(text[segStart - 1] ?? '');

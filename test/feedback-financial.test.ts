@@ -192,3 +192,24 @@ describe('financial redaction: final review findings', () => {
     assert.equal(clean('The log starts with SQLite format 3 and then fails\nsteps kept'), 'The log starts with SQLite format 3 and then fails\nsteps kept');
   });
 });
+
+describe('financial redaction: adversarial review 8 findings', () => {
+  it('does not swallow prose or an earlier path before a books path', () => {
+    assert.equal(clean('see /a/b and then /home/u/Clients/Acme/books.sqlite'), 'see /a/b and then [REDACTED:books-path]/books.sqlite');
+    assert.equal(clean('see C:/a/b and D:/Clients/Zeta Corp/books.sqlite'), 'see C:/a/b and [REDACTED:books-path]/books.sqlite');
+  });
+
+  it('still redacts client folders with spaces', () => {
+    assert.equal(clean('in Clients/Zeta Corp/books.sqlite ok'), 'in [REDACTED:books-path]/books.sqlite ok');
+    assert.equal(clean('file "Acme Corp/books.sqlite"'), 'file "[REDACTED:books-path]/books.sqlite"');
+  });
+
+  it('removes a pretty-printed JSON transaction', () => {
+    assert.equal(clean('{\n "date": "2025-01-06",\n "description": "ACME PAYROLL",\n "amount": -5.00\n}'), '[REDACTED:bank-row]');
+    assert.equal(clean('config {\n  retries: 3\n}'), 'config {\n  retries: 3\n}');
+  });
+
+  it('joins a multi-line quoted secret even when the first line ends in an escaped quote', () => {
+    assert.equal(clean('export VAR="val\\"\nSECRETCONT"\nafter'), 'export VAR=[REDACTED]\nafter');
+  });
+});
