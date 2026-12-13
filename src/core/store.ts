@@ -1,0 +1,153 @@
+/**
+ * The SQLite connection: opening, pragmas, migrations, transactions and a statement cache.
+ *
+ * Everything else talks to the database through `Store`, so the choice of node:sqlite, its
+ * settings and the one-writer rule live here and nowhere else. Integers are always read as
+ * bigint, so a large amount can never be truncated on its way out of the database.
+ */
+import { existsSync } from 'node:fs';
+import { DatabaseSync, type SQLInputValue, type SQLOutputValue, type StatementSync } from 'node:sqlite';
+import { fail, SaError } from './errors.ts';
+import { BOOTSTRAP_SQL, MIGRATIONS } from './schema.ts';
+
+export type Row = Record<string, SQLOutputValue>;
+
+export interface StoreOptions {
+  /** Create a new file. Refuses if the file already exists. */
+  create?: boolean;
+  /** How long a writer waits for another writer before giving up. Default 5000 ms. */
+  busyTimeoutMs?: number;
+  /** Timestamp used when recording applied migrations. */
+  now?: () => string;
+}
+
+export class Store {
+  readonly path: string;
+  readonly db: DatabaseSync;
+  private readonly cache = new Map<string, StatementSync>();
+  private depth = 0;
+
+  constructor(path: string, options: StoreOptions = {}) {
+    const memory = path === ':memory:';
+    if (!memory && options.create === true && existsSync(path)) fail('DUPLICATE', `books file already exists: ${path}`);
+    if (!memory && options.create !== true && !existsSync(path)) fail('NOT_FOUND', `no books file at ${path}`);
+    this.path = path;
+    this.db = new DatabaseSync(path, { enableForeignKeyConstraints: true, timeout: options.busyTimeoutMs ?? 5000 });
+    if (!memory) {
+      this.db.exec('PRAGMA journal_mode = WAL');
+      // FULL makes a committed entry survive power loss, which matters more here than write speed.
+      this.db.exec('PRAGMA synchronous = FULL');
+    }
+    this.migrate(options.now ?? (() => new Date().toISOString()));
+  }
+
+  /** A cached prepared statement that reads integers as bigint. */
+  stmt(sql: string): StatementSync {
+    let s = this.cache.get(sql);
+    if (!s) {
+      s = this.db.prepare(sql);
+      s.setReadBigInts(true);
+      this.cache.set(sql, s);
+    }
+    return s;
+  }
+
+  get(sql: string, ...params: SQLInputValue[]): Row | undefined {
+    return this.stmt(sql).get(...params);
+  }
+
+  all(sql: string, ...params: SQLInputValue[]): Row[] {
+    return this.stmt(sql).all(...params);
+  }
+
+  run(sql: string, ...params: SQLInputValue[]): void {
+    this.stmt(sql).run(...params);
+  }
+
+  /**
+   * Run fn in one write transaction. BEGIN IMMEDIATE takes the write lock up front, so two writers
+   * can never both read the same chain head and fork the journal. Nested calls join the outer
+   * transaction, which lets callers batch thousands of postings into one commit.
+   */
+  tx<T>(fn: () => T): T {
+    if (this.depth > 0) {
+      this.depth++;
+      try {
+        return fn();
+      } finally {
+        this.depth--;
+      }
+    }
+    this.db.exec('BEGIN IMMEDIATE');
+    this.depth = 1;
+    try {
+      const result = fn();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (err) {
+      if (this.db.isTransaction) this.db.exec('ROLLBACK');
+      throw err;
+    } finally {
+      this.depth = 0;
+    }
+  }
+
+  close(): void {
+    this.cache.clear();
+    if (this.db.isOpen) this.db.close();
+  }
+
+  private migrate(now: () => string): void {
+    this.db.exec(BOOTSTRAP_SQL);
+    const applied = this.all('SELECT id, name, sha256 FROM migrations ORDER BY id');
+    for (const row of applied) {
+      const known = MIGRATIONS.find((m) => BigInt(m.id) === row.id);
+      if (!known) fail('SCHEMA', `books file has migration ${String(row.id)}, which this version does not know; upgrade sovereign-accounting`);
+      if (known.sha256 !== row.sha256) fail('SCHEMA', `migration ${known.id} in the books file does not match this version's schema`);
+    }
+    for (const m of MIGRATIONS.slice(applied.length)) {
+      try {
+        this.tx(() => {
+          this.db.exec(m.sql);
+          this.run('INSERT INTO migrations(id, name, sha256, applied_at) VALUES (?, ?, ?, ?)', m.id, m.name, m.sha256, now());
+        });
+      } catch (err) {
+        throw new SaError('SCHEMA', `could not apply migration ${m.id}: ${(err as Error).message}`);
+      }
+    }
+  }
+}
+
+export function num(v: SQLOutputValue | undefined): number {
+  if (typeof v === 'bigint') return Number(v);
+  if (typeof v === 'number') return v;
+  throw new SaError('SCHEMA', `expected an integer column, got ${typeof v}`);
+}
+
+export function big(v: SQLOutputValue | undefined): bigint {
+  if (typeof v === 'bigint') return v;
+  if (typeof v === 'number') return BigInt(v);
+  throw new SaError('SCHEMA', `expected an integer column, got ${typeof v}`);
+}
+
+export function str(v: SQLOutputValue | undefined): string {
+  if (typeof v === 'string') return v;
+  throw new SaError('SCHEMA', `expected a text column, got ${typeof v}`);
+}
+
+export function strOrNull(v: SQLOutputValue | undefined): string | null {
+  return v === null || v === undefined ? null : str(v);
+}
+
+export function numOrNull(v: SQLOutputValue | undefined): number | null {
+  return v === null || v === undefined ? null : num(v);
+}
+
+export function bytes(v: SQLOutputValue | undefined): Buffer {
+  if (v instanceof Uint8Array) return Buffer.from(v);
+  throw new SaError('SCHEMA', `expected a blob column, got ${typeof v}`);
+}
+
+export function bytesOrNull(v: SQLOutputValue | undefined): Buffer | null {
+  return v === null || v === undefined ? null : bytes(v);
+}

@@ -1,0 +1,196 @@
+/**
+ * The database schema, as an ordered list of migrations.
+ *
+ * Every domain table is append-only and every domain row carries the journal sequence number of
+ * the event that created it. The triggers below make the database itself refuse edits, deletes,
+ * out-of-order journal rows, rows written without their journal event, and sign-offs or postings by
+ * anyone who is not a human actor. Code checks the same rules first so people get a clear message;
+ * the triggers are the backstop for anything that talks to the file directly.
+ *
+ * A migration is never edited after release. Its sha-256 is stored when it is applied, and opening
+ * a books file whose recorded migration hash differs from the code's refuses to continue.
+ */
+import { sha256, toHex } from './hash.ts';
+
+export const DOMAIN_TABLES = ['actors', 'accounts', 'source_docs', 'proposals', 'cites', 'signoffs', 'entries', 'lines'] as const;
+export type DomainTable = (typeof DOMAIN_TABLES)[number];
+
+/** Primary key columns per table, used to order rows when the journal is replayed and compared. */
+export const PRIMARY_KEYS: Record<DomainTable, readonly string[]> = {
+  actors: ['id'],
+  accounts: ['id'],
+  source_docs: ['id'],
+  proposals: ['id'],
+  cites: ['owner_ref', 'n'],
+  signoffs: ['id'],
+  entries: ['id'],
+  lines: ['entry_id', 'line_no'],
+};
+
+const P0_TABLES = `
+CREATE TABLE journal(
+  seq INTEGER PRIMARY KEY CHECK (seq >= 1),
+  prev_hash BLOB NOT NULL CHECK (length(prev_hash) = 32),
+  hash BLOB NOT NULL UNIQUE CHECK (length(hash) = 32),
+  ts TEXT NOT NULL,
+  actor_id INTEGER NOT NULL REFERENCES actors(id) DEFERRABLE INITIALLY DEFERRED,
+  type TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  payload TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE actors(
+  id INTEGER PRIMARY KEY,
+  handle TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL CHECK (kind IN ('human','agent','code')),
+  display_name TEXT NOT NULL,
+  pubkey BLOB CHECK (pubkey IS NULL OR (kind = 'human' AND length(pubkey) = 32)),
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq) DEFERRABLE INITIALLY DEFERRED
+) STRICT;
+
+CREATE TABLE accounts(
+  id INTEGER PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  class TEXT NOT NULL CHECK (class IN ('A','L','E','R','X')),
+  normal TEXT NOT NULL CHECK (normal IN ('D','C')),
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq)
+) STRICT;
+
+CREATE TABLE source_docs(
+  id INTEGER PRIMARY KEY,
+  display_no TEXT NOT NULL UNIQUE,
+  sha256 BLOB NOT NULL UNIQUE CHECK (length(sha256) = 32),
+  bytes INTEGER NOT NULL CHECK (bytes >= 0),
+  media_type TEXT NOT NULL,
+  original_name TEXT NOT NULL,
+  stored_path TEXT NOT NULL CHECK (stored_path LIKE 'sources/%' AND stored_path NOT LIKE '%..%' AND stored_path NOT LIKE '%\\%'),
+  provenance TEXT NOT NULL CHECK (provenance IN ('client','firm','third_party','agent_derived')),
+  received_at TEXT NOT NULL,
+  received_by INTEGER NOT NULL REFERENCES actors(id),
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq)
+) STRICT;
+
+CREATE TABLE proposals(
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('entry')),
+  payload TEXT NOT NULL,
+  payload_sha BLOB NOT NULL CHECK (length(payload_sha) = 32),
+  proposed_by INTEGER NOT NULL REFERENCES actors(id),
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq)
+) STRICT;
+
+CREATE TABLE cites(
+  owner_ref TEXT NOT NULL,
+  n INTEGER NOT NULL CHECK (n >= 1),
+  source_doc_id INTEGER NOT NULL REFERENCES source_docs(id),
+  page INTEGER CHECK (page IS NULL OR page >= 1),
+  line INTEGER CHECK (line IS NULL OR line >= 1),
+  quote TEXT,
+  quote_checked INTEGER NOT NULL CHECK (quote_checked IN (0,1)),
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq),
+  PRIMARY KEY (owner_ref, n)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE signoffs(
+  id INTEGER PRIMARY KEY,
+  subject_ref TEXT NOT NULL,
+  content_hash BLOB NOT NULL CHECK (length(content_hash) = 32),
+  role TEXT NOT NULL CHECK (role IN ('preparer','reviewer','approver')),
+  actor_id INTEGER NOT NULL REFERENCES actors(id),
+  statement TEXT NOT NULL,
+  head_hash BLOB NOT NULL CHECK (length(head_hash) = 32),
+  signature BLOB CHECK (signature IS NULL OR length(signature) = 64),
+  signed_at TEXT NOT NULL,
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq),
+  UNIQUE (subject_ref, content_hash, role, actor_id)
+) STRICT;
+
+CREATE TABLE entries(
+  id INTEGER PRIMARY KEY,
+  number INTEGER NOT NULL UNIQUE,
+  entry_date TEXT NOT NULL CHECK (entry_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  kind TEXT NOT NULL CHECK (kind IN ('book','adjusting','reversing','opening')),
+  memo TEXT NOT NULL,
+  debit_cents INTEGER NOT NULL CHECK (debit_cents > 0),
+  credit_cents INTEGER NOT NULL,
+  reverses_entry_id INTEGER UNIQUE REFERENCES entries(id),
+  proposal_id INTEGER NOT NULL UNIQUE REFERENCES proposals(id),
+  signoff_id INTEGER NOT NULL REFERENCES signoffs(id),
+  posted_by INTEGER NOT NULL REFERENCES actors(id),
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq),
+  CHECK (debit_cents = credit_cents)
+) STRICT;
+
+CREATE TABLE lines(
+  entry_id INTEGER NOT NULL REFERENCES entries(id),
+  line_no INTEGER NOT NULL CHECK (line_no >= 1),
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  amount_cents INTEGER NOT NULL CHECK (amount_cents <> 0),
+  memo TEXT,
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq),
+  PRIMARY KEY (entry_id, line_no)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX lines_by_account ON lines(account_id);
+CREATE INDEX entries_by_date ON entries(entry_date);
+CREATE INDEX signoffs_by_subject ON signoffs(subject_ref);
+
+CREATE TRIGGER journal_linear BEFORE INSERT ON journal
+WHEN NEW.seq IS NOT COALESCE((SELECT max(seq) FROM journal), 0) + 1
+  OR NEW.prev_hash IS NOT COALESCE((SELECT hash FROM journal ORDER BY seq DESC LIMIT 1), zeroblob(32))
+BEGIN SELECT RAISE(ABORT, 'journal: rows must extend the chain in order'); END;
+
+CREATE TRIGGER signoffs_human_only BEFORE INSERT ON signoffs
+WHEN (SELECT kind FROM actors WHERE id = NEW.actor_id) IS NOT 'human'
+BEGIN SELECT RAISE(ABORT, 'only humans sign'); END;
+
+CREATE TRIGGER entries_human_only BEFORE INSERT ON entries
+WHEN (SELECT kind FROM actors WHERE id = NEW.posted_by) IS NOT 'human'
+BEGIN SELECT RAISE(ABORT, 'only humans post entries'); END;
+`;
+
+function appendOnlyTriggers(table: string): string {
+  return `
+CREATE TRIGGER ${table}_no_update BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT, 'append-only: ${table}'); END;
+CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table} BEGIN SELECT RAISE(ABORT, 'append-only: ${table}'); END;`;
+}
+
+function sameTransactionTrigger(table: string): string {
+  // A domain row may only be written right after the journal event that describes it.
+  return `
+CREATE TRIGGER ${table}_with_event BEFORE INSERT ON ${table}
+WHEN NEW.journal_seq IS NOT (SELECT max(seq) FROM journal)
+BEGIN SELECT RAISE(ABORT, '${table}: row must be written with its journal event'); END;`;
+}
+
+const P0_SQL =
+  P0_TABLES +
+  ['journal', ...DOMAIN_TABLES].map(appendOnlyTriggers).join('') +
+  DOMAIN_TABLES.map(sameTransactionTrigger).join('') +
+  '\n';
+
+export interface Migration {
+  readonly id: number;
+  readonly name: string;
+  readonly sql: string;
+  readonly sha256: string;
+}
+
+function migration(id: number, name: string, sql: string): Migration {
+  return { id, name, sql, sha256: toHex(sha256(sql)) };
+}
+
+export const MIGRATIONS: readonly Migration[] = [migration(1, 'p0-bookkeeping-core', P0_SQL)];
+
+/** The migrations table is created before any migration runs and is append-only like the rest. */
+export const BOOTSTRAP_SQL = `
+CREATE TABLE IF NOT EXISTS migrations(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
+  applied_at TEXT NOT NULL
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS migrations_no_update BEFORE UPDATE ON migrations BEGIN SELECT RAISE(ABORT, 'append-only: migrations'); END;
+CREATE TRIGGER IF NOT EXISTS migrations_no_delete BEFORE DELETE ON migrations BEGIN SELECT RAISE(ABORT, 'append-only: migrations'); END;
+`;
