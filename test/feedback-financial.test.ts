@@ -178,3 +178,17 @@ describe('financial redaction: books database after an error message', () => {
     assert.equal(clean('boom\n\nSQLite format 3\u0000\u0010\u0000Zeta Holdings LLC client data'), 'boom\n\n[REDACTED:books-file]');
   });
 });
+
+describe('financial redaction: final review findings', () => {
+  it('removes a statement record whose quoted field runs over five or more lines', () => {
+    assert.equal(clean('01/06/2025,"LINE ONE\nSECRET TWO\nSECRET THREE\nSECRET FOUR\nSECRET FIVE",-5.00\nafter'), '[REDACTED:bank-row]\nafter');
+  });
+
+  it('hides a statement record whose quoted field never closes', () => {
+    assert.equal(clean('before\n01/06/2025,"LINE ONE\nSECRET TWO\nnever closed'), 'before\n[REDACTED:bank-row]');
+  });
+
+  it('keeps the words SQLite format 3 when they are mentioned in prose', () => {
+    assert.equal(clean('The log starts with SQLite format 3 and then fails\nsteps kept'), 'The log starts with SQLite format 3 and then fails\nsteps kept');
+  });
+});

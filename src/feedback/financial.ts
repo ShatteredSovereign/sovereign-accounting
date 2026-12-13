@@ -82,11 +82,13 @@ function redactBankLines(text: string): string {
   const records: string[] = [];
   for (const line of text.split('\n')) {
     const previous = records[records.length - 1];
-    if (previous !== undefined && (previous.match(/"/g) ?? []).length % 2 === 1 && previous.split('\n').length < 4 && startsLikeRow(previous)) records[records.length - 1] = previous + '\n' + line;
+    if (previous !== undefined && (previous.match(/"/g) ?? []).length % 2 === 1 && previous.split('\n').length < 200 && startsLikeRow(previous)) records[records.length - 1] = previous + '\n' + line;
     else records.push(line);
   }
   for (const line of records) {
-    if (isBankLine(line.replace(/\n/g, ' '))) {
+    // A statement record whose quoted field never closes (or runs past the join limit) is hidden rather than shown.
+    const unclosedRow = (line.match(/"/g) ?? []).length % 2 === 1 && startsLikeRow(line);
+    if (unclosedRow || isBankLine(line.replace(/\n/g, ' '))) {
       if (out[out.length - 1] !== ROW) out.push(ROW);
     } else {
       out.push(line);
@@ -196,8 +198,8 @@ const FINANCIAL: readonly Rule[] = [
  */
 export function redactFinancial(text: string): string {
   // An attached books database can follow an --error message, so look for its header anywhere.
-  const sqlite = text.indexOf('SQLite format 3');
-  if (sqlite >= 0) text = text.slice(0, sqlite) + '[REDACTED:books-file]';
+  const sqlite = /(?:^|\n)SQLite format 3\0/.exec(text) ?? /(?:^|\n)SQLite format 3$/.exec(text);
+  if (sqlite !== null) text = text.slice(0, sqlite.index + (sqlite[0].startsWith('\n') ? 1 : 0)) + '[REDACTED:books-file]';
   let result = redactBooksPaths(redactBankLines(text));
   for (const [pattern, replace] of FINANCIAL) result = result.replace(pattern, replace as (m: string) => string);
   return result;
