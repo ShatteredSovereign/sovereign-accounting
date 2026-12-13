@@ -1,0 +1,2 @@
+# Fixture bytes are part of what the tests check (CRLF vs LF, BOM, Windows-1252), so git must not touch them.
+test/fixtures/** -text

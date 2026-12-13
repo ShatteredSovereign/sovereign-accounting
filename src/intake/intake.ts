@@ -154,8 +154,8 @@ function intakeFile(books: Books, abs: string, rel: string, options: IntakeOptio
 }
 
 function referenceOnly(kind: DocKind): Read {
-  const what = kind === 'pdf' ? 'PDF' : 'image';
-  return { proposals: null, statement: null, notes: ['stored as a ' + what + ' source that proposals can cite; text is not read from it yet (OCR comes in a later phase)'] };
+  const what = kind === 'pdf' ? 'a PDF' : 'an image';
+  return { proposals: null, statement: null, notes: ['stored as ' + what + ' source that proposals can cite; text is not read from it yet (OCR comes in a later phase)'] };
 }
 
 function duplicate(books: Books, rel: string, kind: DocKind, src: SourceDoc, options: IntakeOptions, accounts: Accounts | null): IntakeItem {
