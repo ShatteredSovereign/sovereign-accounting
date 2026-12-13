@@ -52,7 +52,7 @@ export const USAGE = `sovereign-accounting (sa): bookkeeping where agents propos
 Usage: sa <command> [options]          (all commands take --books FILE, default ./books.sqlite, and --json)
 
 Start
-  init --name "Business name"            create a new books file and its sources/ folder
+  init --name "Business name"            create a new books file (sources/ is made when you add a file)
   example <folder> [--seed N]            build the made-up Example Widget Co. books to explore
   status                                 counts and the current chain head
 

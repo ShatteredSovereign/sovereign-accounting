@@ -7,7 +7,13 @@ import { Books } from '../src/core/index.ts';
 
 const dirs: string[] = [];
 after(() => {
-  for (const d of dirs) rmSync(d, { recursive: true, force: true, maxRetries: 5 });
+  for (const d of dirs) {
+    try {
+      rmSync(d, { recursive: true, force: true, maxRetries: 5 });
+    } catch {
+      // Windows keeps a file locked while any handle is open; a leftover temp folder is harmless.
+    }
+  }
 });
 
 export function tempDir(): string {

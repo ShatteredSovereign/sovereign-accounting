@@ -73,10 +73,12 @@ describe('source documents', () => {
 
   it('keeps only a safe file name, detects types and refuses missing files', () => {
     const { books, dir } = smallBooks();
-    const odd = join(dir, 'we\u202eird\u0007.png');
+    // Windows forbids control characters in file names, so only the direction override is tested there.
+    const bell = process.platform === 'win32' ? '' : '\u0007';
+    const odd = join(dir, 'we\u202eird' + bell + '.png');
     writeFileSync(odd, Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]));
     const s = books.addSource({ path: odd }, 'alex');
-    assert.equal(s.originalName, 'we_ird_.png');
+    assert.equal(s.originalName, process.platform === 'win32' ? 'we_ird.png' : 'we_ird_.png');
     assert.equal(s.mediaType, 'image/png');
     assert.throws(() => books.addSource({ path: join(dir, 'nope.csv') }, 'alex'), { code: 'NOT_FOUND' });
     assert.throws(() => books.addSource({ path: odd, provenance: 'bank' as never }, 'alex'), { code: 'INVALID_INPUT' });
@@ -291,6 +293,8 @@ describe('clock', () => {
   it('refuses a clock that does not return ISO UTC', () => {
     const dir = tempDir();
     assert.throws(() => Books.create(join(dir, 'b.sqlite'), { name: 'x' }, { clock: () => 'yesterday' }), { code: 'INVALID_INPUT' });
+    assert.ok(!existsSync(join(dir, 'b.sqlite')), 'a failed create leaves no file behind');
+    Books.create(join(dir, 'b.sqlite'), { name: 'x' }).close();
   });
 
   it('same inputs and clock give the same chain head', () => {

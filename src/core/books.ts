@@ -12,6 +12,7 @@
  * see docs/security-model.md for what that does and does not protect against.
  */
 import type { KeyObject } from 'node:crypto';
+import { rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Json } from './canonical.ts';
 import { fail, SaError } from './errors.ts';
@@ -80,7 +81,14 @@ export class Books {
     const store = new Store(path, { create: true, ...busy(options), now: clock });
     const books = new Books(path, store, clock);
     const system: ActorPayload = { id: 1, handle: 'system', kind: 'code', displayName: 'sovereign-accounting', pubkey: null };
-    books.record(1, 'books.created', 'books', { name, schema: 1, system });
+    try {
+      books.record(1, 'books.created', 'books', { name, schema: 1, system });
+    } catch (err) {
+      // Do not leave a half-made file behind that would block a second attempt.
+      store.close();
+      if (path !== ':memory:') for (const f of [path, path + '-wal', path + '-shm']) rmSync(f, { force: true });
+      throw err;
+    }
     return books;
   }
 

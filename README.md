@@ -79,7 +79,7 @@ npx sa verify
 
 ### Start your own books
 
-Run these in a new, empty folder. Every command uses `./books.sqlite` unless you pass `--books <file>`. The example below cites a bank statement saved as `statement.csv`; to follow along exactly, save this as `statement.csv` first:
+Make a new folder inside `my-books` (where the package is installed, so `npx sa` finds it) and run these there. Every command uses `./books.sqlite` unless you pass `--books <file>`. The example below cites a bank statement saved as `statement.csv`; to follow along exactly, save this as `statement.csv` first:
 
 ```
 date,description,amount
