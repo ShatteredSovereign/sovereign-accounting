@@ -63,7 +63,7 @@ function isBankLine(line: string): boolean {
   if (/\{\s*"/.test(trimmed) && /"(?:amount|date|description|memo|balance|payee)"\s*:/i.test(trimmed) && (DATE.test(trimmed) || MONEY.test(trimmed))) return true;
   const parts = bestFields(trimmed);
   if (parts.length < 3) return AMOUNT_ONLY.test(trimmed);
-  if (MONEY.test(trimmed) && (DATE.test(trimmed) || csvLike(parts))) return true;
+  if (MONEY.test(trimmed) && (DATE.test(trimmed) || csvLike(parts) || parts.some((p) => p.trim().startsWith('"')))) return true;
   const words = new Set((trimmed.match(HEADER_WORD) ?? []).map((w) => w.toLowerCase()));
   const numeric = parts.filter((p) => /\d/.test(p)).length;
   return words.size >= 2 && numeric <= 1 && csvLike(parts);

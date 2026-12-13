@@ -166,3 +166,9 @@ describe('financial redaction: review findings on the accounting rules', () => {
     assert.equal(clean(text), 'He said "hello\nthen, later, it cost [REDACTED:amount] and stopped\nlast line of report');
   });
 });
+
+describe('financial redaction: rows without a date', () => {
+  it('removes a row whose quoted payee is lower-case words', () => {
+    assert.equal(clean('DEBIT,"synthetic coffee roasters",-4.50'), '[REDACTED:bank-row]');
+  });
+});
