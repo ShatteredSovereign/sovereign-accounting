@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+*.sqlite
+*.sqlite-*
+*.db
+engagements/
+clients/
+inbox/
+sources/
+work/
+bundles/
+.env
+.env.*
+.DS_Store
