@@ -546,6 +546,14 @@ describe("redaction gaps found by review", () => {
     expect(clean("password: [REDACTED]")).toBe("password: [REDACTED]");
   });
 
+  it("hides every word of a home directory user name with two or more spaces", () => {
+    expect(clean("C:\\Users\\John Paul Jones\\Documents")).toBe("~\\Documents");
+    expect(clean("/home/john paul jones/x")).toBe("~/x");
+    expect(clean("C:\\Users\\John Paul Jones")).toBe("~");
+    expect(clean("/Users/John Paul Jones said hi")).toBe("~ said hi");
+    expect(clean("C%3A%5CUsers%5CJohn%20Paul%20Jones%5CDocuments")).toBe("~%5CDocuments");
+  });
+
 describe("issue forms", () => {
   const ids = (file: string): string[] =>
     [...readFileSync(join(process.cwd(), ".github", "ISSUE_TEMPLATE", file), "utf8").matchAll(/^\s+id:\s*(\S+)\s*$/gm)].map((m) => m[1] ?? "");
