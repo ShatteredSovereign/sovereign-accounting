@@ -46,6 +46,16 @@ function bestFields(line: string): string[] {
   return best;
 }
 
+/**
+ * True when the fields look like CSV rather than a sentence: no field is a run of several ordinary words,
+ * and at least one field is empty, a number, a date or a single word.
+ */
+function csvLike(parts: readonly string[]): boolean {
+  const clean = parts.map((p) => p.trim().replace(/^"|"$/g, '').trim());
+  // A sentence has a field of several ordinary words starting in lower case ("and it cost $5.00"); CSV fields are short or capitalised.
+  return !clean.some((p) => /^[a-z]/.test(p) && p.replace(/[$€£\d.,()\-+]/g, ' ').trim().split(/\s+/).filter(Boolean).length >= 3);
+}
+
 /** True for a bank or card statement row or header, or a JSON object holding one transaction. */
 function isBankLine(line: string): boolean {
   const trimmed = line.trim();
@@ -53,20 +63,26 @@ function isBankLine(line: string): boolean {
   if (/\{\s*"/.test(trimmed) && /"(?:amount|date|description|memo|balance|payee)"\s*:/i.test(trimmed) && (DATE.test(trimmed) || MONEY.test(trimmed))) return true;
   const parts = bestFields(trimmed);
   if (parts.length < 3) return AMOUNT_ONLY.test(trimmed);
-  if (MONEY.test(trimmed)) return true;
+  if (MONEY.test(trimmed) && (DATE.test(trimmed) || csvLike(parts))) return true;
   const words = new Set((trimmed.match(HEADER_WORD) ?? []).map((w) => w.toLowerCase()));
   const numeric = parts.filter((p) => /\d/.test(p)).length;
-  return words.size >= 2 && numeric <= 1;
+  return words.size >= 2 && numeric <= 1 && csvLike(parts);
 }
 
 /** Replace each bank-statement line with a marker, collapsing runs of them into one. */
+/** A record that begins with a date or a short uppercase marker such as DEBIT, as statement rows do. */
+function startsLikeRow(record: string): boolean {
+  const first = record.trimStart().replace(/^"/, '');
+  return DATE.test(first.slice(0, 20)) && (DATE.exec(first)?.index ?? 99) <= 8 || /^(?:DEBIT|CREDIT)\b/.test(first);
+}
+
 function redactBankLines(text: string): string {
   const out: string[] = [];
   // A quoted field can hold a line break; such a record is judged, and redacted, as one piece.
   const records: string[] = [];
   for (const line of text.split('\n')) {
     const previous = records[records.length - 1];
-    if (previous !== undefined && (previous.match(/"/g) ?? []).length % 2 === 1) records[records.length - 1] = previous + '\n' + line;
+    if (previous !== undefined && (previous.match(/"/g) ?? []).length % 2 === 1 && previous.split('\n').length < 4 && startsLikeRow(previous)) records[records.length - 1] = previous + '\n' + line;
     else records.push(line);
   }
   for (const line of records) {
@@ -89,7 +105,7 @@ function redactNumberRun(match: string): string {
 }
 
 const BOOKS_EXT = /\.(?:sqlite3?|db)(?:-(?:wal|shm|journal))?(?![\w])/giy;
-const PATH_STOP = /[\r\n"'<>|]/;
+const PATH_STOP = /[\r\n"'<>,;|]/;
 
 /**
  * Replace the folders of every path that ends in a books file (.sqlite, .sqlite3, .db) with a
@@ -101,7 +117,10 @@ function spaceBelongsToPath(text: string, segStart: number, i: number): number {
   let j = i - 1;
   while (j > segStart && /[ \t]/.test(text[j - 1] ?? '')) j -= 1;
   const before = text.slice(segStart, j);
-  return j === segStart || !(before.includes('/') || before.includes('\\')) ? -1 : j;
+  if (before.includes('/') || before.includes('\\')) return j;
+  // Inside quotes, a relative path such as "Acme Corp/books.sqlite" starts right after the quote.
+  const quoted = segStart > 0 && /["']/.test(text[segStart - 1] ?? '');
+  return quoted && before.trim() !== '' ? j : -1;
 }
 
 export function redactBooksPaths(text: string): string {
@@ -151,7 +170,7 @@ type Rule = readonly [pattern: RegExp, replace: string | ((match: string, ...gro
 const FINANCIAL: readonly Rule[] = [
   [
     /(--books[ =]+)("[^"\r\n]*"|'[^'\r\n]*'|[^\s]+)/g,
-    (_m: string, head: string, value: string): string => head + (value.includes(BOOKS) ? value : BOOKS),
+    (_m: string, head: string, value: string): string => head + (/^["']?\[REDACTED:books-path\]/.test(value) ? value : BOOKS),
   ],
   // Labelled numbers: account, routing, card, IBAN, SSN, EIN, tax id, even when short.
   [

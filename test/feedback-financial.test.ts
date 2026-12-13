@@ -144,3 +144,25 @@ describe('financial redaction: books path beside a random-looking folder', () =>
     assert.ok(out.includes('[REDACTED:books-path]/books.sqlite'), out);
   });
 });
+
+describe('financial redaction: review findings on the accounting rules', () => {
+  it('hides a quoted relative books path whose first folder word has spaces', () => {
+    assert.equal(clean('--books "Acme Corp/books.sqlite"'), '--books "[REDACTED:books-path]/books.sqlite"');
+    assert.equal(clean("open 'Zeta Holdings LLC/2025/books.sqlite'"), "open '[REDACTED:books-path]/books.sqlite'");
+  });
+
+  it('does not swallow prose between two paths separated by a comma', () => {
+    assert.equal(clean('see /a/b, and /c/books.sqlite'), 'see /a/b, and [REDACTED:books-path]/books.sqlite');
+  });
+
+  it('keeps sentences that have commas and an amount or header words', () => {
+    assert.equal(clean('I tried a, b, and it cost $5.00'), 'I tried a, b, and it cost [REDACTED:amount]');
+    assert.equal(clean('The date, description, and amount were wrong.'), 'The date, description, and amount were wrong.');
+    assert.equal(clean('Steps: open the file, check the total, compare $5.00'), 'Steps: open the file, check the total, compare [REDACTED:amount]');
+  });
+
+  it('does not let an unmatched quote in prose merge the rest of the report', () => {
+    const text = 'He said "hello\nthen, later, it cost $5.00 and stopped\nlast line of report';
+    assert.equal(clean(text), 'He said "hello\nthen, later, it cost [REDACTED:amount] and stopped\nlast line of report');
+  });
+});
