@@ -1,6 +1,6 @@
 # sovereign-accounting
 
-**Status: pre-alpha (0.0.0). Only the bookkeeping core exists. Not on npm. Do not use it for real books yet.**
+**Status: pre-alpha (0.0.0). The bookkeeping core and a first slice of intake (bank and card CSVs, PDFs and receipt images) exist. Not on npm. Do not use it for real books yet.**
 
 An open-source bookkeeping and work-paper tool built on one rule: **agents propose, code checks, and only people sign off.**
 
@@ -18,9 +18,19 @@ An agent (or a person) proposes a journal entry and cites the document it came f
 - The `sa` command and a made-up example business to explore.
 - Zero runtime dependencies. It uses Node's built-in `node:sqlite` and `node:crypto`.
 
+## What works today (P1, first slice: intake)
+
+- `sa intake <file or folder>`: each PDF, image and CSV is hashed, stored read-only in `sources/` and recorded as a source document. Exact duplicates (same bytes, any name) are skipped; the same name with different bytes is flagged as a possible revision. Symbolic links are never followed.
+- Bank and card CSVs from Chase, Bank of America, Wells Fargo and Capital One, plus a generic reader for other banks. Each row becomes a **proposed** entry (the bank or card account against an offset account you choose, usually suspense), citing the file and line. Nothing is posted until a person signs and posts it.
+- The reader runs its own checks: running balance, totals, possible duplicate rows, formula-looking text. One unreadable amount or date and the file proposes nothing.
+- `sa proposals list` (with `--csv` for a spreadsheet-safe export) and `sa proposals show N`, which prints each citation's file hash and line.
+- Receipt PDFs and images are stored and citable. Their text is not read yet.
+
+Details and limits: [docs/intake.md](docs/intake.md).
+
 ## What does not exist yet
 
-No reading of PDFs, QuickBooks reports or receipts. No bank CSV import. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.
+No reading of text from PDFs, QuickBooks reports or receipts (no OCR). No categorisation of bank rows. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.
 
 ## Try it
 
@@ -120,6 +130,36 @@ npx sa tb
 
 To correct a posted entry, reverse it and post a new one: `npx sa reverse 1 --date 2026-01-31 --as me` proposes an entry that undoes it exactly.
 
+### Take in a bank statement and receipts
+
+Keep going in the same folder. Make a folder called `drop` and save this as `drop/chase-jan.csv`. It is a made-up statement in the layout Chase uses for checking accounts:
+
+```
+Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #
+DEBIT,01/15/2026,"EXAMPLE COFFEE ROASTERS #12",-4.50,DEBIT_CARD,5195.50,,
+CREDIT,01/10/2026,ACH DEPOSIT EXAMPLE CLIENT LLC,2500.00,ACH_CREDIT,5200.00,,
+DEBIT,01/05/2026,"OFFICE SUPPLIES, INC.",-100.00,DEBIT_CARD,2700.00,,
+```
+
+Put a receipt next to it if you have one (a PDF, JPEG or PNG). Add a suspense account for rows that still need an account, then take in the whole folder:
+
+```sh
+npx sa account add 9999 Suspense --class A --as me
+npx sa intake drop --as helper --bank-account 1000 --offset-account 9999
+```
+
+The report lists each file. The CSV is recognised as Chase checking, its running balance is checked, and its three rows become proposals; a receipt is stored as a source you can cite. Run the same command again and every file is reported as a duplicate: nothing is stored or proposed twice.
+
+```sh
+npx sa proposals list
+npx sa proposals show 2
+npx sa proposals list --csv > review.csv
+```
+
+`proposals show` prints the entry, the line of the CSV it came from and that file's SHA-256. Each proposal debits or credits Checking against Suspense; a person re-codes and approves it (`sa sign`, then `sa post`) as above. `review.csv` opens in a spreadsheet with any formula-looking text neutralised.
+
+Other layouts: `chase-card`, `bofa-checking`, `bofa-card`, `wells-fargo`, `capital-one-card`, `capital-one-360`, and `generic` for any file with a date column and an amount (or money-out and money-in) column. A card account works the same way with a liability account (`--class L`) as `--bank-account`. See [docs/intake.md](docs/intake.md).
+
 ## Commands
 
 ```
@@ -127,7 +167,8 @@ init --name NAME          example FOLDER          status
 actor add HANDLE --kind human|agent|code --name NAME [--public-key FILE]      actors
 account add NUMBER NAME --class A|L|E|R|X [--normal D|C] --as HANDLE          accounts
 source add FILE --as HANDLE [--provenance client|firm|third_party|agent_derived]  sources
-propose FILE --as HANDLE  proposals [--all|--posted]  show REF
+intake FILE|FOLDER --as HANDLE [--bank-account N --offset-account N] [--profile ID] [--date-format mdy|dmy|ymd] [--provenance P]
+propose FILE --as HANDLE  proposals list [--all|--posted] [--csv]  proposals show N  show REF
 sign proposal:N|tb:DATE --as HUMAN --role approver|reviewer|preparer --statement TEXT [--key FILE]
 post N --as HUMAN         reverse N --date DATE --as HANDLE [--memo TEXT]
 tb [--as-of DATE]         gl [--account N] [--from DATE] [--to DATE]      verify [--head HASH]
@@ -149,6 +190,14 @@ books.addAccount({ number: '1000', name: 'Cash', class: 'A' }, 'me');
 books.close();
 ```
 
+Intake is a separate entry point with the same zero-dependency rule:
+
+```js
+import { intake } from 'sovereign-accounting/intake';
+
+const report = intake(books, 'drop', { by: 'helper', bankAccount: '1000', offsetAccount: '9999' });
+```
+
 Amounts are `bigint` cents (`125000n` is $1,250.00). The core API trusts the actor handle it is given; the terminal confirmation lives in the CLI. See [docs/security-model.md](docs/security-model.md).
 
 ## How it protects the books, and where that stops
@@ -161,6 +210,8 @@ It is tamper-evident, not tamper-proof. Database triggers refuse edits and delet
 - Needs Node 24 or newer. `node:sqlite` is still marked release candidate by Node.
 - One writer at a time per books file (others wait up to 5 seconds, then get a clear error).
 - Quotes are only checked for CSV and text sources. PDF and image quotes are recorded as unchecked.
+- Bank layouts were built against synthetic look-alike files, not real statements. Check the first proposals from any new bank. Every bank row goes to the offset account; nothing is categorised yet. Proposals cannot be withdrawn yet.
+- Intake refuses files over 100 MiB and does not parse CSVs over 20 MiB or about 50,000 rows.
 - `verify` holds a replay copy of the books in memory: about 600 MB at 100,000 entries. Numbers are in [docs/performance.md](docs/performance.md).
 - Keep backups of `books.sqlite` and `sources/` together, and use disk encryption. The tool does neither.
 - Synthetic data only in this repository. Never commit real client or personal financial data.
@@ -170,7 +221,7 @@ It is tamper-evident, not tamper-proof. Database triggers refuse edits and delet
 | Phase | What |
 |---|---|
 | P0 (this) | Bookkeeping core, CLI, example business |
-| P1 | Intake and agents: folder convention, QuickBooks PDF and bank CSV extractors, review queue, MCP server, generated agent instructions |
+| P1 | Intake and agents. **Done:** `sa intake`, bank and card CSV extractor, receipts stored and citable, proposals list and show. **Next:** folder convention, QuickBooks PDF extractor, receipt OCR, review queue, MCP server, generated agent instructions |
 | P2 | Read-only local viewer; every reference a clickable link |
 | P3 | Excel-compatible workbooks; edits come back as signed change sets |
 | P4 | Work papers and a bookmarked, linked PDF binder with the workbooks and sources, for an accountant |
@@ -185,13 +236,14 @@ Design: [docs/architecture.md](docs/architecture.md), [docs/pipeline.md](docs/pi
 npm ci
 npm run verify     # type check, lint, data guard, tests with coverage, build, smoke test of the packed package
 npm run stress     # 100,000 entries; prints timings and peak memory
+npm run stress:intake   # bank CSVs up to 50,000 rows through intake; prints rates and peak memory
 ```
 
 Tests use Node's built-in test runner and run the TypeScript sources directly. CI runs on Linux, macOS and Windows.
 
 ## Credits
 
-Ideas borrowed with thanks: RFC 8785 (JSON canonicalization), the balance assertions of beancount and hledger, the correcting-transfer model of TigerBeetle, and the double-entry immutability write-ups from Modern Treasury and Square. Work-paper conventions follow AU-C 230, AR-C 90 and the PCAOB's 2024 staff spotlight on generative AI.
+Ideas borrowed with thanks: RFC 8785 (JSON canonicalization), RFC 4180 (CSV) and the OWASP CSV-injection guidance, the balance assertions of beancount and hledger, the correcting-transfer model of TigerBeetle, and the double-entry immutability write-ups from Modern Treasury and Square. Work-paper conventions follow AU-C 230, AR-C 90 and the PCAOB's 2024 staff spotlight on generative AI.
 
 ## License
 
