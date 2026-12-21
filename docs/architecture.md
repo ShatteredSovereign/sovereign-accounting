@@ -136,6 +136,8 @@ Tested in P0: see test/schema.test.ts and test/tamper.test.ts, and the results i
 
 **Links (ADR 0010).** Every index ref, cross-reference, tickmark, citation and journal entry is a link: hash routes in the viewer, GoTo links in the PDF, HYPERLINK cells in the workbooks. Source pages are placed inside the binder so a citation works in any PDF viewer; originals and workbooks are also attached and sit beside it for relative links, which only some viewers follow. A link-check test fails the build on any dangling reference, in every output, and again after the bundle is zipped and unzipped somewhere else.
 
+**Multiple books and policy lenses (ADR 0011).** The journal is the one source of truth. Historical-cost, mark-to-market, cash, accrual, book, tax and custom books are deterministic projections of it under named, versioned policies, never extra entries in it. Mark-to-market adjustments live only in their own book, valuation inputs are cited evidence, any two books can be reconciled, and people sign off a book for one policy version. Design only; not built yet.
+
 **Export bundle.** Binder PDF, the .xlsx workbooks, the original sources, ledger CSVs, signoffs, a chain proof and a manifest that hashes every file. Layout in PIPELINE section 6.
 
 ---
