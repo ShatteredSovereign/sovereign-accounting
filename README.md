@@ -1,10 +1,26 @@
 # sovereign-accounting
 
+[![CI](https://github.com/ShatteredSovereign/sovereign-accounting/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-accounting/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node 24+](https://img.shields.io/badge/node-24%2B-339933.svg)](https://nodejs.org/)
+[![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](package.json)
+[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#limits)
+
+![A quarter of synthetic books: intake, proposals, refusals, sign-off, trial balance, reconciliation, verify and a tamper check](docs/demo.gif)
+
+*One real run on 100% made-up data (a shop that does not exist). Read the full output in the [synthetic walkthrough](docs/demo/2026-12-21-synthetic-walkthrough.md).*
+
 **Status: pre-alpha (0.0.0). The bookkeeping core and a first slice of intake (bank and card CSVs, PDFs and receipt images) exist. Not on npm. Do not use it for real books yet.**
 
 An open-source bookkeeping and work-paper tool built on one rule: **agents propose, code checks, and only people sign off.**
 
 An agent (or a person) proposes a journal entry and cites the document it came from. Code refuses anything that does not balance to the cent, cites nothing, or quotes a line that is not in the cited file. A person reviews the exact content, signs it, and posts it. Every fact is written to an append-only journal where each row's hash covers the row before it, so `sa verify` shows if anything was edited, deleted or slipped in afterwards.
+
+## Why local-first, double-entry, zero-SaaS
+
+- **Local-first.** Your books are one SQLite file and a `sources/` folder on your own disk. No account, no server, no telemetry. Back up those two things together and you have everything.
+- **Double-entry.** Every entry is in whole cents and must balance to the cent. A mistake is fixed with a reversing entry, never an edit, so the history stays readable and checkable.
+- **Zero SaaS.** MIT licensed, no hosted product, no subscription, zero runtime dependencies (just Node's built-in `node:sqlite` and `node:crypto`). Agents can draft and cite. They cannot sign. A person does that, in a terminal.
 
 ## What works today (P0)
 
@@ -32,7 +48,21 @@ Details and limits: [docs/intake.md](docs/intake.md).
 
 No reading of text from PDFs, QuickBooks reports or receipts (no OCR). No categorisation of bank rows. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.
 
-## Try it
+## Quickstart: run the synthetic demo
+
+A whole quarter for a made-up shop, driven through the real `sa` command: take in two statements, propose 69 cited entries, see the checks refuse bad ones, sign and post as the owner, print the trial balance, reconcile to both statements, verify, and tamper with a copy to watch `verify` fail. It takes about 25 seconds and uses only synthetic data.
+
+```sh
+git clone https://github.com/ShatteredSovereign/sovereign-accounting.git
+cd sovereign-accounting
+npm ci
+npm run build
+node examples/synthetic-small-business/run.mjs
+```
+
+Needs Node.js 24+ and Python 3 (only for the pseudo-terminal that stands in for a person typing the sign-off; Unix, macOS and Linux). The captured output, with the trial balance, profit and loss and reconciliation, is in [docs/demo/2026-12-21-synthetic-walkthrough.md](docs/demo/2026-12-21-synthetic-walkthrough.md). The data and the scripts are in [examples/synthetic-small-business](examples/synthetic-small-business/).
+
+## Install and explore by hand
 
 You need [Node.js](https://nodejs.org/) 24 or newer and git. The package is not published, so you build it from the source and install the file that produces:
 
@@ -250,6 +280,7 @@ Design: [docs/architecture.md](docs/architecture.md), [docs/pipeline.md](docs/pi
 ```sh
 npm ci
 npm run verify     # type check, lint, data guard, tests with coverage, build, smoke test of the packed package
+node examples/synthetic-small-business/run.mjs   # the synthetic demo (after npm run build)
 npm run stress     # 100,000 entries; prints timings and peak memory
 npm run stress:intake   # bank CSVs up to 50,000 rows through intake; prints rates and peak memory
 ```

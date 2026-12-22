@@ -1,0 +1,6 @@
+Pelican Demo Fabrication LLC (SYNTHETIC) - opening balances at 2026-01-01
+Operating checking (ending 0000): 18420.00
+Shop equipment, at cost: 9500.00
+Equipment loan, principal outstanding: 6000.00
+Owner equity (balancing figure): 21920.00
+All names and figures in this file are invented.

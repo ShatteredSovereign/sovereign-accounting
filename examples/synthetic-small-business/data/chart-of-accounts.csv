@@ -1,0 +1,18 @@
+number,name,class
+1000,Operating checking (ending 0000),A
+1500,Shop equipment,A
+2100,Business credit card,L
+2500,Equipment loan,L
+3000,Owner equity,E
+3100,Owner draws,E
+4000,Fabrication sales,R
+5000,Materials (steel and consumables),X
+6100,Shop rent,X
+6200,Utilities,X
+6300,Software subscriptions,X
+6400,Tools and supplies,X
+6500,Bank fees,X
+6600,Insurance,X
+6700,Loan interest,X
+6800,Fuel and vehicle,X
+6900,Meals,X

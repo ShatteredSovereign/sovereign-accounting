@@ -2,6 +2,15 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+### Public launch polish
+
+Added
+- `examples/synthetic-small-business/`: a 100% synthetic quarter of books (two statements, notes, chart of accounts) and `run.mjs`, which drives the real `sa` command end to end: intake, 69 cited proposals, refusals, sign-off through a pseudo-terminal, trial balance, profit and loss and reconciliation to both statements, `verify`, and a tamper check. `generate-data.mjs` rebuilds the data from a seed.
+- `docs/demo/2026-12-21-synthetic-walkthrough.md` with the captured output, and `docs/demo.gif`.
+- Tests that the data is reproducible and carries no real-looking identifiers, and that the demo runs and ties out (skipped on Windows, which has no pseudo-terminal for the sign-off).
+- README: CI, license, Node and dependency badges, the demo GIF, a short case for local-first double-entry with no SaaS, and a synthetic-demo quickstart.
+
+
 ### Built-in feedback
 
 Added
