@@ -1,0 +1,3 @@
+Example Equipment Finance (SYNTHETIC) - loan payment notice
+Monthly payment 450.00 is split as interest 35.00 and principal 415.00.
+The split is fixed for this demo. A real lender sends a new split each month.
