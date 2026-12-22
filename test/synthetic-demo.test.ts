@@ -19,7 +19,7 @@ describe('synthetic small-business demo data', () => {
     assert.equal(r.status, 0, r.stderr);
     const committed = files(data).sort();
     assert.deepEqual(files(tmp).sort(), committed);
-    for (const f of committed) assert.equal(readFileSync(join(tmp, f), 'utf8'), readFileSync(join(data, f), 'utf8'), f);
+    for (const f of committed) assert.equal(readFileSync(join(tmp, f), 'utf8'), readFileSync(join(data, f), 'utf8').replaceAll('\r\n', '\n'), f);
   });
 
   it('holds no real-looking identifiers, and says it is synthetic', () => {
@@ -40,6 +40,7 @@ describe('synthetic small-business demo, end to end', { skip: process.platform =
     const out = join(tempDir(), 'run');
     const r = spawnSync(process.execPath, [join(demo, 'run.mjs'), out], {
       encoding: 'utf8',
+      timeout: 200_000,
       env: { ...process.env, SA_BIN: process.execPath + ' ' + resolve('src', 'cli', 'bin.ts') },
     });
     assert.equal(r.status, 0, r.stdout + r.stderr);

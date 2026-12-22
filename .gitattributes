@@ -1,2 +1,4 @@
 # Fixture bytes are part of what the tests check (CRLF vs LF, BOM, Windows-1252), so git must not touch them.
 test/fixtures/** -text
+# The synthetic demo data is compared byte for byte with what generate-data.mjs writes (LF).
+examples/** text eol=lf

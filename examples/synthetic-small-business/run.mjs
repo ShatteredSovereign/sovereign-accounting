@@ -40,7 +40,7 @@ function banner(text) { console.log('\n=== ' + text + ' ==='); }
 function sa(argv, { expect = 0, quiet = false, tty = null, shown = null } = {}) {
   const full = [...argv, '--books', books];
   const cmd = tty === null ? [...SA, ...full] : ['python3', join(here, 'sign-in-terminal.py'), tty, '--', ...SA, ...full];
-  const r = spawnSync(cmd[0], cmd.slice(1), { cwd: out, encoding: 'utf8' });
+  const r = spawnSync(cmd[0], cmd.slice(1), { cwd: out, encoding: 'utf8', timeout: 90_000 });
   const text = (r.stdout + r.stderr).replace(/\s+$/, '');
   if (!quiet) { console.log('$ sa ' + (shown ?? argv.join(' '))); if (text) console.log(text); }
   if (r.status !== expect) { console.error('sa ' + argv.join(' ') + ' exited ' + r.status + ', expected ' + expect + '\n' + text); process.exit(1); }
