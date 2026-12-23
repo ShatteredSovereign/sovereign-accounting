@@ -64,7 +64,7 @@ Needs Node.js 24+ and Python 3 (only for the pseudo-terminal that stands in for 
 
 ## Install and explore by hand
 
-You need [Node.js](https://nodejs.org/) 24 or newer (required for the built-in `node:sqlite` module so the core stays at zero runtime dependencies) and git. The package is not published, so you build it from the source and install the file that produces:
+You need [Node.js](https://nodejs.org/) 24 or newer (ESM only, and it needs the built-in `node:sqlite` module so the core stays at zero runtime dependencies) and git. The package is not published, so you build it from the source and install the file that produces:
 
 ```sh
 git clone https://github.com/ShatteredSovereign/sovereign-accounting.git
@@ -245,6 +245,8 @@ When a person runs `--help` or `feedback --help` in a terminal, the help ends wi
 
 ## Using the core from code
 
+sovereign-accounting is **ESM-only** and needs **Node.js 24 or newer**. Import it with `import`; `require()` is not supported, and older Node versions are not supported because the core uses Node 24's built-in `node:sqlite`.
+
 ```js
 import { Books } from 'sovereign-accounting/core';
 
@@ -318,3 +320,13 @@ Versioned cross-language JSON conformance vectors live in [`conformance/`](confo
 ## License
 
 MIT. Copyright (c) 2026 Tyler Tolbert.
+
+## More from Tyler
+
+Other local-first, zero-runtime-dependency tools by [Tyler Tolbert](https://github.com/ShatteredSovereign):
+
+- [sovereign-mcp-auditor](https://github.com/ShatteredSovereign/sovereign-mcp-auditor): logs MCP traffic, shows latency and errors per server, and scans local MCP server source
+- [sovereign-repo-guardrails](https://github.com/ShatteredSovereign/sovereign-repo-guardrails): small command-line checks that keep a repository honest: secret scan, dead exports, dependency audit and code-smell ratchets
+- [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): dependency-free SSE stream parsers and tool-call accumulation for OpenAI-compatible and Anthropic streaming APIs
+- [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): dependency-free text extraction from .docx, .xlsx and .pptx files, with limits against zip bombs
+- [sovereign-pdf-extract](https://github.com/ShatteredSovereign/sovereign-pdf-extract): local-first PDF and offline OCR text extraction with review flags and citations

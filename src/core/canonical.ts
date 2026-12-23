@@ -10,8 +10,10 @@
  */
 import { fail } from './errors.ts';
 
+/** A JSON value that canonical JSON accepts: null, booleans, safe integers, strings, arrays and plain objects of these. Floats, bigint and class instances are refused. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
+/** Serialize a value to canonical JSON (RFC 8785 for the types used here): sorted keys, no whitespace, same bytes for the same value. Throws SaError INVALID_INPUT for anything Json does not allow. */
 export function canonicalize(value: unknown): string {
   return write(value, 0);
 }

@@ -23,12 +23,14 @@ import { subjectContent } from './subjects.ts';
 import { big, bytes, bytesOrNull, num, str, Store, type Row } from './store.ts';
 import { canonicalize, type Json } from './canonical.ts';
 
+/** One problem or warning found by verify: a stable code, an optional reference to the thing involved, and a message for people. */
 export interface Problem {
   readonly code: string;
   readonly ref?: string;
   readonly message: string;
 }
 
+/** The result of verify. ok is true when problems is empty; head is the current chain head hash and journalRows the number of journal rows checked. Warnings do not make ok false. */
 export interface VerifyReport {
   readonly ok: boolean;
   readonly head: string;

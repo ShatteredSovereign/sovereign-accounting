@@ -10,12 +10,15 @@
 import { fail } from '../../core/errors.ts';
 import { isoDate } from '../../core/validate.ts';
 
+/** Order of the parts in a numeric date: month/day/year, day/month/year, or year/month/day. */
 export type DateOrder = 'mdy' | 'dmy' | 'ymd';
+/** Every supported date order, in the order they are tried. */
 export const DATE_ORDERS: readonly DateOrder[] = ['mdy', 'dmy', 'ymd'];
 
 const YMD = /^([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})$/;
 const XYZ = /^([0-9]{1,2})[-/.]([0-9]{1,2})[-/.]([0-9]{2}|[0-9]{4})$/;
 
+/** Parse one date cell in the given order to YYYY-MM-DD. ISO dates are accepted in any order. Throws SaError INVALID_INPUT for text that is not a date or not a real calendar date. */
 export function parseBankDate(cell: string, order: DateOrder): string {
   const s = cell.trim();
   const ymd = YMD.exec(s);

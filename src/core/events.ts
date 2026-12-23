@@ -11,11 +11,17 @@ import { fail } from './errors.ts';
 import { fromHex, sha256 } from './hash.ts';
 import { num, str, type Store } from './store.ts';
 
+/** Who an actor is: a human may sign and post; an agent or code may propose but never sign or post. */
 export type ActorKind = 'human' | 'agent' | 'code';
+/** Account class: A asset, L liability, E equity, R revenue, X expense. */
 export type AccountClass = 'A' | 'L' | 'E' | 'R' | 'X';
+/** The side of an account that increases its balance: D debit or C credit. */
 export type NormalSide = 'D' | 'C';
+/** The kind of journal entry: an ordinary book entry, an adjusting entry, a reversing entry that undoes an earlier one, or an opening balance entry. */
 export type EntryKind = 'book' | 'adjusting' | 'reversing' | 'opening';
+/** Where a source document came from: the client, the firm, a third_party, or agent_derived (produced by an agent from other material). */
 export type Provenance = 'client' | 'firm' | 'third_party' | 'agent_derived';
+/** The role a person signs in: preparer, reviewer or approver. Posting needs an approver sign-off. */
 export type SignRole = 'preparer' | 'reviewer' | 'approver';
 
 export type ActorPayload = { id: number; handle: string; kind: ActorKind; displayName: string; pubkey: string | null };

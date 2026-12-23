@@ -22,14 +22,18 @@ import { detectMediaType, resolveStoredPath, safeOriginalName } from '../core/so
 import type { DateOrder } from './bank-csv/dates.ts';
 import { parseBankCsv, type BankStatement } from './bank-csv/parse.ts';
 
+/** Identifier and version of the bank CSV extractor, recorded with every extraction it makes. */
 export const EXTRACTOR_ID = 'bank-csv@1';
 /** Bigger files are refused before anything is copied. */
 export const MAX_INTAKE_BYTES = 100 * 1024 * 1024;
+/** Most files one intake call takes in from a folder; larger folders are refused before anything is copied. */
 export const MAX_INTAKE_FILES = 10_000;
 const MAX_DEPTH = 32;
 
+/** What intake decided a file is, from its bytes: a bank or card CSV, a PDF, or an image. */
 export type DocKind = 'bank_csv' | 'pdf' | 'image';
 
+/** Options for intake. Without both bankAccount and offsetAccount, CSV files are stored as source documents but produce no proposals. profile forces a bank profile and dateOrder forces the date order. */
 export interface IntakeOptions {
   /** Handle of the actor doing the intake; any kind may, since intake only stores and proposes. */
   readonly by: string;
@@ -42,6 +46,7 @@ export interface IntakeOptions {
   readonly provenance?: Provenance;
 }
 
+/** The outcome for one file: added, duplicate (same bytes already stored) or skipped (with reason), the source number it became, the proposal range it produced, and the parsed statement with its checks. */
 export interface IntakeItem {
   /** The path as found, relative to the folder taken in (or the file name for a single file). */
   readonly path: string;
@@ -56,8 +61,10 @@ export interface IntakeItem {
 }
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/tiff', 'image/webp', 'image/heic']);
+/** Human-readable list of the file types intake accepts; anything else is skipped with a reason. */
 export const SUPPORTED = 'PDF, CSV and images (PNG, JPEG, GIF, TIFF, WEBP, HEIC)';
 
+/** Take a file or folder into the books: store each supported file read-only, skip exact duplicates, and turn each bank or card CSV row into a PROPOSED entry when both accounts are given. Returns one IntakeItem per file; nothing is posted. */
 export function intake(books: Books, target: string, options: IntakeOptions): IntakeItem[] {
   const accounts = checkAccounts(books, options);
   books.actor(options.by);

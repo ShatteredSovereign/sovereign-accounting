@@ -1,0 +1,21 @@
+# Weekly update proposals, opened as pull requests and checked by CI like any other change.
+# Nothing is merged automatically.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      development-dependencies:
+        dependency-type: development
+    ignore:
+      # TypeScript majors wait until typescript-eslint supports them; a TypeScript major is moved by hand.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

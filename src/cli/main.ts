@@ -103,6 +103,8 @@ Updates
   check-update [--json]                      ask npm once whether a newer version is published
                                              (manual only; nothing checks on its own)
 
+  --version, -v                              print the version and exit
+
 Reports and checks
   tb [--as-of DATE]                      trial balance
   gl [--account N] [--from DATE] [--to DATE]

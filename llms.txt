@@ -1,0 +1,30 @@
+# sovereign-accounting
+
+> Bookkeeping core where agents propose entries, code checks them, and only people sign off. Pre-alpha (0.0.0), not on npm. ESM-only, Node.js 24 or newer, zero runtime dependencies.
+
+An agent or a person proposes a journal entry and cites the source document it came from. Code refuses entries that do not balance to the cent, cite nothing, or quote a line that is not in the cited file. A person reviews the exact content, signs it and posts it. Every fact goes to an append-only, hash-chained journal, and `sa verify` reports any later edit, deletion or insertion.
+
+## Start here
+
+- [README](https://github.com/ShatteredSovereign/sovereign-accounting/blob/main/README.md): install from source, quickstart, commands, limits
+- [Synthetic walkthrough](https://github.com/ShatteredSovereign/sovereign-accounting/blob/main/docs/demo/2026-12-21-synthetic-walkthrough.md): one full run on made-up data
+- [Architecture](https://github.com/ShatteredSovereign/sovereign-accounting/blob/main/docs/architecture.md)
+- [Pipeline](https://github.com/ShatteredSovereign/sovereign-accounting/blob/main/docs/pipeline.md)
+- [Security model](https://github.com/ShatteredSovereign/sovereign-accounting/blob/main/docs/security-model.md): what the books protect and where that stops
+- [Agent instructions](https://github.com/ShatteredSovereign/sovereign-accounting/blob/main/docs/agent-instructions.md): rules for agents that keep books with this tool
+- [Decision records](https://github.com/ShatteredSovereign/sovereign-accounting/tree/main/docs/adr)
+
+## Library entry points
+
+- `sovereign-accounting/core`: `Books` and its data types (actors, accounts, source documents, proposals, sign-offs, posted entries, trial balance, general ledger, verify report)
+- `sovereign-accounting/intake`: `intake` for files and folders, and the bank and card CSV reader (`parseBankCsv`, profiles, date and amount parsing, CSV helpers)
+
+## Command line
+
+- `sa` (or `sovereign-accounting`): `init`, `example`, `intake`, `propose`, `sign`, `post`, `reverse`, `tb`, `gl`, `verify`, `feedback`, `check-update`, `--version`
+- Exit codes: 0 success, 1 refused or verify failed, 2 usage error
+
+## Limits
+
+- Pre-alpha. Do not use it for real books yet.
+- The core trusts the actor handle it is given; it does not authenticate people. See the security model.

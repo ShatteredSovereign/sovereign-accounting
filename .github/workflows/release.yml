@@ -1,0 +1,66 @@
+# Release workflow: runs when a tag like v0.1.0 is pushed.
+#
+# It verifies the tag, checks that the tag matches package.json, and packs the tarball.
+# It publishes to npm only when the repository variable NPM_PUBLISH is set to "true".
+# sovereign-accounting is pre-alpha (0.0.0) and is not on npm yet, so by default a tag
+# produces a verified GitHub release with the tarball attached and nothing is published.
+# When publishing is turned on, npm trusted publishing (OIDC) is used, so no npm token is
+# stored in the repository, and the package is published with provenance.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+
+  release:
+    name: pack and release
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Tag must match package.json version
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${{ github.ref_name }}" != "v$version" ]; then
+            echo "Tag ${{ github.ref_name }} does not match package.json version $version"
+            exit 1
+          fi
+      - run: npm run build
+      - run: npm pack
+      - name: Publish to npm with provenance (only when NPM_PUBLISH is "true")
+        if: vars.NPM_PUBLISH == 'true'
+        run: npm publish --provenance --access public
+      - name: Create GitHub release with the tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" ./*.tgz --verify-tag --generate-notes --title "${{ github.ref_name }}"

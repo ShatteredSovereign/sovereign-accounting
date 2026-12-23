@@ -7,6 +7,7 @@ import type { AccountClass, NormalSide } from './events.ts';
 import { big, num, str, type Store } from './store.ts';
 import { isoDate } from './validate.ts';
 
+/** One account in a trial balance. balanceCents is the net balance with debits positive; debitCents and creditCents split it into the column it belongs in. */
 export interface TrialBalanceRow {
   readonly account: string;
   readonly name: string;
@@ -18,6 +19,7 @@ export interface TrialBalanceRow {
   readonly creditCents: bigint;
 }
 
+/** A trial balance as of a date (or all dates when asOf is null). balanced is true when total debits equal total credits. */
 export interface TrialBalance {
   readonly asOf: string | null;
   readonly rows: readonly TrialBalanceRow[];
@@ -53,6 +55,7 @@ export function trialBalance(store: Store, asOf: string | null = null): TrialBal
   return { asOf, rows, totalDebitCents, totalCreditCents, balanced: totalDebitCents === totalCreditCents };
 }
 
+/** One posting line in the general ledger. entry is the journal entry number, amountCents is debit positive, and balanceCents is the running balance after the line. */
 export interface LedgerLine {
   readonly date: string;
   readonly entry: number;
@@ -62,6 +65,7 @@ export interface LedgerLine {
   readonly balanceCents: bigint;
 }
 
+/** The general ledger of one account: opening balance, its lines in date order, and closing balance, all in bigint cents. */
 export interface LedgerAccount {
   readonly account: string;
   readonly name: string;
@@ -71,6 +75,7 @@ export interface LedgerAccount {
   readonly closingCents: bigint;
 }
 
+/** Filters for the general ledger: one account number, and an inclusive date range (from, to, YYYY-MM-DD). */
 export interface LedgerQuery {
   readonly account?: string;
   readonly from?: string;
