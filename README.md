@@ -309,6 +309,10 @@ Tests use Node's built-in test runner and run the TypeScript sources directly. C
 
 Ideas borrowed with thanks: RFC 8785 (JSON canonicalization), RFC 4180 (CSV) and the OWASP CSV-injection guidance, the balance assertions of beancount and hledger, the correcting-transfer model of TigerBeetle, and the double-entry immutability write-ups from Modern Treasury and Square. Work-paper conventions follow AU-C 230, AR-C 90 and the PCAOB's 2024 staff spotlight on generative AI.
 
+## Conformance
+
+Versioned cross-language JSON conformance vectors live in [`conformance/`](conformance/README.md) and are verified in CI via `test/conformance.test.ts`.
+
 ## License
 
 MIT. Copyright (c) 2026 Tyler Tolbert.

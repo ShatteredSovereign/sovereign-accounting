@@ -1,0 +1,50 @@
+{
+  "operation": "books_trial_balance",
+  "accounts": [
+    {
+      "number": "1000",
+      "name": "Cash",
+      "class": "A"
+    },
+    {
+      "number": "4000",
+      "name": "Service Revenue",
+      "class": "R"
+    },
+    {
+      "number": "5000",
+      "name": "Office Expense",
+      "class": "X"
+    }
+  ],
+  "entries": [
+    {
+      "date": "2026-01-15",
+      "memo": "Client retainer received",
+      "lines": [
+        {
+          "account": "1000",
+          "amountCents": "150000"
+        },
+        {
+          "account": "4000",
+          "amountCents": "-150000"
+        }
+      ]
+    },
+    {
+      "date": "2026-01-20",
+      "memo": "Office supplies",
+      "lines": [
+        {
+          "account": "5000",
+          "amountCents": "25000"
+        },
+        {
+          "account": "1000",
+          "amountCents": "-25000"
+        }
+      ]
+    }
+  ]
+}

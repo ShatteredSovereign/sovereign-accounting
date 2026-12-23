@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "input": "$10.00",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    },
+    {
+      "input": "1,000.00",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    },
+    {
+      "input": "10.005",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    },
+    {
+      "input": "１０.００",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    },
+    {
+      "input": "10000000000000.00",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    },
+    {
+      "input": "NaN",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    }
+  ]
+}
