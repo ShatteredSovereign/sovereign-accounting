@@ -42,7 +42,6 @@
   },
   "files": [
     "dist/",
-    "docs/",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -52,7 +51,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=90 --test-coverage-branches=85 \"test/**/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 \"test/**/*.test.ts\"",
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
     "data-guard": "node scripts/data-guard.mjs",
     "smoke": "node scripts/smoke.mjs",

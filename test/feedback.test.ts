@@ -554,6 +554,46 @@ describe("redaction gaps found by review", () => {
     expect(clean("C%3A%5CUsers%5CJohn%20Paul%20Jones%5CDocuments")).toBe("~%5CDocuments");
   });
 
+
+describe("redactText: hardened redaction regressions", () => {
+  it("redacts secrets prefixed with [REDACTED so alreadyRedacted cannot be bypassed", () => {
+    expect(clean("password: [REDACTED]!real_secret")).toBe("password: [REDACTED]");
+    expect(clean("token=[REDACTED]!real_secret")).toBe("token=[REDACTED]");
+    expect(clean('api_key="[REDACTED]!real_secret"')).toBe("api_key=[REDACTED]");
+    expect(clean("password: [REDACTED]")).toBe("password: [REDACTED]");
+  });
+
+  it("redacts passphrase and ssh_key / ssh-key assignments", () => {
+    expect(clean("passphrase: my-secret-passphrase")).toBe("passphrase: [REDACTED]");
+    expect(clean("ssh_key=supersecretkeyvalue")).toBe("ssh_key=[REDACTED]");
+    expect(clean("ssh-key: anothersecretkey")).toBe("ssh-key: [REDACTED]");
+  });
+
+  it("redacts backtick-quoted secret values (closed and unclosed)", () => {
+    expect(clean("token=`s3cret_backtick_val`")).toBe("token=[REDACTED]");
+    expect(clean("password: `unclosed_secret_val")).toBe("password: [REDACTED]");
+  });
+
+  it("redacts YAML list-of-secrets and indented continuation lines", () => {
+    const yamlList = ["api_keys:", "  - first_secret_val", "  - second_secret_val", "other: kept"].join("\n");
+    const out = clean(yamlList);
+    expect(out).not.toContain("first_secret_val");
+    expect(out).not.toContain("second_secret_val");
+    expect(out).toContain("other: kept");
+  });
+
+  it("redacts CLI flags and curl -u user:password credentials", () => {
+    expect(clean("curl -u alice:s3cretPass https://example.com/api")).toBe("curl -u [REDACTED] https://example.com/api");
+    expect(clean("curl --user bob:topsecret https://example.com/api")).toBe("curl --user [REDACTED] https://example.com/api");
+    expect(clean("tool --password mysecretval --flag")).toBe("tool --password [REDACTED] --flag");
+  });
+
+  it("keeps @handles in URL paths untouched while redacting userinfo credentials", () => {
+    expect(clean("https://example.com/@handle")).toBe("https://example.com/@handle");
+    expect(clean("https://user:p@ss:word@example.com/x")).toBe("https://[REDACTED]@example.com/x");
+  });
+});
+
 describe("issue forms", () => {
   const ids = (file: string): string[] =>
     [...readFileSync(join(process.cwd(), ".github", "ISSUE_TEMPLATE", file), "utf8").matchAll(/^\s+id:\s*(\S+)\s*$/gm)].map((m) => m[1] ?? "");
