@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util';
 import { Books } from '../core/books.ts';
 import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
+import { STAR_LINKS_HELP } from './cliStarLinks.ts';
 import { COMMANDS, type Ctx } from './commands.ts';
 import { json } from './format.ts';
 
@@ -19,6 +20,8 @@ export interface Io {
   /** True only when both stdin and stdout are a terminal a person is typing into. */
   readonly interactive: boolean;
   prompt(question: string): Promise<string>;
+  /** True only when a person asked for help in a terminal outside CI; adds the Star/Feedback links to --help. Absent means no links. */
+  readonly starLinks?: boolean;
 }
 
 const OPTIONS = {
@@ -107,6 +110,14 @@ Reports and checks
   verify [--head HASH]                   check the chain, every table, every rule and every source file
 `;
 
+/**
+ * The usage text. It gains the Star/Feedback links only for an explicit --help from a person at a
+ * terminal (io.starLinks); the bare "sa" usage error stays as it was.
+ */
+function helpText(explicitHelp: boolean, io: Io): string {
+  return explicitHelp && io.starLinks === true ? USAGE + STAR_LINKS_HELP : USAGE;
+}
+
 export async function main(argv: readonly string[], io: Io): Promise<number> {
   let parsed;
   try {
@@ -117,7 +128,7 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
   }
   const { values, positionals } = parsed;
   if (values.help || positionals.length === 0) {
-    io.out(USAGE);
+    io.out(helpText(values.help, io));
     return positionals.length === 0 && !values.help ? 2 : 0;
   }
   const [first = '', second = ''] = positionals;

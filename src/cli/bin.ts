@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { feedbackMain, realProcess } from '../feedback/feedbackSystem.ts';
+import { processTerminalFacts, showStarLinks } from './cliStarLinks.ts';
 import { runCheckUpdate } from './check-update.ts';
 import { main } from './main.ts';
 
@@ -24,6 +25,8 @@ if (args[0] === 'check-update') {
     out: (t) => process.stdout.write(t + '\n'),
     err: (t) => process.stderr.write(t + '\n'),
     interactive,
+    // Links only for a person at a terminal, never in CI or when output is piped or --json is given (cliStarLinks.ts).
+    starLinks: showStarLinks(processTerminalFacts(args)),
     prompt: async (q) => {
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       try {

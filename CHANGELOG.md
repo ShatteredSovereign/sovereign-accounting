@@ -4,6 +4,8 @@
 
 ### Added
 
+- Interactive command line: `--help` and `feedback --help` end with `Star it on GitHub` and `Send feedback` links, and an interactive `feedback` draft ends with one line pointing to the repository. The lines appear only for a person at a terminal. They are not printed when output is piped or redirected, when a CI variable is set, or with `--json` or `--format json|sarif`. Running `sa` with no command, `check-update --help` and the bookkeeping commands are not changed. Library imports print nothing, and no install script was added.
+
 - `sa check-update [--json]`: asks the npm registry once whether a newer version is published, and prints the upgrade command when one is. It is manual only: nothing checks for updates on startup or in the background, and every other command stays offline. A package that is not on npm is reported as not published (exit 0); offline, a timeout (5 seconds) or an unusable response exits 2 with a short message and no stack trace.
 
 ### Public launch polish
