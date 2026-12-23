@@ -245,7 +245,7 @@ When a person runs `--help` or `feedback --help` in a terminal, the help ends wi
 
 ## Using the core from code
 
-sovereign-accounting is an **ES module package** and needs **Node.js 24 or newer**. It is an ES module package (`"type": "module"`), so load it with `import`. Node.js 24 can also load it with `require()` through its built-in require-of-ESM support, but `import` is the documented and tested way. Older Node versions are not supported because the core uses Node 24's built-in `node:sqlite`.
+sovereign-accounting is an **ES module package** and needs **Node.js 24 or newer**. It is declared as `"type": "module"`, so load it with `import`. Node.js 24 can also load it with `require()` through its built-in require-of-ESM support, but `import` is the documented and tested way. Older Node versions are not supported because the core uses Node 24's built-in `node:sqlite`.
 
 ```js
 import { Books } from 'sovereign-accounting/core';
