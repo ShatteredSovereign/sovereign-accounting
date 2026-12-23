@@ -83,3 +83,8 @@ Known limits
 - Quotes in PDFs and images are not checked.
 - A whole-file rewrite is caught only against a head hash kept elsewhere or by key-signed sign-offs.
 - `verify` keeps its replay in memory (about 600 MB at 100,000 entries).
+
+### Fixed
+
+- Feedback redaction: the home directory's trailing `/` and `\` characters are now trimmed by a linear scan instead of a `/[\\/]+$/` replace, which CodeQL flagged as polynomial (`js/polynomial-redos`). Results are unchanged.
+
