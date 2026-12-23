@@ -2,11 +2,19 @@
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { feedbackMain, realProcess } from '../feedback/feedbackSystem.ts';
+import { runCheckUpdate } from './check-update.ts';
 import { main } from './main.ts';
 
 const args = process.argv.slice(2);
 
-if (args[0] === 'feedback') {
+if (args[0] === 'check-update') {
+  // Never opens the books, and is the only command that contacts the network.
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
+  process.exitCode = await runCheckUpdate(args.slice(1), pkg, {
+    out: (t) => process.stdout.write(t),
+    err: (t) => process.stderr.write(t),
+  }, { command: 'sa' });
+} else if (args[0] === 'feedback') {
   // Feedback never opens the books: it only drafts text from what the user types or attaches.
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
   process.exitCode = await feedbackMain(args.slice(1), pkg, 'sa', undefined, realProcess());

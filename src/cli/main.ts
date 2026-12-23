@@ -96,6 +96,10 @@ Feedback
                                          draft a bug report or feature request with financial details,
                                          keys and home paths removed; you submit it on GitHub yourself
 
+Updates
+  check-update [--json]                      ask npm once whether a newer version is published
+                                             (manual only; nothing checks on its own)
+
 Reports and checks
   tb [--as-of DATE]                      trial balance
   gl [--account N] [--from DATE] [--to DATE]
