@@ -10,7 +10,7 @@
 
 - JSDoc on every exported class, function, constant and type of the public `sovereign-accounting/core` (36 exports) and `sovereign-accounting/intake` (32 exports) entry points, so editors show what each one is for.
 - GitHub Actions in CI are pinned to full commit SHAs (`actions/checkout` v7.0.1, `actions/setup-node` v7.2.0) instead of moving version tags.
-- README: says plainly that the package is ESM-only and needs Node.js 24 or newer, and adds a "More from Tyler" section linking the GitHub profile and the sibling repositories.
+- README: says plainly that the package is an ES module package and needs Node.js 24 or newer, and adds a "More from Tyler" section linking the GitHub profile and the sibling repositories.
 
 ### Repository
 

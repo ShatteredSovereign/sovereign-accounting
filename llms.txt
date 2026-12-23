@@ -1,6 +1,6 @@
 # sovereign-accounting
 
-> Bookkeeping core where agents propose entries, code checks them, and only people sign off. Pre-alpha (0.0.0), not on npm. ESM-only, Node.js 24 or newer, zero runtime dependencies.
+> Bookkeeping core where agents propose entries, code checks them, and only people sign off. Pre-alpha (0.0.0), not on npm. ES module package, Node.js 24 or newer, zero runtime dependencies.
 
 An agent or a person proposes a journal entry and cites the source document it came from. Code refuses entries that do not balance to the cent, cite nothing, or quote a line that is not in the cited file. A person reviews the exact content, signs it and posts it. Every fact goes to an append-only, hash-chained journal, and `sa verify` reports any later edit, deletion or insertion.
 

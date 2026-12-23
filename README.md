@@ -64,7 +64,7 @@ Needs Node.js 24+ and Python 3 (only for the pseudo-terminal that stands in for 
 
 ## Install and explore by hand
 
-You need [Node.js](https://nodejs.org/) 24 or newer (ESM only, and it needs the built-in `node:sqlite` module so the core stays at zero runtime dependencies) and git. The package is not published, so you build it from the source and install the file that produces:
+You need [Node.js](https://nodejs.org/) 24 or newer (an ES module package, and it needs the built-in `node:sqlite` module so the core stays at zero runtime dependencies) and git. The package is not published, so you build it from the source and install the file that produces:
 
 ```sh
 git clone https://github.com/ShatteredSovereign/sovereign-accounting.git
@@ -245,7 +245,7 @@ When a person runs `--help` or `feedback --help` in a terminal, the help ends wi
 
 ## Using the core from code
 
-sovereign-accounting is **ESM-only** and needs **Node.js 24 or newer**. Import it with `import`; `require()` is not supported, and older Node versions are not supported because the core uses Node 24's built-in `node:sqlite`.
+sovereign-accounting is an **ES module package** and needs **Node.js 24 or newer**. It is an ES module package (`"type": "module"`), so load it with `import`. Node.js 24 can also load it with `require()` through its built-in require-of-ESM support, but `import` is the documented and tested way. Older Node versions are not supported because the core uses Node 24's built-in `node:sqlite`.
 
 ```js
 import { Books } from 'sovereign-accounting/core';
