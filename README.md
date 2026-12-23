@@ -208,6 +208,24 @@ Every command takes `--books FILE` and `--json`. References look like `proposal:
 
 Exit codes: 0 success, 1 refused or verify failed, 2 usage error.
 
+## Check for a newer version (`check-update`)
+
+```sh
+sa check-update          # human-readable
+sa check-update --json   # machine-readable
+```
+
+This is the only time the tool looks for updates, and it happens only when you run this command. It makes one read-only HTTPS request to `https://registry.npmjs.org/sovereign-accounting/latest`, gives up after 5 seconds, and installs nothing. No command checks for updates on startup or in the background, every other command stays offline, and nothing is sent beyond the package name in the URL. It never opens the books file. This package is not on npm yet, so the command currently reports that no published version was found.
+
+| Result | Output | Exit code |
+| --- | --- | --- |
+| Up to date | `sovereign-accounting <version> is up to date.` (or a note when your copy is newer than npm's `latest`) | 0 |
+| Update available | Current version, latest version, `npm install -g sovereign-accounting@latest` and `npx sovereign-accounting@latest` | 0 |
+| Not published on npm | Says no published version was found | 0 |
+| Offline, timeout, or an unusable registry response | `Could not check for updates: ...` on standard error, no stack trace | 2 |
+
+`--json` prints `{ package, currentVersion, latestVersion, updateAvailable, status, upgradeCommand?, error? }` on standard output, with `status` one of `up-to-date`, `update-available`, `unpublished` or `error`, and `latestVersion` `null` when unknown. Wrong arguments exit 2.
+
 ## Report a bug or request a feature
 
 ```sh
