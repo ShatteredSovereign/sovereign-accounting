@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "input": "je:12",
+      "ok": true,
+      "formatted": "je:12"
+    },
+    {
+      "input": "proposal:3",
+      "ok": true,
+      "formatted": "proposal:3"
+    },
+    {
+      "input": "src:S-0001",
+      "ok": true,
+      "formatted": "src:S-0001"
+    },
+    {
+      "input": "acct:6100-01",
+      "ok": true,
+      "formatted": "acct:6100-01"
+    },
+    {
+      "input": "tb:2026-01-31",
+      "ok": true,
+      "formatted": "tb:2026-01-31"
+    },
+    {
+      "input": "je:0",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    },
+    {
+      "input": "tb:2025-02-30",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    }
+  ]
+}

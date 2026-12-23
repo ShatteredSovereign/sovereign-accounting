@@ -1,0 +1,14 @@
+{
+  "operation": "canonical_json",
+  "value": {
+    "1": 4,
+    "z": 1,
+    "a": [
+      true,
+      null,
+      "x"
+    ],
+    "€": 2,
+    "\r": 3
+  }
+}

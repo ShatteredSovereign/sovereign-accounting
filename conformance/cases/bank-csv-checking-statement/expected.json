@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "rows": [
+    {
+      "line": 2,
+      "date": "2026-01-05",
+      "description": "OPENING DEPOSIT",
+      "amountCents": "200000"
+    },
+    {
+      "line": 3,
+      "date": "2026-01-10",
+      "description": "OFFICE RENT",
+      "amountCents": "-100000"
+    },
+    {
+      "line": 4,
+      "date": "2026-01-15",
+      "description": "CLIENT PAYMENT",
+      "amountCents": "50000"
+    }
+  ],
+  "errorCount": 0,
+  "balanceStatus": "tied"
+}

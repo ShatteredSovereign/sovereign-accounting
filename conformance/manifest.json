@@ -1,0 +1,69 @@
+{
+  "conformanceVersion": "1.0",
+  "suite": "sovereign-accounting",
+  "cases": [
+    {
+      "id": "canonical-json-rfc8785",
+      "category": "happy",
+      "description": "RFC 8785 canonical JSON key sorting by UTF-16 code units, nested structures, and escaping",
+      "input": "cases/canonical-json-rfc8785/input.json",
+      "expected": "cases/canonical-json-rfc8785/expected.json"
+    },
+    {
+      "id": "money-parse-and-format",
+      "category": "happy",
+      "description": "Parses and formats whole-cent decimal amounts including zero, negative, and trillion-dollar boundaries",
+      "input": "cases/money-parse-and-format/input.json",
+      "expected": "cases/money-parse-and-format/expected.json"
+    },
+    {
+      "id": "books-double-entry-trial-balance",
+      "category": "happy",
+      "description": "Double-entry ledger posting produces balanced trial balance and clean verify report",
+      "input": "cases/books-double-entry-trial-balance/input.json",
+      "expected": "cases/books-double-entry-trial-balance/expected.json"
+    },
+    {
+      "id": "bank-csv-checking-statement",
+      "category": "happy",
+      "description": "Parses synthetic checking CSV with running balance reconciliation",
+      "input": "cases/bank-csv-checking-statement/input.json",
+      "expected": "cases/bank-csv-checking-statement/expected.json"
+    },
+    {
+      "id": "refs-parse-and-format",
+      "category": "edge",
+      "description": "Parses and formats canonical entry and source references and rejects malformed refs",
+      "input": "cases/refs-parse-and-format/input.json",
+      "expected": "cases/refs-parse-and-format/expected.json"
+    },
+    {
+      "id": "bank-dates-inference-and-orders",
+      "category": "edge",
+      "description": "Parses MDY, DMY, and YMD dates and infers date order unambiguously from file samples",
+      "input": "cases/bank-dates-inference-and-orders/input.json",
+      "expected": "cases/bank-dates-inference-and-orders/expected.json"
+    },
+    {
+      "id": "money-hostile-invalid-inputs",
+      "category": "hostile",
+      "description": "Rejects currency symbols, commas, >2 decimals, full-width Unicode digits, and overflow",
+      "input": "cases/money-hostile-invalid-inputs/input.json",
+      "expected": "cases/money-hostile-invalid-inputs/expected.json"
+    },
+    {
+      "id": "books-hostile-unbalanced-entry",
+      "category": "hostile",
+      "description": "Refuses to propose an unbalanced journal entry with deterministic error code",
+      "input": "cases/books-hostile-unbalanced-entry/input.json",
+      "expected": "cases/books-hostile-unbalanced-entry/expected.json"
+    },
+    {
+      "id": "bank-csv-hostile-bad-date",
+      "category": "hostile",
+      "description": "Refuses a bank CSV containing an impossible calendar date rather than dropping the row silently",
+      "input": "cases/bank-csv-hostile-bad-date/input.json",
+      "expected": "cases/bank-csv-hostile-bad-date/expected.json"
+    }
+  ]
+}

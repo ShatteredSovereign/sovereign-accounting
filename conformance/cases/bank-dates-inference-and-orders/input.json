@@ -1,0 +1,21 @@
+{
+  "operation": "bank_dates",
+  "parses": [
+    {
+      "text": "01/02/2026",
+      "order": "mdy"
+    },
+    {
+      "text": "01/02/2026",
+      "order": "dmy"
+    },
+    {
+      "text": "2026/1/2",
+      "order": "ymd"
+    }
+  ],
+  "inferSamples": [
+    "01/02/2026",
+    "13/02/2026"
+  ]
+}

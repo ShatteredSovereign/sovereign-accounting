@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "verifyOk": true,
+  "problemCount": 0,
+  "trialBalance": {
+    "asOf": "2026-01-31",
+    "totalDebitCents": "150000",
+    "totalCreditCents": "150000",
+    "rows": [
+      {
+        "number": "1000",
+        "name": "Cash",
+        "class": "A",
+        "normal": "D",
+        "balanceCents": "125000"
+      },
+      {
+        "number": "4000",
+        "name": "Service Revenue",
+        "class": "R",
+        "normal": "C",
+        "balanceCents": "-150000"
+      },
+      {
+        "number": "5000",
+        "name": "Office Expense",
+        "class": "X",
+        "normal": "D",
+        "balanceCents": "25000"
+      }
+    ]
+  }
+}

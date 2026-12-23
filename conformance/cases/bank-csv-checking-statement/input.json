@@ -1,0 +1,4 @@
+{
+  "operation": "bank_csv",
+  "csv": "Date,Description,Amount,Balance\n2026-01-05,OPENING DEPOSIT,2000.00,2000.00\n2026-01-10,OFFICE RENT,-1000.00,1000.00\n2026-01-15,CLIENT PAYMENT,500.00,1500.00\n"
+}
