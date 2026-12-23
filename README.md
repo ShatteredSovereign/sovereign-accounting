@@ -12,7 +12,7 @@
 
 **Status: pre-alpha (0.0.0). The bookkeeping core and a first slice of intake (bank and card CSVs, PDFs and receipt images) exist. Not on npm. Do not use it for real books yet.**
 
-An open-source bookkeeping and work-paper tool built on one rule: **agents propose, code checks, and only people sign off.**
+An open-source, local-first double-entry bookkeeping CLI and library for Node.js, built on one rule: **agents propose, code checks, and only people sign off.**
 
 An agent (or a person) proposes a journal entry and cites the document it came from. Code refuses anything that does not balance to the cent, cites nothing, or quotes a line that is not in the cited file. A person reviews the exact content, signs it, and posts it. Every fact is written to an append-only journal where each row's hash covers the row before it, so `sa verify` shows if anything was edited, deleted or slipped in afterwards.
 

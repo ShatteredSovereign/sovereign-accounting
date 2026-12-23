@@ -20,7 +20,12 @@
     "double-entry",
     "audit-trail",
     "sqlite",
-    "hash-chain"
+    "hash-chain",
+    "local-first",
+    "cli",
+    "ai-agents",
+    "nodejs",
+    "typescript"
   ],
   "engines": {
     "node": ">=24"
