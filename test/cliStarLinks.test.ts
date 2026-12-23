@@ -98,10 +98,10 @@ describe("showStarLinks", () => {
   });
 });
 
-describe("library import", () => {
+describe("library import (from src, so it does not depend on a prior build; CI runs tests before build)", () => {
   it("prints nothing when the library is imported", () => {
     for (const entry of ["core", "intake"]) {
-      const href = pathToFileURL(path.join(root, "dist", entry, "index.js")).href;
+      const href = pathToFileURL(path.join(root, "src", entry, "index.ts")).href;
       const r = spawnSync(process.execPath, ["--input-type=module", "-e", "await import(" + JSON.stringify(href) + ")"], { encoding: "utf8", cwd: root });
       assert.equal(r.status, 0, r.stderr);
       assert.equal(r.stdout + r.stderr, "");
