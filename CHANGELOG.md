@@ -7,6 +7,9 @@
 - `sa --version` and `sa -v` print the version from `package.json` and exit 0. They are answered before any other argument is parsed, so they work without a books file and offline. `--help` lists them.
 
 ### Changed
+- Package keywords add `local-first`, `cli`, `ai-agents`, `nodejs` and `typescript`.
+- README: the opening sentence names it a local-first double-entry bookkeeping CLI and library for Node.js.
+- `llms.txt`: adds When to use, When not to use (pre-alpha, not for real books), a quickstart from source, supported inputs, and sibling packages.
 
 - JSDoc on every exported class, function, constant and type of the public `sovereign-accounting/core` (36 exports) and `sovereign-accounting/intake` (32 exports) entry points, so editors show what each one is for.
 - GitHub Actions in CI are pinned to full commit SHAs (`actions/checkout` v7.0.1, `actions/setup-node` v7.2.0) instead of moving version tags.

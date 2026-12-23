@@ -4,6 +4,35 @@
 
 An agent or a person proposes a journal entry and cites the source document it came from. Code refuses entries that do not balance to the cent, cite nothing, or quote a line that is not in the cited file. A person reviews the exact content, signs it and posts it. Every fact goes to an append-only, hash-chained journal, and `sa verify` reports any later edit, deletion or insertion.
 
+## When to use
+
+- You are evaluating a local-first, double-entry bookkeeping design where AI agents may propose entries but only a person can sign and post them.
+- You want an append-only, hash-chained audit trail in one SQLite file, with every entry citing its source document.
+- You want to try bank and card CSV intake that turns statement rows into proposed entries for a person to review.
+
+## When not to use
+
+- You need books for real business use: this is pre-alpha, not on npm, and not ready for real books.
+- You need authenticated users: the core trusts the actor handle it is given and does not authenticate people.
+- You need automatic categorization: every bank row goes to the offset account; nothing is categorized yet.
+
+## Install and minimal example
+
+Not on npm. From a checkout (see the README):
+
+```sh
+npm ci
+npm run build
+node dist/cli/bin.js example ./demo-books
+node dist/cli/bin.js tb --books ./demo-books/books.sqlite
+```
+
+```js
+import { Books } from 'sovereign-accounting/core';
+
+const books = Books.create('books.sqlite', { name: 'Example Co.' });
+```
+
 ## Start here
 
 - [README](https://github.com/ShatteredSovereign/sovereign-accounting/blob/main/README.md): install from source, quickstart, commands, limits
@@ -19,12 +48,21 @@ An agent or a person proposes a journal entry and cites the source document it c
 - `sovereign-accounting/core`: `Books` and its data types (actors, accounts, source documents, proposals, sign-offs, posted entries, trial balance, general ledger, verify report)
 - `sovereign-accounting/intake`: `intake` for files and folders, and the bank and card CSV reader (`parseBankCsv`, profiles, date and amount parsing, CSV helpers)
 
-## Command line
+## Supported inputs and limits
 
-- `sa` (or `sovereign-accounting`): `init`, `example`, `intake`, `propose`, `sign`, `post`, `reverse`, `tb`, `gl`, `verify`, `feedback`, `check-update`, `--version`
-- Exit codes: 0 success, 1 refused or verify failed, 2 usage error
-
-## Limits
-
+- Intake reads bank and card CSVs, PDFs and receipt images. Quotes are only checked for CSV and text sources.
 - Pre-alpha. Do not use it for real books yet.
 - The core trusts the actor handle it is given; it does not authenticate people. See the security model.
+
+## CLI flags and exit codes
+
+- `sa` (or `sovereign-accounting`): `init`, `example`, `intake`, `propose`, `sign`, `post`, `reverse`, `tb`, `gl`, `verify`, `feedback`, `check-update`, `--version`. All commands take `--books FILE` (default `./books.sqlite`) and `--json`.
+- Exit codes: 0 success, 1 refused or verify failed, 2 usage error.
+
+## Sibling packages
+
+- [sovereign-mcp-auditor](https://github.com/ShatteredSovereign/sovereign-mcp-auditor): MCP traffic inspector for VS Code and Grok Build, and a read-only scan of MCP configs and local server source.
+- [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): SSE stream parsers for OpenAI-compatible and Anthropic APIs, with tool-call accumulation and a partial-JSON reader.
+- [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): plain text from .docx, .xlsx and .pptx files, with no runtime dependencies and limits on hostile archives.
+- [sovereign-repo-guardrails](https://github.com/ShatteredSovereign/sovereign-repo-guardrails): secret scan, unused exports, dependency audit and code-smell ratchets for a repository.
+- [sovereign-pdf-extract](https://github.com/ShatteredSovereign/sovereign-pdf-extract): local-first PDF text extraction with optional offline OCR and deterministic review flags.
