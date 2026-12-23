@@ -26,4 +26,4 @@ Security problems should go through the private vulnerability reporting link on 
 
 ## Changing the code
 
-See [AGENTS.md](AGENTS.md) for how changes are made and checked in this repository.
+Development requires Node.js 24+ (for the built-in `node:sqlite` module, which keeps the core at zero runtime dependencies). See [AGENTS.md](AGENTS.md) for how changes are made and checked in this repository.

@@ -64,7 +64,7 @@ Needs Node.js 24+ and Python 3 (only for the pseudo-terminal that stands in for 
 
 ## Install and explore by hand
 
-You need [Node.js](https://nodejs.org/) 24 or newer and git. The package is not published, so you build it from the source and install the file that produces:
+You need [Node.js](https://nodejs.org/) 24 or newer (required for the built-in `node:sqlite` module so the core stays at zero runtime dependencies) and git. The package is not published, so you build it from the source and install the file that produces:
 
 ```sh
 git clone https://github.com/ShatteredSovereign/sovereign-accounting.git

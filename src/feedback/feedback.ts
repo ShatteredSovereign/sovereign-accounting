@@ -159,10 +159,10 @@ const KNOWN_TOKEN = new RegExp(
 );
 
 const SECRET_NAME =
-  "(?:api[_-]?key|access[_-]?key|secret|token|passw(?:or)?d|pwd|credential|private[_-]?key|authorization|session[_-]?id|signature|cookie)";
+  "(?:api[_-]?key|access[_-]?key|secret|token|passw(?:or)?d|passphrase|pwd|credential|private[_-]?key|ssh[_-]?key|authorization|session[_-]?id|signature|cookie)";
 
 const ASSIGNMENT = new RegExp(
-  "(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*(?:[:=](?![=>])|={2,3}|=>)\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|[^\\r\\n,;&\"'})\\]]+)",
+  "(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*(?:[:=](?![=>])|={2,3}|=>)\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\x60(?:\\\\.|[^\x60\\\\])*\x60|(?:[^\\r\\n,;&\"'\x60]|[,;&\"'\x60](?=[^\\s,;&\"'\x60]))+)",
   "gi",
 );
 
@@ -176,7 +176,8 @@ function isPlainValue(value: string): boolean {
 
 /** Keep a replacement that has already happened, so redacting twice changes nothing. */
 function alreadyRedacted(value: string): boolean {
-  return value.startsWith("[REDACTED");
+  // Only a value that is nothing but an earlier marker counts, so "[REDACTED]!rest" is still hidden.
+  return /^\[REDACTED(?::[a-z-]+)?\]$/.test(value.trim());
 }
 
 /** Shannon entropy of a string, in bits per character. */
@@ -220,11 +221,6 @@ function redactLongRun(match: string): string {
   return looksRandom(match.replace(/=+$/, "")) ? "[REDACTED:secret]" : match;
 }
 
-/** Hide the words that follow an already hidden unquoted secret value on the same line. */
-function redactRestOfValue(_match: string, head: string, mark: string): string {
-  return head + mark;
-}
-
 function redactFlag(match: string, head: string, value: string): string {
   return alreadyRedacted(value) ? match : head + MARK;
 }
@@ -246,39 +242,47 @@ const RULES: readonly Rule[] = [
     pattern: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
     replace: "[REDACTED:private-key]",
   },
-  { pattern: /:\/\/[^\s/]*@/g, replace: "://" + MARK + "@" },
+  { pattern: /:\/\/[^\s/]+@/g, replace: "://" + MARK + "@" },
   {
     pattern: /\b(authorization|proxy-authorization|x-api-key|api-key|x-auth-token|set-cookie|cookie)(["']?\s*[:=]\s*)["']?[^\r\n]*(\r?\n|$)/gi,
     replace: redactHeader,
   },
   { pattern: /\b(bearer)[ \t]+([A-Za-z0-9._~+/=-]{8,})/gi, replace: redactBearer },
-  { pattern: KNOWN_TOKEN, replace: MARK },
   // A YAML block value ("password: |") continues on the indented lines below it.
   {
-    pattern: new RegExp("^([ \\t]*(?:-[ \\t]+)?)([\"']?" + SECRET_NAME + "[A-Za-z0-9_.-]*[\"']?[ \\t]*:[ \\t]*[|>][-+]?[ \\t]*)\\r?$", "gim"),
+    pattern: new RegExp("^([ \\t]*(?:-[ \\t]+)?)([\"']?" + SECRET_NAME + "[A-Za-z0-9_.-]*[\"']?[ \\t]*:[ \\t]*[|>][-+0-9]{0,2}[ \\t]*)\\r?$", "gim"),
+    replace: markBlockHeader,
+  },
+  // A secret key followed by a YAML list of values.
+  {
+    pattern: new RegExp("^([ \\t]*(?:-[ \\t]+)?)([\"']?" + SECRET_NAME + "[A-Za-z0-9_.-]*[\"']?[ \\t]*:)([ \\t]*)(\\r?)$", "gim"),
+    replace: markListHeader,
+  },
+  // A secret key with a value on the same line: lines indented under it may continue that value.
+  {
+    pattern: new RegExp("^([ \\t]*(?:-[ \\t]+)?)([\"']?" + SECRET_NAME + "[A-Za-z0-9_.-]*[\"']?[ \\t]*[:=][ \\t]*)(?=[^\\s\\u0000])", "gim"),
     replace: markBlockHeader,
   },
   // A quoted secret whose closing quote is missing: hide the rest rather than guess where it ends.
   {
-    pattern: new RegExp("(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*(?:[:=](?![=>])|={2,3}|=>)\\s*)(\"[^\"]*|'[^']*)$", "gi"),
+    pattern: new RegExp("(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*(?:[:=](?![=>])|={2,3}|=>)\\s*)(\"[^\"]*|'[^']*|\x60[^\x60]*)$", "gi"),
     replace: redactAssignment,
   },
   { pattern: ASSIGNMENT, replace: redactAssignment },
-  // An unquoted secret value can run on with spaces ("password: correct horse"): hide the rest of the line.
-  {
-    pattern: new RegExp("(" + SECRET_NAME + "[A-Za-z0-9_.-]{0,40}[\"']?\\s*(?:[:=](?!>)|=>)\\s*)(\\[REDACTED[^\\]\\r\\n]*\\])[ \\t]+(?![,;&\\r\\n])[^\\r\\n,;&]+", "gi"),
-    replace: redactRestOfValue,
-  },
-  { pattern: /(--?(?:api[_-]?key|access[_-]?key|token|secret|passw(?:or)?d|pwd)[A-Za-z0-9_-]{0,20}[ \t]+)(?!-)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S+)/gi, replace: redactFlag },
+  { pattern: /(--?(?:api[_-]?key|access[_-]?key|token|secret|passw(?:or)?d|pwd)[A-Za-z0-9_-]{0,20}[ \t]+)(?!-)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:\\[^\n]|[^\s\\])+)/gi, replace: redactFlag },
+  // curl-style "-u user:password".
+  { pattern: /((?<![A-Za-z0-9_-])--?(?:u|user|proxy-user)[ \t]+)(?!-)([^\s:'"]+:(?:\\[^\n]|[^\s\\])+)/g, replace: redactFlag },
   { pattern: /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, replace: "[REDACTED:email]" },
   // Home directories: Windows (also escaped or URL-encoded), macOS, Linux.
   { pattern: /(?:[A-Za-z]:)?[\\/]+(?:Users|home)[\\/]+[^\\/\s"'<>:*?|,;()[\]{}]+(?: [^\\/\s"'<>:*?|,;()[\]{}]+(?=(?: [^\\/\s"'<>:*?|,;()[\]{}]+)*[\\/]))*((?: [^\s\\/"'<>:*?|,;()[\]{}]+)*)?/gi, replace: redactHome },
   { pattern: /(?:[A-Za-z]%3A)?(?:%5C|%2F)+(?:Users|home)(?:%5C|%2F)+[^%\s"'&]+(?:%20[^%\s"'&]+(?=(?:%20[^%\s"'&]+)*(?:%5C|%2F)))*((?:%20[^%\s"'&]+)*)?/gi, replace: redactEncodedHome },
   { pattern: /(?<![A-Za-z0-9_.-])\/root(?![A-Za-z0-9_.-])/g, replace: "~" },
+  // Known token shapes are hidden after the assignment rules, so a token followed by more secret text on the same value is hidden whole.
+  { pattern: KNOWN_TOKEN, replace: MARK },
   { pattern: /(?<![A-Za-z0-9])[0-9a-fA-F]{32,}(?![A-Za-z0-9])/g, replace: "[REDACTED:hex]" },
   { pattern: /(?<![A-Za-z0-9+/_=-])[A-Za-z0-9+/_-]{40,}={0,2}/g, replace: redactLongRun },
   { pattern: /^([ \t]*(?:export[ \t]+|set[ \t]+)?)([A-Z][A-Z0-9_]{2,})=(.*)$/gm, replace: redactEnvLine },
-  { pattern: /(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]{2,}=)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S*)/g, replace: redactEnvAssignment },
+  { pattern: /(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]{2,}=)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:\\[^\n]|[^\s\\])*)/g, replace: redactEnvAssignment },
 ];
 
 /**
@@ -289,36 +293,73 @@ function markBlockHeader(_match: string, indent: string, head: string): string {
   return indent + BLOCK_MARK + head;
 }
 
+/** Mark a secret key with no value on its line whose value follows on deeper lines: a list or a nested mapping. */
+function markListHeader(match: string, indent: string, head: string, lead: string, dash: string, ...rest: unknown[]): string {
+  const offset = rest[0] as number;
+  const whole = rest[1] as string;
+  const next = whole.indexOf("\n", offset + match.length);
+  if (next === -1) return match;
+  const following = whole.slice(next + 1).split(String.fromCharCode(10)).find((line) => line.trim() !== "") ?? "";
+  const shape = /^([ \t]*)(-[ \t]+)?\S/.exec(following);
+  if (shape === null) return match;
+  const depth = (shape[1] as string).length;
+  // A list may sit at the key's own indentation; any other content must be indented deeper.
+  if (shape[2] === undefined ? depth <= indent.length : depth < indent.length) return match;
+  return indent + BLOCK_MARK + head + lead + dash;
+}
+
 /** Temporary marker on a block header whose indented lines must be hidden. */
 const BLOCK_MARK = "\u0000";
+
+/** A "- item" line. A "- key: value" entry counts only under a plain secret key, not when the key itself is a list entry. */
+function isListItem(trimmed: string, allowMapping: boolean): boolean {
+  return /^-[ \t]+\S/.test(trimmed) && (allowMapping || !/^-[ \t]+[^:\s]+:(\s|$)/.test(trimmed));
+}
+
+/** Whether a line continues a YAML list whose items sit at the same indentation as the secret key. */
+function isSameIndentListItem(trimmed: string, indent: number, headerIndent: number | undefined, next: string, dashHeader: boolean): boolean {
+  if (indent !== headerIndent) return false;
+  if (isListItem(trimmed, !dashHeader)) return true;
+  return trimmed === MARK && isListItem(next.trim(), !dashHeader);
+}
 
 /** Hide the lines indented under each marked YAML block header, then drop the markers. */
 function redactBlocks(text: string): string {
   if (!text.includes(BLOCK_MARK)) return text;
   const markedLines = new Set<number>();
+  const dashLines = new Set<number>();
   const lines = text.split("\n").map((line, index) => {
     const at = line.search(/\S/);
     const dash = /^(?:-[ \t]+)/.exec(line.slice(Math.max(at, 0)));
     const spot = Math.max(at, 0) + (dash === null ? 0 : dash[0].length);
     if (at >= 0 && line.startsWith(BLOCK_MARK, spot)) {
       markedLines.add(index);
+      if (dash !== null) dashLines.add(index);
       return line.slice(0, spot) + line.slice(spot + BLOCK_MARK.length);
     }
     return line;
   });
   const out: string[] = [];
   let hideDeeperThan: number | undefined;
+  let dashHeader = false;
   lines.forEach((clean, index) => {
     const marked = markedLines.has(index);
     const indent = clean.length - clean.trimStart().length;
-    if (hideDeeperThan !== undefined && clean.trim() !== "" && indent <= hideDeeperThan) hideDeeperThan = undefined;
+    // A YAML list item may sit at the same indentation as its key. An earlier rule may already have
+    // replaced the first item, dash included, so a line that is only the marker counts as well.
+    const trimmed = clean.trim();
+    const sameIndentItem = isSameIndentListItem(trimmed, indent, hideDeeperThan, lines[index + 1] ?? "", dashHeader);
+    if (hideDeeperThan !== undefined && trimmed !== "" && indent <= hideDeeperThan && !sameIndentItem) hideDeeperThan = undefined;
     if (hideDeeperThan !== undefined) {
-      if (clean.trim() !== "" && !clean.includes(MARK)) out.push(clean.slice(0, indent) + MARK);
+      if (clean.trim() !== "" && clean.trim() !== MARK) out.push(clean.slice(0, indent) + MARK);
       else out.push(clean);
     } else {
       out.push(clean);
     }
-    if (marked) hideDeeperThan = indent;
+    if (marked) {
+      hideDeeperThan = indent;
+      dashHeader = dashLines.has(index);
+    }
   });
   return out.join("\n");
 }
@@ -327,13 +368,21 @@ function redactBlocks(text: string): string {
  * Replace a home directory with ~. A following word is part of the user name only when it starts
  * with a capital letter ("C:\Users\Jane Smith"); otherwise it is ordinary text and stays.
  */
-function redactHome(_match: string, extra: string | undefined): string {
-  return "~" + (extra ?? '').replace(/^(?: [A-Z][^ ]*)+/, '');
+function redactHome(match: string, extra: string | undefined, ...rest: unknown[]): string {
+  if (extra === undefined) return "~";
+  const stripped = extra.replace(/^(?: [A-Z][^ ]*)+/, "");
+  if (stripped === "") return "~";
+  if (stripped !== extra) return "~" + stripped;
+  const offset = rest[0] as number;
+  const whole = rest[1] as string;
+  // A single trailing word that ends the line is taken as part of the name too: hiding a bit too much is safer than leaking a surname.
+  const after = whole.charAt(offset + match.length);
+  return !stripped.slice(1).includes(" ") && (after === "" || after === "\n" || after === "\r") ? "~" : "~" + stripped;
 }
 
 /** Same as {@link redactHome}, for URL-encoded paths where a space is written %20. */
 function redactEncodedHome(_match: string, extra: string | undefined): string {
-  return "~" + (extra ?? '').replace(/^(?:%20[A-Z][^%]*)+/, '');
+  return "~" + (extra ?? "").replace(/^(?:%20[A-Z][^%]*)+/, "");
 }
 
 /** Escape text for use inside a regular expression. */
@@ -359,11 +408,26 @@ function replaceHome(text: string, homeDir: string): string {
 /** Replace every occurrence of the value of each secret-looking environment variable. */
 function replaceEnvValues(text: string, env: Readonly<Record<string, string | undefined>>): string {
   let result = text;
-  for (const [name, value] of Object.entries(env)) {
-    if (value === undefined || value.length < 6 || !ENV_NAME_SECRET.test(name) || name === "PWD") continue;
-    if (/^\d+$/.test(value) || /^(?:true|false)$/i.test(value)) continue;
-    result = result.split(value).join(MARK);
-  }
+  // Longest first, so a secret that contains another secret is hidden whole.
+  const secrets = Object.entries(env)
+    .filter(([name, value]) => value !== undefined && ENV_NAME_SECRET.test(name) && name !== "PWD")
+    .map(([, value]) => (value as string).replace(/\r\n?/g, "\n"))
+    .filter((value) => value.trim().length >= 6)
+    .filter((value) => !/^\d+$/.test(value) && !/^(?:true|false)$/i.test(value))
+    .sort((a, b) => b.length - a.length);
+  for (const value of secrets) result = result.split(value).join(MARK);
+  return result;
+}
+
+/** Hide known environment values that span lines, before those lines are joined with spaces. */
+function replaceMultilineEnvValues(text: string, env: Readonly<Record<string, string | undefined>>): string {
+  let result = text;
+  const secrets = Object.entries(env)
+    .filter(([name, value]) => value !== undefined && ENV_NAME_SECRET.test(name) && name !== "PWD")
+    .map(([, value]) => (value as string).replace(/\r\n?/g, "\n"))
+    .filter((value) => value.includes("\n") && value.trim().length >= 6)
+    .sort((a, b) => b.length - a.length);
+  for (const value of secrets) result = result.split(value).join(MARK);
   return result;
 }
 
@@ -390,11 +454,13 @@ function lastLineBeforeBlank(lines: readonly string[], start: number): number {
   return j;
 }
 
-/** True when the text holds the quote character not escaped by a backslash. */
-function hasUnescapedQuote(text: string, quote: string): boolean {
+/** Whether text holds a closing quote that is not escaped by a backslash. */
+function hasClosingQuote(text: string, quote: string): boolean {
   for (let i = 0; i < text.length; i++) {
-    if (text[i] === "\\") i++;
-    else if (text[i] === quote) return true;
+    if (text[i] !== quote) continue;
+    let backslashes = 0;
+    for (let k = i - 1; k >= 0 && text[k] === "\\"; k--) backslashes++;
+    if (backslashes % 2 === 0) return true;
   }
   return false;
 }
@@ -402,11 +468,11 @@ function hasUnescapedQuote(text: string, quote: string): boolean {
 /** The line on which a multi-line quoted environment value that starts on line start closes, or the last line to hide if it never closes (lines up to a blank line), or start if there is nothing to join. */
 function closingLine(lines: readonly string[], start: number): number {
   const line = lines[start] as string;
-  const open = /^[ \t]*(?:export[ \t]+|set[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=[ \t]*(["'])/.exec(line);
+  const open = /^[ \t]*(?:export[ \t]+|set[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=[ \t]*(["'\x60])/.exec(line);
   const quote = open?.[1];
-  if (open === null || quote === undefined || hasUnescapedQuote(line.slice(open[0].length), quote)) return start;
+  if (open === null || quote === undefined || hasClosingQuote(line.slice(open[0].length), quote)) return start;
   for (let j = start + 1; j < lines.length && j - start <= 200; j++) {
-    if (hasUnescapedQuote(lines[j] as string, quote)) return j;
+    if (hasClosingQuote(lines[j] as string, quote)) return j;
   }
   // Never closed: hide the lines that follow until a blank line, the end, or the same limit.
   return lastLineBeforeBlank(lines, start);
@@ -427,7 +493,11 @@ export function redactText(text: string, options: RedactOptions = {}): string {
   const env = options.env ?? process.env;
   const homeDir = options.homeDir ?? homedir();
   // Redact first and cut afterwards: a cut made first could split a secret so that no rule matches it.
-  let result = replaceEnvValues(joinMultilineEnvValues(text), env);
+  // Windows line ends become plain newlines first, so a multi-line value is joined and hidden as one piece.
+  // Terminal color codes are removed first: a code inside a secret or home path would hide it from the rules.
+  // eslint-disable-next-line no-control-regex
+  const normalized = text.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r\n?/g, "\n");
+  let result = replaceEnvValues(joinMultilineEnvValues(replaceMultilineEnvValues(normalized, env)), env);
   result = replaceHome(result, homeDir);
   // Books folders go first: the long-random-string rule could otherwise eat part of a folder name
   // (a random-looking temp folder plus the next word) and leave the rest of a client name behind.
