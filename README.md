@@ -241,6 +241,8 @@ npx sa feedback --feature --title "Add a CSV export" --message "I want proposals
 
 Home folders, e-mail addresses, keys, tokens, bank statement rows, account and routing numbers, amounts of money and the folders your books live in are removed from the draft. The books are never opened. Read the draft before you submit it anyway. `--out FILE` saves the full text, which helps when a long report had to be shortened to fit the link. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+When a person runs `--help` or `feedback --help` in a terminal, the help ends with a link to star the project on GitHub and a link to the issue tracker, and an interactive `feedback` draft ends with one line pointing to the repository. These lines are left out when output is piped or redirected, when standard input or output is not a terminal, when a CI variable (`CI`, `CONTINUOUS_INTEGRATION`, `GITHUB_ACTIONS`, `BUILD_NUMBER` or `TF_BUILD`) is set, and when `--json` or `--format json` or `--format sarif` is given. Running `sa` with no command, `check-update --help` and the bookkeeping commands are not changed. Importing the library prints nothing, and there is no install script.
+
 ## Using the core from code
 
 ```js
