@@ -16,6 +16,7 @@ import { fail } from '../../core/errors.ts';
 import type { CsvRecord } from '../../core/csv.ts';
 import type { DateOrder } from './dates.ts';
 
+/** How a profile finds the signed amount of a row: one signed column, separate out and in columns, or an unsigned column plus a type column. */
 export type AmountRule =
   /** One signed column; positive means money in. */
   | { readonly kind: 'signed'; readonly column: string }
@@ -24,6 +25,7 @@ export type AmountRule =
   /** One unsigned column and a type column whose words say which way the money went. */
   | { readonly kind: 'typed'; readonly column: string; readonly type: string; readonly outWords: readonly string[]; readonly inWords: readonly string[] };
 
+/** A bank or card CSV layout: which columns hold the date, description, amount and balance, and the fixed date order if the bank always uses one. */
 export interface Profile {
   readonly id: string;
   readonly label: string;
@@ -39,6 +41,7 @@ export interface Profile {
   readonly balance: string | null;
 }
 
+/** The named bank and card profiles this reader knows, built and tested against synthetic look-alike files. */
 export const PROFILES: readonly Profile[] = [
   {
     id: 'chase-checking', label: 'Chase checking or savings', header: ['details', 'posting date', 'description', 'amount', 'type', 'balance'],
@@ -76,6 +79,7 @@ export const PROFILES: readonly Profile[] = [
   },
 ];
 
+/** Ids accepted by the profile option: every named profile plus generic. */
 export const PROFILE_IDS: readonly string[] = [...PROFILES.map((p) => p.id), 'generic'];
 
 export interface Mapping {

@@ -6,6 +6,7 @@
 import { fail } from './errors.ts';
 import { accountNumber, isoDate } from './validate.ts';
 
+/** A parsed reference to something in the books, tagged by kind. See parseRef for the text forms. */
 export type Ref =
   | { readonly kind: 'je'; readonly number: number }
   | { readonly kind: 'proposal'; readonly id: number }
@@ -16,6 +17,7 @@ export type Ref =
 
 const ID = /^[1-9][0-9]{0,15}$/;
 
+/** Parse a reference such as je:12, proposal:7, sig:4, acct:1000, src:S-0003 or tb:2025-12-31. Throws SaError INVALID_INPUT for anything else. */
 export function parseRef(text: string): Ref {
   const i = text.indexOf(':');
   if (i < 0) fail('INVALID_INPUT', `not a reference: ${JSON.stringify(text)} (expected something like je:12 or proposal:3)`);
@@ -44,6 +46,7 @@ function idPart(rest: string, whole: string): number {
   return Number(rest);
 }
 
+/** Format a parsed reference back to its text form; parseRef(formatRef(r)) gives back r. */
 export function formatRef(ref: Ref): string {
   switch (ref.kind) {
     case 'je':
@@ -60,10 +63,12 @@ export function formatRef(ref: Ref): string {
   }
 }
 
+/** Format a journal entry number for display, e.g. 12 becomes JE-0012. */
 export function formatEntryNo(n: number): string {
   return `JE-${String(n).padStart(4, '0')}`;
 }
 
+/** Format a source document number for display, e.g. 3 becomes S-0003. */
 export function formatSourceNo(n: number): string {
   return `S-${String(n).padStart(4, '0')}`;
 }

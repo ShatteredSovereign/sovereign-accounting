@@ -19,6 +19,7 @@ export interface CheckedRow {
   readonly formulaLike: boolean;
 }
 
+/** Result of checking a running balance column: tied, not tied (with the lines that break), no balance column, or too few rows to check. */
 export interface BalanceCheck {
   readonly status: 'tied' | 'not_tied' | 'no_balance_column' | 'too_few_rows';
   readonly order?: 'oldest_first' | 'newest_first';
@@ -27,6 +28,7 @@ export interface BalanceCheck {
   readonly breaks?: readonly number[];
 }
 
+/** Self-checks on a parsed statement: row count, money in, out and net (cents as strings), date range, running balance, possible duplicate rows and formula-looking lines. */
 export interface BankChecks {
   readonly rows: number;
   readonly inCents: string;

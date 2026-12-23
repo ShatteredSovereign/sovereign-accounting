@@ -12,6 +12,7 @@
  */
 import { fail } from './errors.ts';
 
+/** One CSV record: the 1-based physical line it starts on and its fields as read. */
 export interface CsvRecord {
   /** 1-based physical line the record starts on (CRLF, LF and a lone CR each end a line). */
   readonly line: number;

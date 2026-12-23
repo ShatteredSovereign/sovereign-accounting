@@ -4,6 +4,18 @@
 
 ### Added
 
+- `sa --version` and `sa -v` print the version from `package.json` and exit 0. They are answered before any other argument is parsed, so they work without a books file and offline. `--help` lists them.
+
+### Changed
+
+- JSDoc on every exported class, function, constant and type of the public `sovereign-accounting/core` (36 exports) and `sovereign-accounting/intake` (32 exports) entry points, so editors show what each one is for.
+- GitHub Actions in CI are pinned to full commit SHAs (`actions/checkout` v7.0.1, `actions/setup-node` v7.2.0) instead of moving version tags.
+- README: says plainly that the package is an ES module package and needs Node.js 24 or newer, and adds a "More from Tyler" section linking the GitHub profile and the sibling repositories.
+
+### Repository
+
+- Added `.github/dependabot.yml` (weekly npm and GitHub Actions update proposals, never merged automatically), `.editorconfig`, `.github/PULL_REQUEST_TEMPLATE.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `llms.txt`, and `.github/workflows/release.yml`. The release workflow runs on `v*` tags, verifies on Linux, Windows and macOS, checks that the tag matches `package.json`, and attaches the packed tarball to a GitHub release. It publishes to npm with OIDC provenance only when the repository variable `NPM_PUBLISH` is `true`, which it is not while the package is pre-alpha and unpublished.
+
 - Interactive command line: `--help` and `feedback --help` end with `Star it on GitHub` and `Send feedback` links, and an interactive `feedback` draft ends with one line pointing to the repository. The lines appear only for a person at a terminal. They are not printed when output is piped or redirected, when a CI variable is set, or with `--json` or `--format json|sarif`. Running `sa` with no command, `check-update --help` and the bookkeeping commands are not changed. Library imports print nothing, and no install script was added.
 
 - `sa check-update [--json]`: asks the npm registry once whether a newer version is published, and prints the upgrade command when one is. It is manual only: nothing checks for updates on startup or in the background, and every other command stays offline. A package that is not on npm is reported as not published (exit 0); offline, a timeout (5 seconds) or an unusable response exits 2 with a short message and no stack trace.

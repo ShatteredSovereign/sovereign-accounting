@@ -5,10 +5,15 @@ import { feedbackMain, realProcess } from '../feedback/feedbackSystem.ts';
 import { processTerminalFacts, showStarLinks } from './cliStarLinks.ts';
 import { runCheckUpdate } from './check-update.ts';
 import { main } from './main.ts';
+import { isVersionRequest, packageVersion } from './version.ts';
 
 const args = process.argv.slice(2);
 
-if (args[0] === 'check-update') {
+if (isVersionRequest(args)) {
+  // Answered before check-update, feedback or the books, so it works offline and without a books file.
+  process.stdout.write(packageVersion() + '\n');
+  process.exitCode = 0;
+} else if (args[0] === 'check-update') {
   // Never opens the books, and is the only command that contacts the network.
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
   process.exitCode = await runCheckUpdate(args.slice(1), pkg, {

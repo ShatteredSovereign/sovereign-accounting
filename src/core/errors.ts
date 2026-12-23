@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'SCHEMA'
   | 'IO';
 
+/** The one error type the core throws when it refuses something. Branch on code (an ErrorCode); message is written for people and may change between versions. */
 export class SaError extends Error {
   readonly code: ErrorCode;
   constructor(code: ErrorCode, message: string) {

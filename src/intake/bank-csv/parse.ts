@@ -15,9 +15,11 @@ import { detectProfile, type AmountRule, type Mapping } from './profiles.ts';
 
 /** Larger CSVs are stored as source documents but not parsed; split them first. */
 export const MAX_CSV_BYTES = 20 * 1024 * 1024;
+/** Most data rows one bank CSV may have; larger files are refused. */
 export const MAX_CSV_ROWS = 50_000;
 const MAX_LISTED = 100;
 
+/** One transaction row read from a bank or card CSV. line is the physical line in the file, date is YYYY-MM-DD, and formulaLike marks text a spreadsheet could run as a formula. */
 export interface BankRow {
   readonly line: number;
   readonly date: string;
@@ -30,11 +32,13 @@ export interface BankRow {
   readonly formulaLike: boolean;
 }
 
+/** A note about one line of a CSV: a skipped line or a row-level error, with the reason. */
 export interface RowNote {
   readonly line: number;
   readonly message: string;
 }
 
+/** Everything read from one bank or card CSV: the profile used, the date order and whether it was assumed, the rows, skipped lines, row errors, and the self-checks. */
 export interface BankStatement {
   readonly profile: string;
   readonly label: string;
@@ -51,6 +55,7 @@ export interface BankStatement {
   readonly checks: BankChecks;
 }
 
+/** Options for parseBankCsv: force a profile by id, and force the date order instead of inferring it. */
 export interface ParseOptions {
   readonly profile?: string;
   readonly dateOrder?: DateOrder;
