@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { isVersionRequest, packageVersion } from '../src/cli/version.ts';
+import { isVersionRequest, packageVersion } from '../src/cli/context.ts';
 
 const root = join(import.meta.dirname, '..');
 const pkgVersion = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }).version;
@@ -63,7 +63,7 @@ describe('sa --version and -v', () => {
     const r = spawnSync(process.execPath, [built, '-v'], { cwd: root, encoding: 'utf8' });
     assert.equal(r.status, 0);
     assert.equal(r.stdout, `${pkgVersion}\n`);
-    const mod = (await import(pathToFileURL(join(root, 'src', 'cli', 'version.ts')).href)) as { packageVersion(): string };
+    const mod = (await import(pathToFileURL(join(root, 'src', 'cli', 'context.ts')).href)) as { packageVersion(): string };
     assert.equal(mod.packageVersion(), pkgVersion);
   });
 });

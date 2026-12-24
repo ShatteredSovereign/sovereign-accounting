@@ -16,6 +16,7 @@ import { trialBalance } from './reports.ts';
 import { sha256 } from './hash.ts';
 import { str, type Store } from './store.ts';
 
+/** Canonicalized content and SHA-256 hash of a signable subject (proposal or trial balance). */
 export interface SubjectContent {
   readonly ref: string;
   readonly kind: 'proposal' | 'tb';
@@ -23,6 +24,7 @@ export interface SubjectContent {
   readonly contentHash: Buffer;
 }
 
+/** Resolves a subject reference to its canonical JSON payload and SHA-256 content hash. */
 export function subjectContent(store: Store, ref: string): SubjectContent {
   const r = parseRef(ref);
   if (r.kind === 'proposal') {

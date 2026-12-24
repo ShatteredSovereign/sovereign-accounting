@@ -18,7 +18,7 @@ import type { CheckUpdateIo, RegistryFetcher, RegistryRequest } from "../src/cli
 
 
 /** Minimal matcher helpers so the assertions read like the vitest suites in the sibling repos. */
-function E(actual: unknown) {
+function expect(actual: unknown) {
   const show = (v: unknown): string => { try { return JSON.stringify(v) ?? String(v); } catch { return String(v); } };
   const contains = (hay: unknown, needle: unknown): boolean =>
     typeof hay === 'string' && typeof needle === 'string' ? hay.includes(needle) : Array.isArray(hay) && hay.some((x) => x === needle);
@@ -83,7 +83,7 @@ describe("parseSemVer", () => {
   for (const row of ["0.0.0", "1.2.3", "1.2.3-alpha", "1.2.3-alpha.1", "1.2.3-0.3.7", "1.2.3-x.7.z.92", "1.2.3+build.5", "1.2.3-rc.1+build"] as const) {
     const v = row;
   it("accepts %s", () => {
-    E(parseSemVer(v)).toBeDefined();
+    expect(typeof parseSemVer(v)?.major).toBe("string");
   });
   }
 
@@ -93,7 +93,7 @@ describe("parseSemVer", () => {
   ] as const) {
     const v = row;
   it("rejects %j", () => {
-    E(parseSemVer(v)).toBeUndefined();
+    expect(parseSemVer(v)).toBeUndefined();
   });
   }
 });
@@ -103,8 +103,8 @@ describe("compareSemVer", () => {
   const chain = ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0"];
   it("orders the semver.org precedence chain", () => {
     for (let i = 0; i < chain.length - 1; i += 1) {
-      E(order(chain[i]!, chain[i + 1]!)).toBe(-1);
-      E(order(chain[i + 1]!, chain[i]!)).toBe(1);
+      expect(order(chain[i]!, chain[i + 1]!)).toBe(-1);
+      expect(order(chain[i + 1]!, chain[i]!)).toBe(1);
     }
   });
 
@@ -126,28 +126,28 @@ describe("compareSemVer", () => {
     const b = row[1];
     const expected = row[2];
   it("compares %s and %s as %i", () => {
-    E(order(a, b)).toBe(expected);
+    expect(order(a, b)).toBe(expected);
   });
   }
 });
 
 describe("registryLatestUrl", () => {
   it("uses the public registry over HTTPS", () => {
-    E(registryLatestUrl("sovereign-accounting")).toBe("https://registry.npmjs.org/sovereign-accounting/latest");
-    E(registryLatestUrl("@scope/name")).toBe("https://registry.npmjs.org/@scope%2Fname/latest");
+    expect(registryLatestUrl("sovereign-accounting")).toBe("https://registry.npmjs.org/sovereign-accounting/latest");
+    expect(registryLatestUrl("@scope/name")).toBe("https://registry.npmjs.org/@scope%2Fname/latest");
   });
 });
 
 describe("checkForUpdate", () => {
   it("reports up to date when versions match, with one GET to the registry", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
-    E(await checkForUpdate(pkg, { fetcher })).toEqual({
+    expect(await checkForUpdate(pkg, { fetcher })).toEqual({
       package: pkg.name, currentVersion: "1.2.3", latestVersion: "1.2.3", updateAvailable: false, status: "up-to-date",
     });
-    E(calls).toHaveLength(1);
-    E(calls[0]!.url).toBe("https://registry.npmjs.org/sovereign-accounting/latest");
-    E(calls[0]!.init.method).toBe("GET");
-    E(calls[0]!.init.redirect).toBe("error");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe("https://registry.npmjs.org/sovereign-accounting/latest");
+    expect(calls[0]!.init.method).toBe("GET");
+    expect(calls[0]!.init.redirect).toBe("error");
   });
 
   for (const row of [
@@ -159,7 +159,7 @@ describe("checkForUpdate", () => {
     const latest = row[0];
   it("reports an update for a newer %s (%s)", async () => {
     const { fetcher } = answering(200, manifest(latest));
-    E(await checkForUpdate(pkg, { fetcher })).toEqual({
+    expect(await checkForUpdate(pkg, { fetcher })).toEqual({
       package: pkg.name, currentVersion: "1.2.3", latestVersion: latest, updateAvailable: true, status: "update-available",
       upgradeCommand: "npm install -g sovereign-accounting@latest",
     });
@@ -169,25 +169,25 @@ describe("checkForUpdate", () => {
   it("reports an update when the installed version is an older prerelease of the latest", async () => {
     const { fetcher } = answering(200, manifest("2.0.0"));
     const result = await checkForUpdate({ ...pkg, version: "2.0.0-rc.1" }, { fetcher });
-    E(result).toMatchObject({ status: "update-available", updateAvailable: true });
+    expect(result).toMatchObject({ status: "update-available", updateAvailable: true });
   });
 
   for (const row of ["1.2.3-rc.1", "1.0.0", "0.9.0"] as const) {
     const latest = row;
   it("reports up to date when the installed version is newer than latest %s", async () => {
     const { fetcher } = answering(200, manifest(latest));
-    E(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "up-to-date", updateAvailable: false, latestVersion: latest });
+    expect(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "up-to-date", updateAvailable: false, latestVersion: latest });
   });
   }
 
   it("treats a prerelease latest older than the installed stable as up to date", async () => {
     const { fetcher } = answering(200, manifest("1.2.3-beta.2"));
-    E(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "up-to-date" });
+    expect(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "up-to-date" });
   });
 
   it("reports unpublished on HTTP 404", async () => {
     const { fetcher } = answering(404, "Not Found");
-    E(await checkForUpdate(pkg, { fetcher })).toEqual({
+    expect(await checkForUpdate(pkg, { fetcher })).toEqual({
       package: pkg.name, currentVersion: "1.2.3", latestVersion: null, updateAvailable: false, status: "unpublished",
     });
   });
@@ -196,7 +196,7 @@ describe("checkForUpdate", () => {
     const status = row;
   it("reports an error on HTTP %i", async () => {
     const { fetcher } = answering(status, "");
-    E(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "error", latestVersion: null, error: "the npm registry answered with HTTP " + String(status) });
+    expect(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "error", latestVersion: null, error: "the npm registry answered with HTTP " + String(status) });
   });
   }
 
@@ -204,19 +204,19 @@ describe("checkForUpdate", () => {
     const body = row[0]!;
   it("reports an error for an unusable body %j", async () => {
     const { fetcher } = answering(200, body);
-    E(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "error" });
+    expect(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "error" });
   });
   }
 
   it("refuses an oversized response", async () => {
     const { fetcher } = answering(200, '{"version":"1.2.3","pad":"' + "x".repeat(1024 * 1024) + '"}');
-    E(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "error", error: "the npm registry response was too large" });
+    expect(await checkForUpdate(pkg, { fetcher })).toMatchObject({ status: "error", error: "the npm registry response was too large" });
   });
 
   it("reports a network failure without a stack trace", async () => {
     const fetcher: RegistryFetcher = () => Promise.reject(new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND registry.npmjs.org") }));
     const result = await checkForUpdate(pkg, { fetcher });
-    E(result).toMatchObject({ status: "error", error: "could not reach the npm registry (getaddrinfo ENOTFOUND registry.npmjs.org)" });
+    expect(result).toMatchObject({ status: "error", error: "could not reach the npm registry (getaddrinfo ENOTFOUND registry.npmjs.org)" });
   });
 
   for (const row of [
@@ -230,7 +230,7 @@ describe("checkForUpdate", () => {
   it("describes failure %j as %s", async () => {
     // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a fetcher may reject with a non-Error; the check must cope.
     const fetcher: RegistryFetcher = () => new Promise((_resolve, reject) => { reject(thrown); });
-    E(await checkForUpdate(pkg, { fetcher })).toMatchObject({ error: "could not reach the npm registry (" + expected + ")" });
+    expect(await checkForUpdate(pkg, { fetcher })).toMatchObject({ error: "could not reach the npm registry (" + expected + ")" });
   });
   }
 
@@ -243,29 +243,29 @@ describe("checkForUpdate", () => {
       });
     const started = Date.now();
     const result = await checkForUpdate(pkg, { fetcher, timeoutMs: 50 });
-    E(result).toMatchObject({ status: "error", error: "the npm registry did not answer within 0.05 seconds" });
-    E(Date.now() - started).toBeLessThan(2000);
+    expect(result).toMatchObject({ status: "error", error: "the npm registry did not answer within 0.05 seconds" });
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 
   it("does not call the registry when the installed version is not a semantic version", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
-    E(await checkForUpdate({ ...pkg, version: "unknown" }, { fetcher })).toMatchObject({ status: "error", error: 'the installed version "unknown" is not a semantic version' });
-    E(calls).toHaveLength(0);
+    expect(await checkForUpdate({ ...pkg, version: "unknown" }, { fetcher })).toMatchObject({ status: "error", error: 'the installed version "unknown" is not a semantic version' });
+    expect(calls).toHaveLength(0);
   });
 
   for (const row of ["../evil", "Name", "", "a/b", "@scope", "a b"] as const) {
     const name = row;
   it("does not call the registry for an invalid package name %j", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
-    E(await checkForUpdate({ ...pkg, name }, { fetcher })).toMatchObject({ status: "error", error: "the package name is not a valid npm package name" });
-    E(calls).toHaveLength(0);
+    expect(await checkForUpdate({ ...pkg, name }, { fetcher })).toMatchObject({ status: "error", error: "the package name is not a valid npm package name" });
+    expect(calls).toHaveLength(0);
   });
   }
 
   it("rejects an overlong package name", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
-    E(await checkForUpdate({ ...pkg, name: "a".repeat(215) }, { fetcher })).toMatchObject({ status: "error" });
-    E(calls).toHaveLength(0);
+    expect(await checkForUpdate({ ...pkg, name: "a".repeat(215) }, { fetcher })).toMatchObject({ status: "error" });
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -276,21 +276,21 @@ describe("default fetcher", () => {
 
   it("uses the built-in fetch", async () => {
     const spy = mock.method(globalThis, "fetch", () => Promise.resolve(new Response(manifest("1.2.3"), { status: 200 })));
-    E(await checkForUpdate(pkg)).toMatchObject({ status: "up-to-date" });
-    E(spy).toHaveBeenCalledTimes(1);
+    expect(await checkForUpdate(pkg)).toMatchObject({ status: "up-to-date" });
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("formatCheckUpdate", () => {
   it("says when the installed version is ahead of the registry", () => {
     const text = formatCheckUpdate({ package: "p", currentVersion: "2.0.0", latestVersion: "1.0.0", updateAvailable: false, status: "up-to-date" }).text;
-    E(text).toBe("p 2.0.0 is newer than the npm latest (1.0.0).\n");
+    expect(text).toBe("p 2.0.0 is newer than the npm latest (1.0.0).\n");
   });
 
   it("handles a missing latest version without throwing", () => {
-    E(formatCheckUpdate({ package: "p", currentVersion: "2.0.0", latestVersion: null, updateAvailable: false, status: "up-to-date" }).text).toContain("up to date");
-    E(formatCheckUpdate({ package: "p", currentVersion: "2.0.0", latestVersion: null, updateAvailable: true, status: "update-available" }).text).toContain("Update available");
-    E(formatCheckUpdate({ package: "p", currentVersion: "2.0.0", latestVersion: null, updateAvailable: false, status: "error" })).toEqual({ text: "Could not check for updates: unknown error.\n", isError: true });
+    expect(formatCheckUpdate({ package: "p", currentVersion: "2.0.0", latestVersion: null, updateAvailable: false, status: "up-to-date" }).text).toContain("up to date");
+    expect(formatCheckUpdate({ package: "p", currentVersion: "2.0.0", latestVersion: null, updateAvailable: true, status: "update-available" }).text).toContain("Update available");
+    expect(formatCheckUpdate({ package: "p", currentVersion: "2.0.0", latestVersion: null, updateAvailable: false, status: "error" })).toEqual({ text: "Could not check for updates: unknown error.\n", isError: true });
   });
 });
 
@@ -298,35 +298,35 @@ describe("runCheckUpdate", () => {
   it("prints a human message and exits 0 when up to date", async () => {
     const { fetcher } = answering(200, manifest("1.2.3"));
     const c = capture();
-    E(await runCheckUpdate([], pkg, c.io, { fetcher })).toBe(0);
-    E(c.out.join("")).toBe("sovereign-accounting 1.2.3 is up to date.\n");
-    E(c.err.join("")).toBe("");
+    expect(await runCheckUpdate([], pkg, c.io, { fetcher })).toBe(0);
+    expect(c.out.join("")).toBe("sovereign-accounting 1.2.3 is up to date.\n");
+    expect(c.err.join("")).toBe("");
   });
 
   it("shows current, latest and the upgrade command when an update exists, and exits 0", async () => {
     const { fetcher } = answering(200, manifest("1.3.0"));
     const c = capture();
-    E(await runCheckUpdate([], pkg, c.io, { fetcher })).toBe(0);
+    expect(await runCheckUpdate([], pkg, c.io, { fetcher })).toBe(0);
     const out = c.out.join("");
-    E(out).toContain("Update available for sovereign-accounting: 1.2.3 -> 1.3.0");
-    E(out).toContain("npm install -g sovereign-accounting@latest");
-    E(out).toContain("Nothing was installed.");
+    expect(out).toContain("Update available for sovereign-accounting: 1.2.3 -> 1.3.0");
+    expect(out).toContain("npm install -g sovereign-accounting@latest");
+    expect(out).toContain("Nothing was installed.");
   });
 
   it("reports unpublished with exit 0", async () => {
     const { fetcher } = answering(404, "Not Found");
     const c = capture();
-    E(await runCheckUpdate([], pkg, c.io, { fetcher })).toBe(0);
-    E(c.out.join("")).toContain("no published version was found on the npm registry");
+    expect(await runCheckUpdate([], pkg, c.io, { fetcher })).toBe(0);
+    expect(c.out.join("")).toContain("no published version was found on the npm registry");
   });
 
   it("reports an error on stderr with a non-zero exit and no stack trace", async () => {
     const fetcher: RegistryFetcher = () => Promise.reject(new Error("offline"));
     const c = capture();
-    E(await runCheckUpdate([], pkg, c.io, { fetcher })).toBe(CHECK_UPDATE_FAILED);
-    E(c.err.join("")).toBe("Could not check for updates: could not reach the npm registry (offline).\n");
-    E(c.err.join("")).not.toContain("    at ");
-    E(c.out.join("")).toBe("");
+    expect(await runCheckUpdate([], pkg, c.io, { fetcher })).toBe(CHECK_UPDATE_FAILED);
+    expect(c.err.join("")).toBe("Could not check for updates: could not reach the npm registry (offline).\n");
+    expect(c.err.join("")).not.toContain("    at ");
+    expect(c.out.join("")).toBe("");
   });
 
   for (const row of [
@@ -339,23 +339,23 @@ describe("runCheckUpdate", () => {
   it("--json prints the structured result (latest %j, HTTP %i)", async () => {
     const { fetcher } = answering(status, manifest(latest));
     const c = capture();
-    E(await runCheckUpdate(["--json"], pkg, c.io, { fetcher })).toBe(0);
+    expect(await runCheckUpdate(["--json"], pkg, c.io, { fetcher })).toBe(0);
     const parsed = JSON.parse(c.out.join("")) as Record<string, unknown>;
-    E(parsed["package"]).toBe(pkg.name);
-    E(parsed["currentVersion"]).toBe("1.2.3");
-    E(["up-to-date", "update-available", "unpublished"]).toContain(parsed["status"]);
+    expect(parsed["package"]).toBe(pkg.name);
+    expect(parsed["currentVersion"]).toBe("1.2.3");
+    expect(["up-to-date", "update-available", "unpublished"]).toContain(parsed["status"]);
   });
   }
 
   it("--json prints errors as JSON on stdout with a non-zero exit", async () => {
     const { fetcher } = answering(500, "");
     const c = capture();
-    E(await runCheckUpdate(["--json"], pkg, c.io, { fetcher })).toBe(CHECK_UPDATE_FAILED);
-    E(JSON.parse(c.out.join(""))).toEqual({
+    expect(await runCheckUpdate(["--json"], pkg, c.io, { fetcher })).toBe(CHECK_UPDATE_FAILED);
+    expect(JSON.parse(c.out.join(""))).toEqual({
       package: pkg.name, currentVersion: "1.2.3", latestVersion: null, updateAvailable: false, status: "error",
       error: "the npm registry answered with HTTP 500",
     });
-    E(c.err.join("")).toBe("");
+    expect(c.err.join("")).toBe("");
   });
 
   for (const row of [["--help"], ["-h"]] as const) {
@@ -363,10 +363,10 @@ describe("runCheckUpdate", () => {
   it("%s prints help without contacting the registry", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
     const c = capture();
-    E(await runCheckUpdate([flag], pkg, c.io, { fetcher })).toBe(0);
-    E(c.out.join("")).toContain("Usage: sovereign-accounting check-update [--json]");
-    E(c.out.join("")).toContain("manual only");
-    E(calls).toHaveLength(0);
+    expect(await runCheckUpdate([flag], pkg, c.io, { fetcher })).toBe(0);
+    expect(c.out.join("")).toContain("Usage: sovereign-accounting check-update [--json]");
+    expect(c.out.join("")).toContain("manual only");
+    expect(calls).toHaveLength(0);
   });
   }
 
@@ -375,10 +375,10 @@ describe("runCheckUpdate", () => {
   it("rejects %s with exit 2 and no request", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
     const c = capture();
-    E(await runCheckUpdate([arg], pkg, c.io, { fetcher })).toBe(2);
-    E(c.err.join("")).toContain("check-update does not accept");
-    E(c.err.join("")).toContain("Usage:");
-    E(calls).toHaveLength(0);
+    expect(await runCheckUpdate([arg], pkg, c.io, { fetcher })).toBe(2);
+    expect(c.err.join("")).toContain("check-update does not accept");
+    expect(c.err.join("")).toContain("Usage:");
+    expect(calls).toHaveLength(0);
   });
   }
 });
@@ -401,7 +401,7 @@ describe("no automatic network use", () => {
     };
     walk(path.join(root, "src"));
     const callers = files.filter((f) => /\bfetch\s*\(/.test(readFileSync(f, "utf8"))).map((f) => path.relative(root, f).replaceAll("\\", "/"));
-    E(callers).toEqual(["src/cli/check-update.ts"]);
+    expect(callers).toEqual(["src/cli/check-update.ts"]);
   });
 
   it("normal CLI commands never call fetch, and check-update calls it once", () => {
@@ -429,11 +429,11 @@ describe("no automatic network use", () => {
       for (const args of [["--help"], [], ["status", "--books", path.join(root, "no-such.sqlite")], ["feedback", "--help"], ["frobnicate"], ["check-update", "--help"]]) {
         runBin(args);
       }
-      E(calls()).toEqual([]);
+      expect(calls()).toEqual([]);
       const checked = runBin(["check-update", "--json"]);
-      E(checked.status).toBe(0);
-      E(calls()).toEqual(["https://registry.npmjs.org/sovereign-accounting/latest"]);
-      E(JSON.parse(checked.stdout)).toMatchObject({ latestVersion: "9.9.9", status: "update-available" });
+      expect(checked.status).toBe(0);
+      expect(calls()).toEqual(["https://registry.npmjs.org/sovereign-accounting/latest"]);
+      expect(JSON.parse(checked.stdout)).toMatchObject({ latestVersion: "9.9.9", status: "update-available" });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -19,13 +19,22 @@ const YMD = /^([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})$/;
 const XYZ = /^([0-9]{1,2})[-/.]([0-9]{1,2})[-/.]([0-9]{2}|[0-9]{4})$/;
 
 /** Parse one date cell in the given order to YYYY-MM-DD. ISO dates are accepted in any order. Throws SaError INVALID_INPUT for text that is not a date or not a real calendar date. */
+const TWO_DIGIT_YEAR_LEN = 2;
+const MAX_MONTH_NUMBER = 12;
+
+function expandYear(raw: string | undefined): string {
+  const y = raw ?? '';
+  return y.length === TWO_DIGIT_YEAR_LEN ? '20' + y : y;
+}
+
+/** Parses a bank statement date cell in mdy, dmy, or ymd order to ISO YYYY-MM-DD. */
 export function parseBankDate(cell: string, order: DateOrder): string {
   const s = cell.trim();
   const ymd = YMD.exec(s);
   if (ymd) return iso(ymd[1], ymd[2], ymd[3], cell);
   const m = XYZ.exec(s);
   if (!m || order === 'ymd') return fail('INVALID_INPUT', 'not a date this reader understands: ' + JSON.stringify(cell));
-  const year = (m[3] ?? '').length === 2 ? '20' + (m[3] ?? '') : (m[3] ?? '');
+  const year = expandYear(m[3]);
   return order === 'mdy' ? iso(year, m[1], m[2], cell) : iso(year, m[2], m[1], cell);
 }
 
@@ -47,8 +56,8 @@ export function inferDateOrder(cells: readonly string[]): { order: DateOrder; as
     const m = XYZ.exec(c.trim());
     if (!m) continue;
     slashed++;
-    if (Number(m[1]) > 12) firstOver12 = true;
-    if (Number(m[2]) > 12) secondOver12 = true;
+    if (Number(m[1]) > MAX_MONTH_NUMBER) firstOver12 = true;
+    if (Number(m[2]) > MAX_MONTH_NUMBER) secondOver12 = true;
   }
   if (slashed === 0) return { order: 'ymd', assumed: false };
   if (firstOver12 && secondOver12) fail('INVALID_INPUT', 'the dates mix day-first and month-first; pass --date-format');

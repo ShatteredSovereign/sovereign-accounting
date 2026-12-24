@@ -29,34 +29,44 @@ function lineAmount(l: Record<string, unknown>, label: string): bigint {
   return hasDebit ? cents : -cents;
 }
 
-export function parseEntryJson(text: string): EntryDraft {
-  let parsed: unknown;
+function parseLine(raw: unknown, index: number): EntryDraft['lines'][number] {
+  const label = `line ${String(index + 1)}`;
+  const l = record(raw, label, LINE_KEYS);
+  return {
+    account: l.account as string,
+    amountCents: lineAmount(l, label),
+    ...(l.memo === undefined ? {} : { memo: l.memo as string }),
+  };
+}
+
+function parseCite(raw: unknown, index: number): EntryDraft['cites'][number] {
+  const c = record(raw, `citation ${String(index + 1)}`, CITE_KEYS);
+  return {
+    source: c.source as string,
+    ...(c.page === undefined ? {} : { page: c.page as number }),
+    ...(c.line === undefined ? {} : { line: c.line as number }),
+    ...(c.quote === undefined ? {} : { quote: c.quote as string }),
+  };
+}
+
+function parseRawJson(text: string): unknown {
   try {
-    parsed = JSON.parse(text);
+    return JSON.parse(text);
   } catch (err) {
     fail('INVALID_INPUT', `entry file is not valid JSON: ${(err as Error).message}`);
   }
-  const e = record(parsed, 'entry', ENTRY_KEYS);
+}
+
+/** Parses and validates a JSON journal entry draft supplied to `sa propose`. */
+export function parseEntryJson(text: string): EntryDraft {
+  const e = record(parseRawJson(text), 'entry', ENTRY_KEYS);
   if (!Array.isArray(e.lines)) fail('INVALID_INPUT', 'entry needs a "lines" list');
   if (!Array.isArray(e.cites)) fail('INVALID_INPUT', 'entry needs a "cites" list');
-  const lines = (e.lines as unknown[]).map((raw, i) => {
-    const l = record(raw, `line ${i + 1}`, LINE_KEYS);
-    return { account: l.account as string, amountCents: lineAmount(l, `line ${i + 1}`), ...(l.memo === undefined ? {} : { memo: l.memo as string }) };
-  });
-  const cites = (e.cites as unknown[]).map((raw, i) => {
-    const c = record(raw, `citation ${i + 1}`, CITE_KEYS);
-    return {
-      source: c.source as string,
-      ...(c.page === undefined ? {} : { page: c.page as number }),
-      ...(c.line === undefined ? {} : { line: c.line as number }),
-      ...(c.quote === undefined ? {} : { quote: c.quote as string }),
-    };
-  });
   return {
     date: e.date as string,
     memo: e.memo as string,
-    lines,
-    cites,
+    lines: (e.lines as unknown[]).map(parseLine),
+    cites: (e.cites as unknown[]).map(parseCite),
     ...(e.kind === undefined ? {} : { kind: e.kind as EntryDraft['kind'] & string }),
     ...(e.reversesEntry === undefined ? {} : { reversesEntry: e.reversesEntry as number }),
   };

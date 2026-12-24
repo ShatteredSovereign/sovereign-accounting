@@ -210,6 +210,7 @@ CREATE INDEX extractions_by_source ON extractions(source_doc_id);
 
 const P1_SQL = P1_TABLES + P1_DOMAIN_TABLES.map(appendOnlyTriggers).join('') + P1_DOMAIN_TABLES.map(sameTransactionTrigger).join('') + '\n';
 
+/** Versioned SQLite schema migration applied once when opening or creating books. */
 export interface Migration {
   readonly id: number;
   readonly name: string;

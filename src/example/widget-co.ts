@@ -17,6 +17,19 @@ import type { AccountClass } from '../core/events.ts';
 import { fail } from '../core/errors.ts';
 import { formatMoney } from '../core/money.ts';
 
+const PRNG_MULT = 61;
+const PRNG_MOD = 4294967296;
+const FEE_MIN_DOLLARS = 40;
+const FEE_SPAN_DOLLARS = 180;
+const REV_MIN_DOLLARS = 3000;
+const REV_SPAN_DOLLARS = 7000;
+const RENT_DOLLARS = 2800;
+const UTIL_MIN_DOLLARS = 120;
+const UTIL_SPAN_DOLLARS = 260;
+const SUP_MIN_DOLLARS = 2000;
+const SUP_SPAN_DOLLARS = 6000;
+const STEP_MS = 60_000;
+
 const ACCOUNTS: readonly [string, string, AccountClass][] = [
   ['1000', 'Checking account (ending 0000)', 'A'],
   ['1500', 'Equipment', 'A'],
@@ -41,8 +54,8 @@ function rng(seed: number): () => number {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    t ^= t + Math.imul(t ^ (t >>> 7), t | PRNG_MULT);
+    return ((t ^ (t >>> 14)) >>> 0) / PRNG_MOD;
   };
 }
 
@@ -58,12 +71,12 @@ function monthTxns(month: number, next: () => number): Txn[] {
   if (month === 1) t.push({ day: 2, desc: 'Deposit - owner contribution', cents: 2_500_000n, debit: '1000', credit: '3000', extraCite: 'owner' });
   t.push({ day: 3, desc: 'ACH Example Landlord LLC rent', cents: -180_000n, debit: '6100', credit: '1000' });
   t.push({ day: 5, desc: 'Card Placeholder Software Inc subscription', cents: -4_900n, debit: '6300', credit: '1000' });
-  t.push({ day: 8, desc: 'Card Sample Office Store supplies', cents: -between(next, 40, 180), debit: '6400', credit: '1000' });
-  t.push({ day: 10, desc: `Deposit - Customer A invoice ${1000 + month * 2 - 1}`, cents: between(next, 3000, 7000), debit: '1000', credit: '4000' });
+  t.push({ day: 8, desc: 'Card Sample Office Store supplies', cents: -between(next, FEE_MIN_DOLLARS, FEE_SPAN_DOLLARS), debit: '6400', credit: '1000' });
+  t.push({ day: 10, desc: `Deposit - Customer A invoice ${1000 + month * 2 - 1}`, cents: between(next, REV_MIN_DOLLARS, REV_SPAN_DOLLARS), debit: '1000', credit: '4000' });
   if (month === 3) t.push({ day: 12, desc: 'Check 101 Demo Equipment Co. workbench', cents: -420_000n, debit: '1500', credit: '1000' });
-  t.push({ day: 15, desc: 'ACH Widget Parts Supply (SYNTHETIC)', cents: -between(next, 1000, 2800), debit: '5000', credit: '1000' });
-  t.push({ day: 18, desc: 'ACH Sample Power and Light', cents: -between(next, 120, 260), debit: '6200', credit: '1000' });
-  t.push({ day: 22, desc: `Deposit - Customer B invoice ${1000 + month * 2}`, cents: between(next, 2000, 6000), debit: '1000', credit: '4000' });
+  t.push({ day: 15, desc: 'ACH Widget Parts Supply (SYNTHETIC)', cents: -between(next, 1000, RENT_DOLLARS), debit: '5000', credit: '1000' });
+  t.push({ day: 18, desc: 'ACH Sample Power and Light', cents: -between(next, UTIL_MIN_DOLLARS, UTIL_SPAN_DOLLARS), debit: '6200', credit: '1000' });
+  t.push({ day: 22, desc: `Deposit - Customer B invoice ${1000 + month * 2}`, cents: between(next, SUP_MIN_DOLLARS, SUP_SPAN_DOLLARS), debit: '1000', credit: '4000' });
   t.push({ day: 28, desc: 'Monthly service fee', cents: -1_500n, debit: '6500', credit: '1000' });
   if (month % 3 === 0) t.push({ day: 30, desc: 'Transfer to owner personal account', cents: -150_000n, debit: '3100', credit: '1000' });
   return t;
@@ -72,11 +85,13 @@ function monthTxns(month: number, next: () => number): Txn[] {
 function makeClock(): () => string {
   let n = 0;
   const base = Date.UTC(2026, 0, 5, 15, 0, 0);
-  return () => new Date(base + 60_000 * n++).toISOString();
+  return () => new Date(base + STEP_MS * n++).toISOString();
 }
 
+/** Summary counts and chain head returned after generating the synthetic Example Widget Co. books. */
 export interface ExampleSummary { readonly booksPath: string; readonly posted: number; readonly open: number; readonly sources: number; readonly head: string }
 
+/** Generates a deterministic synthetic Example Widget Co. books directory for exploration. */
 export function buildExample(folder: string, options: { seed?: number } = {}): ExampleSummary {
   if (existsSync(folder) && readdirSync(folder).length > 0) fail('DUPLICATE', `${folder} already exists and is not empty`);
   const next = rng(options.seed ?? 1);
@@ -91,6 +106,41 @@ export function buildExample(folder: string, options: { seed?: number } = {}): E
   }
 }
 
+const MONTHS_PER_YEAR = 12;
+
+interface MonthPopCtx {
+  readonly books: Books;
+  readonly incoming: string;
+  readonly ownerNo: string;
+  readonly month: number;
+  readonly next: () => number;
+}
+
+function populateMonth(ctx: MonthPopCtx, state: { balance: bigint; pending: number[]; sources: number }): void {
+  const txns = monthTxns(ctx.month, ctx.next);
+  const mm = String(ctx.month).padStart(2, '0');
+  const rows = ['date,description,amount,balance'];
+  for (const t of txns) {
+    state.balance += t.cents;
+    rows.push(`2025-${mm}-${String(t.day).padStart(2, '0')},${t.desc},${formatMoney(t.cents)},${formatMoney(state.balance)}`);
+  }
+  const csv = join(ctx.incoming, `bank-2025-${mm}.csv`);
+  writeFileSync(csv, rows.join('\n') + '\n');
+  const src = ctx.books.addSource({ path: csv, provenance: 'client' }, 'pat');
+  state.sources++;
+  txns.forEach((t, i) => {
+    const abs = t.cents < 0n ? -t.cents : t.cents;
+    const extra = t.extraCite === undefined ? [] : [{ source: ctx.ownerNo, line: 2, quote: 'Owner contribution of 25000.00' }];
+    const p = ctx.books.propose({
+      date: `2025-${mm}-${String(t.day).padStart(2, '0')}`,
+      memo: t.desc,
+      lines: [{ account: t.debit, amountCents: abs }, { account: t.credit, amountCents: -abs }],
+      cites: [{ source: src.displayNo, line: i + 2, quote: t.desc }, ...extra],
+    }, 'ledger-agent');
+    state.pending.push(p.id);
+  });
+}
+
 function populate(books: Books, incoming: string, next: () => number, booksPath: string): ExampleSummary {
   books.addActor({ handle: 'pat', kind: 'human', displayName: 'Pat Example (owner, SYNTHETIC)' });
   books.addActor({ handle: 'ledger-agent', kind: 'agent', displayName: 'Example bookkeeping agent' });
@@ -98,32 +148,11 @@ function populate(books: Books, incoming: string, next: () => number, booksPath:
   const ownerNote = join(incoming, 'owner-contribution.txt');
   writeFileSync(ownerNote, 'Example Widget Co. (SYNTHETIC)\nOwner contribution of 25000.00 deposited 2025-01-02 to start the business.\n');
   const owner = books.addSource({ path: ownerNote, provenance: 'client' }, 'pat');
-  let balance = 0n;
-  const pending: number[] = [];
-  let sources = 1;
-  for (let month = 1; month <= 12; month++) {
-    const txns = monthTxns(month, next);
-    const mm = String(month).padStart(2, '0');
-    const rows = ['date,description,amount,balance'];
-    for (const t of txns) {
-      balance += t.cents;
-      rows.push(`2025-${mm}-${String(t.day).padStart(2, '0')},${t.desc},${formatMoney(t.cents)},${formatMoney(balance)}`);
-    }
-    const csv = join(incoming, `bank-2025-${mm}.csv`);
-    writeFileSync(csv, rows.join('\n') + '\n');
-    const src = books.addSource({ path: csv, provenance: 'client' }, 'pat');
-    sources++;
-    txns.forEach((t, i) => {
-      const abs = t.cents < 0n ? -t.cents : t.cents;
-      const p = books.propose({
-        date: `2025-${mm}-${String(t.day).padStart(2, '0')}`,
-        memo: t.desc,
-        lines: [{ account: t.debit, amountCents: abs }, { account: t.credit, amountCents: -abs }],
-        cites: [{ source: src.displayNo, line: i + 2, quote: t.desc }, ...(t.extraCite === undefined ? [] : [{ source: owner.displayNo, line: 2, quote: 'Owner contribution of 25000.00' }])],
-      }, 'ledger-agent');
-      pending.push(p.id);
-    });
+  const state = { balance: 0n, pending: [] as number[], sources: 1 };
+  for (let month = 1; month <= MONTHS_PER_YEAR; month++) {
+    populateMonth({ books, incoming, ownerNo: owner.displayNo, month, next }, state);
   }
+  const { pending, sources } = state;
   const open = pending.splice(-2);
   for (const id of pending) {
     const ref = `proposal:${id}`;

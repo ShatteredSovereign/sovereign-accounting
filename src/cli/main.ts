@@ -11,18 +11,10 @@ import { Books } from '../core/books.ts';
 import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP } from './cliStarLinks.ts';
-import { COMMANDS, type Ctx } from './commands.ts';
-import { json } from './format.ts';
+import { COMMANDS } from './commands.ts';
+import { json, UsageError, type Ctx, type Io } from './context.ts';
 
-export interface Io {
-  out(text: string): void;
-  err(text: string): void;
-  /** True only when both stdin and stdout are a terminal a person is typing into. */
-  readonly interactive: boolean;
-  prompt(question: string): Promise<string>;
-  /** True only when a person asked for help in a terminal outside CI; adds the Star/Feedback links to --help. Absent means no links. */
-  readonly starLinks?: boolean;
-}
+export { UsageError, type Io } from './context.ts';
 
 const OPTIONS = {
   books: { type: 'string', default: 'books.sqlite' },
@@ -53,8 +45,14 @@ const OPTIONS = {
   'offset-account': { type: 'string' },
   profile: { type: 'string' },
   'date-format': { type: 'string' },
+  format: { type: 'string' },
+  type: { type: 'string' },
+  entity: { type: 'string' },
+  'tax-year': { type: 'string' },
+  out: { type: 'string' },
 } as const;
 
+/** Full CLI usage text shown by `sa --help`. */
 export const USAGE = `sovereign-accounting (sa): bookkeeping where agents propose, code checks and people sign.
 
 Usage: sa <command> [options]          (all commands take --books FILE, default ./books.sqlite, and --json)
@@ -109,6 +107,9 @@ Reports and checks
   tb [--as-of DATE]                      trial balance
   gl [--account N] [--from DATE] [--to DATE]
                                          general ledger
+  export --format FMT --type DOC [--kind K] [--from DATE] [--to DATE] [--as-of DATE] [--out FILE]
+                                         export AJEs, COA, TB, or TaxSummaryJson
+                                         formats: qbd-iif, qbo-csv, xero-csv, generic-csv, tax-summary-json
   verify [--head HASH]                   check the chain, every table, every rule and every source file
 `;
 
@@ -120,68 +121,103 @@ function helpText(explicitHelp: boolean, io: Io): string {
   return explicitHelp && io.starLinks === true ? USAGE + STAR_LINKS_HELP : USAGE;
 }
 
-export async function main(argv: readonly string[], io: Io): Promise<number> {
-  let parsed;
-  try {
-    parsed = parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: true, strict: true });
-  } catch (err) {
-    io.err(`${(err as Error).message}\n\n${USAGE}`);
-    return 2;
-  }
-  const { values, positionals } = parsed;
-  if (values.help || positionals.length === 0) {
-    io.out(helpText(values.help, io));
-    return positionals.length === 0 && !values.help ? 2 : 0;
-  }
+interface ResolvedCommand {
+  readonly name: string;
+  readonly command: (c: Ctx) => number | Promise<number>;
+  readonly args: string[];
+  readonly values: Ctx['opts'];
+  readonly io: Io;
+}
+
+function resolveCommand(positionals: readonly string[]): { name: string; command: (c: Ctx) => number | Promise<number>; args: string[] } | null {
   const [first = '', second = ''] = positionals;
   const twoWord = `${first} ${second}`;
   const name = Object.hasOwn(COMMANDS, twoWord) ? twoWord : first;
   const command = COMMANDS[name];
-  if (command === undefined) {
-    io.err(`unknown command: ${first}\n\n${USAGE}`);
+  if (command === undefined) return null;
+  return { name, command, args: positionals.slice(name.split(' ').length) };
+}
+
+function handleCommandError(err: unknown, useJson: boolean, io: Io): number {
+  if (err instanceof SaError) {
+    io.err(useJson ? json({ error: err.code, message: err.message }) : `refused: ${err.message}`);
+    return 1;
+  }
+  if (err instanceof UsageError) {
+    io.err(`${err.message}\n\n${USAGE}`);
     return 2;
   }
-  const args = positionals.slice(name.split(' ').length);
+  throw err;
+}
+
+function parseCliArgs(argv: readonly string[], io: Io): { values: Ctx['opts']; positionals: string[] } | null {
   try {
-    return await runCommand(name, command, args, values, io);
+    const parsed = parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: true, strict: true });
+    return { values: parsed.values, positionals: parsed.positionals };
   } catch (err) {
-    if (err instanceof SaError) {
-      io.err(values.json ? json({ error: err.code, message: err.message }) : `refused: ${err.message}`);
-      return 1;
-    }
-    if (err instanceof UsageError) {
-      io.err(`${err.message}\n\n${USAGE}`);
-      return 2;
-    }
-    throw err;
+    io.err(`${(err as Error).message}\n\n${USAGE}`);
+    return null;
   }
 }
 
-export class UsageError extends Error {}
+function maybeShowHelp(explicitHelp: boolean, positionalCount: number, io: Io): number | null {
+  if (!explicitHelp && positionalCount > 0) return null;
+  io.out(helpText(explicitHelp, io));
+  return positionalCount === 0 && !explicitHelp ? 2 : 0;
+}
 
-async function runCommand(name: string, command: (c: Ctx) => number | Promise<number>, args: string[], values: Ctx['opts'], io: Io): Promise<number> {
-  const booksPath = resolve(values.books);
-  if (name === 'init') {
-    const businessName = values.name;
-    if (typeof businessName !== 'string') throw new UsageError('init needs --name "Business name"');
-    const books = Books.create(booksPath, { name: businessName });
-    books.close();
-    io.out(values.json ? json({ created: booksPath }) : `Created ${booksPath}\nNext: sa actor add <your-handle> --kind human --name "Your Name"`);
-    return 0;
+/** Executes the `sa` CLI with parsed arguments and injectable terminal I/O. */
+export async function main(argv: readonly string[], io: Io): Promise<number> {
+  const parsed = parseCliArgs(argv, io);
+  if (parsed === null) return 2;
+  const { values, positionals } = parsed;
+  const helpCode = maybeShowHelp(values.help === true, positionals.length, io);
+  if (helpCode !== null) return helpCode;
+  const resolved = resolveCommand(positionals);
+  if (resolved === null) {
+    io.err(`unknown command: ${positionals[0] ?? ''}\n\n${USAGE}`);
+    return 2;
   }
-  if (name === 'example') {
-    const folder = args[0];
-    if (folder === undefined) throw new UsageError('example needs a folder name');
-    const seed = values.seed;
-    const s = buildExample(folder, typeof seed === 'string' ? { seed: seedNumber(seed) } : {});
-    io.out(values.json ? json(s) : `Built Example Widget Co. (SYNTHETIC) in ${folder}
+  try {
+    return await runCommand({ ...resolved, values, io });
+  } catch (err) {
+    return handleCommandError(err, values.json, io);
+  }
+}
+
+function runInit(booksPath: string, values: Ctx['opts'], io: Io): number {
+  const businessName = values.name;
+  if (typeof businessName !== 'string') throw new UsageError('init needs --name "Business name"');
+  const books = Books.create(booksPath, { name: businessName });
+  books.close();
+  io.out(values.json ? json({ created: booksPath }) : `Created ${booksPath}\nNext: sa actor add <your-handle> --kind human --name "Your Name"`);
+  return 0;
+}
+
+function runExample(args: readonly string[], values: Ctx['opts'], io: Io): number {
+  const folder = args[0];
+  if (folder === undefined) throw new UsageError('example needs a folder name');
+  const seed = values.seed;
+  const s = buildExample(folder, typeof seed === 'string' ? { seed: seedNumber(seed) } : {});
+  io.out(values.json ? json(s) : `Built Example Widget Co. (SYNTHETIC) in ${folder}
   ${s.sources} source documents, ${s.posted} posted entries, ${s.open} proposals waiting for a human
 Next: cd ${folder} && sa proposals`);
-    return 0;
-  }
+  return 0;
+}
+
+async function runCommand(req: ResolvedCommand): Promise<number> {
+  const booksPath = resolve(req.values.books);
+  if (req.name === 'init') return runInit(booksPath, req.values, req.io);
+  if (req.name === 'example') return runExample(req.args, req.values, req.io);
   const books = Books.open(booksPath);
   try {
-    return await command({ books, args, opts: values, io, readFile: (p) => readFileSync(p, 'utf8') });
+    return await req.command({
+      books,
+      args: req.args,
+      opts: req.values,
+      io: req.io,
+      readFile: (p) => readFileSync(p, 'utf8'),
+    });
   } finally {
     books.close();
   }

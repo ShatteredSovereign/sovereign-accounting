@@ -12,6 +12,7 @@ import { BOOTSTRAP_SQL, MIGRATIONS } from './schema.ts';
 
 export type Row = Record<string, SQLOutputValue>;
 
+/** Options for opening or creating a SQLite Store. */
 export interface StoreOptions {
   /** Create a new file. Refuses if the file already exists. */
   create?: boolean;
@@ -21,21 +22,26 @@ export interface StoreOptions {
   now?: () => string;
 }
 
+/** Thin transactional wrapper around Node 24's built-in SQLite DatabaseSync. */
 export class Store {
   readonly path: string;
   readonly db: DatabaseSync;
   private readonly cache = new Map<string, StatementSync>();
   private depth = 0;
 
+  private static assertFileState(path: string, create: boolean): void {
+    if (path === ':memory:') return;
+    if (create && existsSync(path)) fail('DUPLICATE', `books file already exists: ${path}`);
+    if (!create && !existsSync(path)) fail('NOT_FOUND', `no books file at ${path}`);
+  }
+
   constructor(path: string, options: StoreOptions = {}) {
-    const memory = path === ':memory:';
-    if (!memory && options.create === true && existsSync(path)) fail('DUPLICATE', `books file already exists: ${path}`);
-    if (!memory && options.create !== true && !existsSync(path)) fail('NOT_FOUND', `no books file at ${path}`);
+    Store.assertFileState(path, options.create === true);
     this.path = path;
-    this.db = new DatabaseSync(path, { enableForeignKeyConstraints: true, timeout: options.busyTimeoutMs ?? 5000 });
-    if (!memory) {
+    const DEFAULT_BUSY_TIMEOUT_MS = 5000;
+    this.db = new DatabaseSync(path, { enableForeignKeyConstraints: true, timeout: options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS });
+    if (path !== ':memory:') {
       this.db.exec('PRAGMA journal_mode = WAL');
-      // FULL makes a committed entry survive power loss, which matters more here than write speed.
       this.db.exec('PRAGMA synchronous = FULL');
     }
     this.migrate(options.now ?? (() => new Date().toISOString()));
@@ -129,36 +135,39 @@ export class Store {
   }
 }
 
+/** Coerces a SQLite integer output column to a safe JS number. */
 export function num(v: SQLOutputValue | undefined): number {
   if (typeof v === 'bigint') return Number(v);
   if (typeof v === 'number') return v;
   throw new SaError('SCHEMA', `expected an integer column, got ${typeof v}`);
 }
 
+/** Coerces a SQLite integer output column to a bigint. */
 export function big(v: SQLOutputValue | undefined): bigint {
   if (typeof v === 'bigint') return v;
   if (typeof v === 'number') return BigInt(v);
   throw new SaError('SCHEMA', `expected an integer column, got ${typeof v}`);
 }
 
+/** Coerces a SQLite text output column to a string. */
 export function str(v: SQLOutputValue | undefined): string {
   if (typeof v === 'string') return v;
   throw new SaError('SCHEMA', `expected a text column, got ${typeof v}`);
 }
 
-export function strOrNull(v: SQLOutputValue | undefined): string | null {
-  return v === null || v === undefined ? null : str(v);
-}
 
+/** Coerces a nullable SQLite integer output column to number or null. */
 export function numOrNull(v: SQLOutputValue | undefined): number | null {
   return v === null || v === undefined ? null : num(v);
 }
 
+/** Coerces a SQLite BLOB output column to a Buffer. */
 export function bytes(v: SQLOutputValue | undefined): Buffer {
   if (v instanceof Uint8Array) return Buffer.from(v);
   throw new SaError('SCHEMA', `expected a blob column, got ${typeof v}`);
 }
 
+/** Coerces a nullable SQLite BLOB output column to Buffer or null. */
 export function bytesOrNull(v: SQLOutputValue | undefined): Buffer | null {
   return v === null || v === undefined ? null : bytes(v);
 }

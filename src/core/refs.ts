@@ -18,27 +18,26 @@ export type Ref =
 const ID = /^[1-9][0-9]{0,15}$/;
 
 /** Parse a reference such as je:12, proposal:7, sig:4, acct:1000, src:S-0003 or tb:2025-12-31. Throws SaError INVALID_INPUT for anything else. */
+const REF_PARSERS: Readonly<Record<string, (rest: string, whole: string) => Ref>> = {
+  je: (rest, whole) => ({ kind: 'je', number: idPart(rest, whole) }),
+  proposal: (rest, whole) => ({ kind: 'proposal', id: idPart(rest, whole) }),
+  sig: (rest, whole) => ({ kind: 'sig', id: idPart(rest, whole) }),
+  acct: (rest) => ({ kind: 'acct', number: accountNumber(rest) }),
+  src: (rest, whole) => {
+    if (!/^S-[0-9]{4,9}$/.test(rest)) fail('INVALID_INPUT', `not a source reference: ${whole}`);
+    return { kind: 'src', displayNo: rest };
+  },
+  tb: (rest) => ({ kind: 'tb', asOf: isoDate(rest, 'trial balance date') }),
+};
+
+/** Parses a typed accounting reference (je:N, proposal:N, sig:N, acct:N, src:S-NNNN, tb:DATE). */
 export function parseRef(text: string): Ref {
   const i = text.indexOf(':');
   if (i < 0) fail('INVALID_INPUT', `not a reference: ${JSON.stringify(text)} (expected something like je:12 or proposal:3)`);
   const kind = text.slice(0, i);
-  const rest = text.slice(i + 1);
-  switch (kind) {
-    case 'je':
-      return { kind, number: idPart(rest, text) };
-    case 'proposal':
-    case 'sig':
-      return { kind, id: idPart(rest, text) };
-    case 'acct':
-      return { kind, number: accountNumber(rest) };
-    case 'src':
-      if (!/^S-[0-9]{4,9}$/.test(rest)) fail('INVALID_INPUT', `not a source reference: ${text}`);
-      return { kind, displayNo: rest };
-    case 'tb':
-      return { kind, asOf: isoDate(rest, 'trial balance date') };
-    default:
-      return fail('INVALID_INPUT', `unknown reference kind "${kind}" in ${JSON.stringify(text)}`);
-  }
+  const parser = Object.hasOwn(REF_PARSERS, kind) ? REF_PARSERS[kind] : undefined;
+  if (parser === undefined) fail('INVALID_INPUT', `unknown reference kind "${kind}" in ${JSON.stringify(text)}`);
+  return parser(text.slice(i + 1), text);
 }
 
 function idPart(rest: string, whole: string): number {

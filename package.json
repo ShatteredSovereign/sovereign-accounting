@@ -25,7 +25,13 @@
     "cli",
     "ai-agents",
     "nodejs",
-    "typescript"
+    "typescript",
+    "grok build",
+    "cursor",
+    "quickbooks",
+    "xero",
+    "iif",
+    "tax-summary"
   ],
   "engines": {
     "node": ">=24"
@@ -38,6 +44,10 @@
     "./intake": {
       "types": "./dist/intake/index.d.ts",
       "default": "./dist/intake/index.js"
+    },
+    "./export": {
+      "types": "./dist/export/index.d.ts",
+      "default": "./dist/export/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -56,14 +66,15 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 \"test/**/*.test.ts\"",
+    "test:coverage": "node -e \"require('fs').mkdirSync('coverage',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && node scripts/lcov-to-summary.mjs",
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
     "data-guard": "node scripts/data-guard.mjs",
     "smoke": "node scripts/smoke.mjs",
     "stress": "node --expose-gc scripts/stress.mjs",
     "stress:intake": "node --expose-gc scripts/stress-intake.mjs",
     "verify": "npm run typecheck && npm run lint && npm run data-guard && npm run test:coverage && npm run build && npm run smoke",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "benchmark": "node scripts/benchmark.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

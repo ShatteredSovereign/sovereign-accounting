@@ -59,6 +59,7 @@ export function formatMoney(cents: bigint, options: { grouping?: boolean } = {})
   return `${negative ? '-' : ''}${whole}.${frac}`;
 }
 
+/** Sums an iterable of bigint cent values without overflow. */
 export function sumCents(values: Iterable<bigint>): bigint {
   let total = 0n;
   for (const v of values) total += v;

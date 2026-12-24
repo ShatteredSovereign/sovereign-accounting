@@ -20,23 +20,27 @@ export function canonicalize(value: unknown): string {
 
 const MAX_DEPTH = 64;
 
+function writeNumber(value: number): string {
+  if (!Number.isSafeInteger(value)) fail('INVALID_INPUT', `only safe integers can be canonicalized, got ${value}`);
+  return Object.is(value, -0) ? '0' : String(value);
+}
+
+function writePrimitive(value: unknown): string | null {
+  if (value === null) return 'null';
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number') return writeNumber(value);
+  return null;
+}
+
 function write(value: unknown, depth: number): string {
   if (depth > MAX_DEPTH) fail('INVALID_INPUT', 'value is nested too deeply to canonicalize');
-  if (value === null) return 'null';
-  switch (typeof value) {
-    case 'boolean':
-      return value ? 'true' : 'false';
-    case 'string':
-      // JSON.stringify's string escaping is exactly the one RFC 8785 specifies.
-      return JSON.stringify(value);
-    case 'number':
-      if (!Number.isSafeInteger(value)) fail('INVALID_INPUT', `only safe integers can be canonicalized, got ${value}`);
-      return Object.is(value, -0) ? '0' : String(value);
-    case 'object':
-      return Array.isArray(value) ? writeArray(value, depth) : writeObject(value, depth);
-    default:
-      return fail('INVALID_INPUT', `cannot canonicalize a value of type ${typeof value}`);
+  const prim = writePrimitive(value);
+  if (prim !== null) return prim;
+  if (typeof value === 'object' && value !== null) {
+    return Array.isArray(value) ? writeArray(value, depth) : writeObject(value, depth);
   }
+  return fail('INVALID_INPUT', `cannot canonicalize a value of type ${typeof value}`);
 }
 
 function writeArray(items: unknown[], depth: number): string {
