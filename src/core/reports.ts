@@ -4,7 +4,7 @@
  * Sums are done in bigint in JS rather than SQL, so no total can overflow.
  */
 import type { AccountClass, NormalSide } from './events.ts';
-import { big, num, str, type Store } from './store.ts';
+import { big, num, str, type Row, type Store } from './store.ts';
 import { isoDate } from './validate.ts';
 
 /** One account in a trial balance. balanceCents is the net balance with debits positive; debitCents and creditCents split it into the column it belongs in. */
@@ -28,8 +28,7 @@ export interface TrialBalance {
   readonly balanced: boolean;
 }
 
-export function trialBalance(store: Store, asOf: string | null = null): TrialBalance {
-  if (asOf !== null) isoDate(asOf, 'asOf');
+function accountSums(store: Store, asOf: string | null): Map<string, bigint> {
   const sums = new Map<string, bigint>();
   const sql = `SELECT a.number, l.amount_cents FROM lines l JOIN entries e ON e.id = l.entry_id JOIN accounts a ON a.id = l.account_id
                WHERE (?1 IS NULL OR e.entry_date <= ?1)`;
@@ -37,20 +36,30 @@ export function trialBalance(store: Store, asOf: string | null = null): TrialBal
     const k = str(r.number);
     sums.set(k, (sums.get(k) ?? 0n) + big(r.amount_cents));
   }
+  return sums;
+}
+
+function toTrialBalanceRow(a: Row, balance: bigint): TrialBalanceRow {
+  return {
+    account: str(a.number), name: str(a.name), class: str(a.class) as AccountClass, normal: str(a.normal) as NormalSide,
+    balanceCents: balance, debitCents: balance > 0n ? balance : 0n, creditCents: balance < 0n ? -balance : 0n,
+  };
+}
+
+/** Computes a trial balance as of a date (or across all posted dates when asOf is null). */
+export function trialBalance(store: Store, asOf: string | null = null): TrialBalance {
+  if (asOf !== null) isoDate(asOf, 'asOf');
+  const sums = accountSums(store, asOf);
   const rows: TrialBalanceRow[] = [];
   let totalDebitCents = 0n;
   let totalCreditCents = 0n;
   for (const a of store.all('SELECT number, name, class, normal FROM accounts ORDER BY number')) {
     const balance = sums.get(str(a.number));
     if (balance === undefined || balance === 0n) continue;
-    const debit = balance > 0n ? balance : 0n;
-    const credit = balance < 0n ? -balance : 0n;
-    totalDebitCents += debit;
-    totalCreditCents += credit;
-    rows.push({
-      account: str(a.number), name: str(a.name), class: str(a.class) as AccountClass, normal: str(a.normal) as NormalSide,
-      balanceCents: balance, debitCents: debit, creditCents: credit,
-    });
+    const row = toTrialBalanceRow(a, balance);
+    totalDebitCents += row.debitCents;
+    totalCreditCents += row.creditCents;
+    rows.push(row);
   }
   return { asOf, rows, totalDebitCents, totalCreditCents, balanced: totalDebitCents === totalCreditCents };
 }

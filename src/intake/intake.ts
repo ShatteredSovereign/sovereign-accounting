@@ -70,7 +70,7 @@ export function intake(books: Books, target: string, options: IntakeOptions): In
   books.actor(options.by);
   const root = resolve(target);
   const found = collect(books, root);
-  return found.map((f) => (f.skip !== null ? skipped(f.rel, f.skip) : intakeFile(books, f.abs, f.rel, options, accounts)));
+  return found.map((f) => (f.skip !== null ? skipped(f.rel, f.skip) : intakeFile({ books, options, accounts }, f.abs, f.rel)));
 }
 
 interface Found { readonly abs: string; readonly rel: string; readonly skip: string | null }
@@ -86,7 +86,7 @@ function collect(books: Books, root: string): Found[] {
   if (st.isSymbolicLink()) return [{ abs: root, rel: name, skip: 'symbolic link; pass the real file or folder' }];
   if (!st.isDirectory()) return [{ abs: root, rel: name, skip: excluded(books, root) }];
   const out: Found[] = [];
-  walk(books, root, root, 0, out);
+  walk({ books, root, out }, root, 0);
   return out;
 }
 
@@ -99,43 +99,81 @@ function fsProblem(err: unknown): string | null {
   return 'cannot be read (' + code + ')';
 }
 
-function walk(books: Books, root: string, dir: string, depth: number, out: Found[]): void {
-  let names: string[];
+const BYTES_PER_MIB = 1024 * 1024;
+const MAX_REPORTED_ERRORS = 5;
+
+interface WalkCtx {
+  readonly books: Books;
+  readonly root: string;
+  readonly out: Found[];
+}
+
+interface IntakeFileCtx {
+  readonly books: Books;
+  readonly options: IntakeOptions;
+  readonly accounts: Accounts | null;
+}
+
+function readDirSorted(ctx: WalkCtx, dir: string): string[] | null {
   try {
-    names = readdirSync(dir).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    return readdirSync(dir).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   } catch (err) {
-    // One unreadable folder is reported and skipped, like one bad file; it does not stop the rest.
     const why = fsProblem(err);
     if (why === null) throw err;
-    out.push({ abs: dir, rel: displayPath(relative(root, dir)) || '.', skip: 'folder ' + why });
-    return;
-  }
-  for (const name of names) {
-    if (out.length >= MAX_INTAKE_FILES) fail('INVALID_INPUT', 'more than ' + String(MAX_INTAKE_FILES) + ' files; take in one folder at a time');
-    const abs = join(dir, name);
-    const rel = displayPath(relative(root, abs));
-    let st;
-    try {
-      st = lstatSync(abs);
-    } catch (err) {
-      const why = fsProblem(err);
-      if (why === null) throw err;
-      out.push({ abs, rel, skip: why });
-      continue;
-    }
-    if (name.startsWith('.')) out.push({ abs, rel, skip: st.isDirectory() ? 'hidden folder; not searched' : 'hidden file' });
-    else if (st.isSymbolicLink()) out.push({ abs, rel, skip: 'symbolic link; links are never followed' });
-    else if (st.isDirectory()) {
-      if (excluded(books, abs) !== null) continue;
-      if (depth + 1 > MAX_DEPTH) out.push({ abs, rel, skip: 'folder nested too deeply' });
-      else walk(books, root, abs, depth + 1, out);
-    } else if (st.isFile()) out.push({ abs, rel, skip: excluded(books, abs) });
-    else out.push({ abs, rel, skip: 'not a regular file' });
+    ctx.out.push({ abs: dir, rel: displayPath(relative(ctx.root, dir)) || '.', skip: 'folder ' + why });
+    return null;
   }
 }
 
-/** A path for people to read: forward slashes, and each part cleaned like a stored file name, so a
- *  name with a line break or a direction override cannot forge lines in the intake report. */
+function statEntry(ctx: WalkCtx, abs: string, rel: string): NonNullable<ReturnType<typeof lstatSync>> | null {
+  try {
+    return lstatSync(abs);
+  } catch (err) {
+    const why = fsProblem(err);
+    if (why === null) throw err;
+    ctx.out.push({ abs, rel, skip: why });
+    return null;
+  }
+}
+
+function classifyDirEntry(ctx: WalkCtx, dir: string, name: string, depth: number): void {
+  const abs = join(dir, name);
+  const rel = displayPath(relative(ctx.root, abs));
+  const st = statEntry(ctx, abs, rel);
+  if (st === null) return;
+  if (name.startsWith('.')) {
+    ctx.out.push({ abs, rel, skip: st.isDirectory() ? 'hidden folder; not searched' : 'hidden file' });
+    return;
+  }
+  if (st.isSymbolicLink()) {
+    ctx.out.push({ abs, rel, skip: 'symbolic link; links are never followed' });
+    return;
+  }
+  if (st.isDirectory()) {
+    descendDir(ctx, abs, rel, depth);
+    return;
+  }
+  ctx.out.push({ abs, rel, skip: st.isFile() ? excluded(ctx.books, abs) : 'not a regular file' });
+}
+
+function descendDir(ctx: WalkCtx, abs: string, rel: string, depth: number): void {
+  if (excluded(ctx.books, abs) !== null) return;
+  if (depth + 1 > MAX_DEPTH) ctx.out.push({ abs, rel, skip: 'folder nested too deeply' });
+  else walk(ctx, abs, depth + 1);
+}
+
+function walk(ctx: WalkCtx, dir: string, depth: number): void {
+  const names = readDirSorted(ctx, dir);
+  if (names === null) return;
+  for (const name of names) {
+    if (ctx.out.length >= MAX_INTAKE_FILES) {
+      fail('INVALID_INPUT', 'more than ' + String(MAX_INTAKE_FILES) + ' files; take in one folder at a time');
+    }
+    classifyDirEntry(ctx, dir, name, depth);
+  }
+}
+
+/** A path for people to read: forward slashes, and each part cleaned like a stored file name. */
 function displayPath(rel: string): string {
   return rel.split(sep).map((part) => safeOriginalName(part)).join('/');
 }
@@ -162,32 +200,50 @@ function kindOf(abs: string): { kind: DocKind } | { unsupported: string } {
   return { unsupported: 'unsupported type (' + type + '); supported: ' + SUPPORTED };
 }
 
-function intakeFile(books: Books, abs: string, rel: string, options: IntakeOptions, accounts: Accounts | null): IntakeItem {
+function checkFileSize(abs: string, rel: string): IntakeItem | null {
+  const size = lstatSync(abs).size;
+  if (size === 0) return skipped(rel, 'empty file');
+  if (size > MAX_INTAKE_BYTES) return skipped(rel, 'larger than ' + String(MAX_INTAKE_BYTES / BYTES_PER_MIB) + ' MiB');
+  return null;
+}
+
+function storeNewFile(ctx: IntakeFileCtx, abs: string, rel: string, kind: DocKind): IntakeItem {
+  return ctx.books.batch(() => {
+    const revisions = ctx.books.sourcesNamed(safeOriginalName(basename(abs))).map((s) => s.displayNo);
+    const prov = ctx.options.provenance === undefined ? {} : { provenance: ctx.options.provenance };
+    const src = ctx.books.addSource({ path: abs, ...prov }, ctx.options.by);
+    const notes = revisions.length === 0
+      ? []
+      : ['same file name as ' + revisions.join(', ') + ' but different content: possibly a revised copy; a person decides which counts'];
+    const read = kind === 'bank_csv' ? extract(ctx, src) : referenceOnly(kind);
+    return {
+      path: rel, status: 'added' as const, kind, source: src.displayNo, sha256: src.sha256,
+      reason: null, proposals: read.proposals, notes: [...notes, ...read.notes], statement: read.statement,
+    };
+  });
+}
+
+function handleIntakeError(err: unknown, rel: string, kind: DocKind | null): IntakeItem {
+  if (err instanceof SaError) return skipped(rel, err.message, kind);
+  const why = fsProblem(err);
+  if (why !== null) return skipped(rel, why, kind);
+  throw err;
+}
+
+function intakeFile(ctx: IntakeFileCtx, abs: string, rel: string): IntakeItem {
   let kind: DocKind | null = null;
   try {
-    const size = lstatSync(abs).size;
-    if (size === 0) return skipped(rel, 'empty file');
-    if (size > MAX_INTAKE_BYTES) return skipped(rel, 'larger than ' + String(MAX_INTAKE_BYTES / 1024 / 1024) + ' MiB');
+    const sizeSkip = checkFileSize(abs, rel);
+    if (sizeSkip !== null) return sizeSkip;
     const sniffed = kindOf(abs);
     if ('unsupported' in sniffed) return skipped(rel, sniffed.unsupported);
     kind = sniffed.kind;
-    const k = sniffed.kind;
     const sha = toHex(hashFile(abs).sha256);
-    const existing = books.sourceBySha256(sha);
-    if (existing) return duplicate(books, rel, k, existing, options, accounts);
-    const revisions = books.sourcesNamed(safeOriginalName(abs)).map((s) => s.displayNo);
-    return books.batch(() => {
-      const src = books.addSource({ path: abs, ...(options.provenance === undefined ? {} : { provenance: options.provenance }) }, options.by);
-      const notes = revisions.length === 0 ? [] : ['same file name as ' + revisions.join(', ') + ' but different content: possibly a revised copy; a person decides which counts'];
-      const read = k === 'bank_csv' ? extract(books, src, options, accounts) : referenceOnly(k);
-      return { path: rel, status: 'added' as const, kind, source: src.displayNo, sha256: src.sha256, reason: null, proposals: read.proposals, notes: [...notes, ...read.notes], statement: read.statement };
-    });
+    const existing = ctx.books.sourceBySha256(sha);
+    if (existing !== null) return duplicate(ctx, rel, kind, existing);
+    return storeNewFile(ctx, abs, rel, kind);
   } catch (err) {
-    if (err instanceof SaError) return skipped(rel, err.message, kind);
-    // A file the operating system will not let us read is one bad file, not a reason to stop the folder.
-    const why = fsProblem(err);
-    if (why !== null) return skipped(rel, why, kind);
-    throw err;
+    return handleIntakeError(err, rel, kind);
   }
 }
 
@@ -196,38 +252,34 @@ function referenceOnly(kind: DocKind): Read {
   return { proposals: null, statement: null, notes: ['stored as ' + what + ' source that proposals can cite; text is not read from it yet (OCR comes in a later phase)'] };
 }
 
-function duplicate(books: Books, rel: string, kind: DocKind, src: SourceDoc, options: IntakeOptions, accounts: Accounts | null): IntakeItem {
+function duplicate(ctx: IntakeFileCtx, rel: string, kind: DocKind, src: SourceDoc): IntakeItem {
   const base = { path: rel, status: 'duplicate' as const, kind, source: src.displayNo, sha256: src.sha256, reason: null };
   const note = 'same bytes as ' + src.displayNo + ' (' + src.originalName + '); nothing new was stored';
-  if (kind !== 'bank_csv' || accounts === null || books.extractions(src.displayNo).length > 0) {
+  if (kind !== 'bank_csv' || ctx.accounts === null || ctx.books.extractions(src.displayNo).length > 0) {
     return { ...base, proposals: null, notes: [note], statement: null };
   }
-  // Stored before but never read into proposals (for example taken in without accounts): read it now.
-  const read = books.batch(() => extract(books, src, options, accounts));
+  const read = ctx.books.batch(() => extract(ctx, src));
   return { ...base, proposals: read.proposals, notes: [note, ...read.notes], statement: read.statement };
 }
 
 interface Read { readonly proposals: { first: number; last: number } | null; readonly notes: string[]; readonly statement: BankStatement | null }
 
-function extract(books: Books, src: SourceDoc, options: IntakeOptions, accounts: Accounts | null): Read {
-  let st: BankStatement;
+function parseStoredStatement(ctx: IntakeFileCtx, src: SourceDoc): { st: BankStatement } | { error: string } {
   try {
-    const bytes = readFileSync(resolveStoredPath(books.dir, src.storedPath));
-    st = parseBankCsv(bytes, { ...(options.profile === undefined ? {} : { profile: options.profile }), ...(options.dateOrder === undefined ? {} : { dateOrder: options.dateOrder }) });
+    const bytes = readFileSync(resolveStoredPath(ctx.books.dir, src.storedPath));
+    const opts = {
+      ...(ctx.options.profile === undefined ? {} : { profile: ctx.options.profile }),
+      ...(ctx.options.dateOrder === undefined ? {} : { dateOrder: ctx.options.dateOrder }),
+    };
+    return { st: parseBankCsv(bytes, opts) };
   } catch (err) {
     if (!(err instanceof SaError)) throw err;
-    return { proposals: null, statement: null, notes: ['stored, but not read as a bank or card CSV: ' + err.message] };
+    return { error: 'stored, but not read as a bank or card CSV: ' + err.message };
   }
-  const notes = [...st.assumptions];
-  if (st.errorCount > 0) {
-    notes.push(String(st.errorCount) + ' row(s) could not be read, so no entries were proposed from this file: ' + st.errors.slice(0, 5).map((e) => 'line ' + String(e.line) + ': ' + e.message).join('; '));
-    return { proposals: null, statement: st, notes };
-  }
-  if (st.rows.length === 0) return { proposals: null, statement: st, notes: [...notes, 'no transaction rows found'] };
-  if (accounts === null) {
-    return { proposals: null, statement: st, notes: [...notes, String(st.rows.length) + ' rows read; run intake again with --bank-account and --offset-account to propose entries'] };
-  }
-  const ids = st.rows.map((r) => books.propose({
+}
+
+function proposeStatementRows(ctx: IntakeFileCtx, src: SourceDoc, st: BankStatement, accounts: Accounts): { first: number; last: number } {
+  const ids = st.rows.map((r) => ctx.books.propose({
     date: r.date,
     memo: r.description === '' ? '(no description)' : r.description,
     lines: [
@@ -235,10 +287,30 @@ function extract(books: Books, src: SourceDoc, options: IntakeOptions, accounts:
       { account: accounts.offset, amountCents: -r.amountCents, memo: 'uncategorised; re-code before approving' },
     ],
     cites: [{ source: src.displayNo, line: r.line, ...(r.quote === null ? {} : { quote: r.quote }) }],
-  }, options.by).id);
+  }, ctx.options.by).id);
   const proposals = { first: ids[0] ?? 0, last: ids[ids.length - 1] ?? 0 };
-  books.recordExtraction({ source: src.displayNo, extractor: EXTRACTOR_ID, profile: st.profile, rowCount: st.rows.length, proposals, checks: extractionReport(st) }, options.by);
-  return { proposals, statement: st, notes };
+  ctx.books.recordExtraction(
+    { source: src.displayNo, extractor: EXTRACTOR_ID, profile: st.profile, rowCount: st.rows.length, proposals, checks: extractionReport(st) },
+    ctx.options.by,
+  );
+  return proposals;
+}
+
+function extract(ctx: IntakeFileCtx, src: SourceDoc): Read {
+  const parsed = parseStoredStatement(ctx, src);
+  if ('error' in parsed) return { proposals: null, statement: null, notes: [parsed.error] };
+  const { st } = parsed;
+  const notes = [...st.assumptions];
+  if (st.errorCount > 0) {
+    const sample = st.errors.slice(0, MAX_REPORTED_ERRORS).map((e) => 'line ' + String(e.line) + ': ' + e.message).join('; ');
+    notes.push(String(st.errorCount) + ' row(s) could not be read, so no entries were proposed from this file: ' + sample);
+    return { proposals: null, statement: st, notes };
+  }
+  if (st.rows.length === 0) return { proposals: null, statement: st, notes: [...notes, 'no transaction rows found'] };
+  if (ctx.accounts === null) {
+    return { proposals: null, statement: st, notes: [...notes, String(st.rows.length) + ' rows read; run intake again with --bank-account and --offset-account to propose entries'] };
+  }
+  return { proposals: proposeStatementRows(ctx, src, st, ctx.accounts), statement: st, notes };
 }
 
 /** What the journal keeps about one extraction: the layout, the guesses and the checks. */
@@ -251,15 +323,23 @@ export function extractionReport(st: BankStatement): Json {
 
 interface Accounts { readonly bank: string; readonly offset: string }
 
+function requireAccount(all: ReturnType<Books['accounts']>, number: string): ReturnType<Books['accounts']>[number] {
+  const found = all.find((a) => a.number === number);
+  if (!found) fail('NOT_FOUND', 'no account ' + number);
+  return found;
+}
+
 function checkAccounts(books: Books, o: IntakeOptions): Accounts | null {
   if (o.bankAccount === undefined && o.offsetAccount === undefined) return null;
-  if (o.bankAccount === undefined || o.offsetAccount === undefined) fail('INVALID_INPUT', 'give both --bank-account and --offset-account, or neither');
+  if (o.bankAccount === undefined || o.offsetAccount === undefined) {
+    fail('INVALID_INPUT', 'give both --bank-account and --offset-account, or neither');
+  }
   const all = books.accounts();
-  const bank = all.find((a) => a.number === o.bankAccount);
-  const offset = all.find((a) => a.number === o.offsetAccount);
-  if (!bank) fail('NOT_FOUND', 'no account ' + o.bankAccount);
-  if (!offset) fail('NOT_FOUND', 'no account ' + o.offsetAccount);
-  if (bank.class !== 'A' && bank.class !== 'L') fail('INVALID_INPUT', 'the bank account must be an asset (bank) or a liability (credit card), not class ' + bank.class);
+  const bank = requireAccount(all, o.bankAccount);
+  const offset = requireAccount(all, o.offsetAccount);
+  if (bank.class !== 'A' && bank.class !== 'L') {
+    fail('INVALID_INPUT', 'the bank account must be an asset (bank) or a liability (credit card), not class ' + bank.class);
+  }
   if (bank.number === offset.number) fail('INVALID_INPUT', 'the bank account and the offset account must differ');
   return { bank: bank.number, offset: offset.number };
 }

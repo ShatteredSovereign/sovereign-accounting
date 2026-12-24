@@ -19,6 +19,7 @@ export interface CsvRecord {
   readonly fields: readonly string[];
 }
 
+/** Upper bounds enforced while parsing untrusted CSV text. */
 export interface CsvLimits {
   readonly maxRecords: number;
   readonly maxFields: number;
@@ -27,6 +28,7 @@ export interface CsvLimits {
 
 export const DEFAULT_CSV_LIMITS: CsvLimits = { maxRecords: 200_000, maxFields: 200, maxFieldChars: 20_000 };
 
+/** Decoded UTF-8/UTF-16/Latin-1 text and detected character encoding. */
 export interface DecodedText {
   readonly text: string;
   readonly encoding: 'utf-8' | 'utf-16le' | 'windows-1252';
@@ -90,20 +92,21 @@ class Reader {
   run(): CsvRecord[] {
     const n = this.s.length;
     if (n === 0) return [];
-    while (this.i < n) {
-      const field = this.s.charCodeAt(this.i) === QUOTE ? this.quoted() : this.plain();
-      this.push(field);
-      const c = this.s.charCodeAt(this.i);
-      if (this.i >= n) break;
-      if (c === this.delim) {
-        this.i++;
-        if (this.i >= n) this.push('');
-        continue;
-      }
-      this.endRecord();
-    }
+    while (this.i < n) this.readNextField(n);
     if (this.fields.length > 0) this.flush();
     return this.records;
+  }
+
+  private readNextField(n: number): void {
+    const field = this.s.charCodeAt(this.i) === QUOTE ? this.quoted() : this.plain();
+    this.push(field);
+    if (this.i >= n) return;
+    if (this.s.charCodeAt(this.i) === this.delim) {
+      this.i++;
+      if (this.i >= n) this.push('');
+      return;
+    }
+    this.endRecord();
   }
 
   /** A field that does not start with a quote runs to the next delimiter or line break. A quote
@@ -119,33 +122,45 @@ class Reader {
     return this.checkLength(this.s.slice(start, this.i));
   }
 
-  private quoted(): string {
-    const startLine = this.line;
+  private countLineBreak(c: number): void {
+    if (c === LF || (c === CR && this.s.charCodeAt(this.i + 1) !== LF)) this.line++;
+  }
+
+  private assertAfterClosingQuote(n: number): void {
+    if (this.i >= n) return;
+    const next = this.s.charCodeAt(this.i);
+    if (next !== this.delim && next !== CR && next !== LF) {
+      fail('INVALID_INPUT', 'line ' + String(this.line) + ': unexpected text after a closing quote');
+    }
+  }
+
+  private consumeQuote(chunk: number, parts: string[]): boolean {
+    parts.push(this.s.slice(chunk, this.i));
+    const escaped = this.s.charCodeAt(this.i + 1) === QUOTE;
+    if (escaped) parts.push('"');
+    this.i += escaped ? 2 : 1;
+    return escaped;
+  }
+
+  private readQuotedChunk(startLine: number, parts: string[]): boolean {
     const n = this.s.length;
-    const parts: string[] = [];
-    let chunk = ++this.i;
-    for (;;) {
-      if (this.i >= n) fail('INVALID_INPUT', 'line ' + String(startLine) + ': a quoted field is never closed');
+    const chunk = this.i;
+    while (this.i < n) {
       const c = this.s.charCodeAt(this.i);
-      if (c === QUOTE) {
-        parts.push(this.s.slice(chunk, this.i));
-        if (this.s.charCodeAt(this.i + 1) === QUOTE) {
-          parts.push('"');
-          this.i += 2;
-          chunk = this.i;
-          continue;
-        }
-        this.i++;
-        break;
-      }
-      if (c === LF || (c === CR && this.s.charCodeAt(this.i + 1) !== LF)) this.line++;
+      if (c === QUOTE) return this.consumeQuote(chunk, parts);
+      this.countLineBreak(c);
       this.i++;
       if (this.i - chunk > this.limits.maxFieldChars) this.tooLong();
     }
-    const next = this.s.charCodeAt(this.i);
-    if (this.i < n && next !== this.delim && next !== CR && next !== LF) {
-      fail('INVALID_INPUT', 'line ' + String(this.line) + ': unexpected text after a closing quote');
-    }
+    fail('INVALID_INPUT', 'line ' + String(startLine) + ': a quoted field is never closed');
+  }
+
+  private quoted(): string {
+    const startLine = this.line;
+    const parts: string[] = [];
+    this.i++;
+    while (this.readQuotedChunk(startLine, parts)) { /* continue reading escaped quote */ }
+    this.assertAfterClosingQuote(this.s.length);
     return this.checkLength(parts.join(''));
   }
 

@@ -43,6 +43,7 @@ export interface BankChecks {
 
 const MAX_LISTED = 50;
 
+/** Runs running-balance tie-out, duplicate detection, and formula-cell checks over parsed bank rows. */
 export function runChecks(rows: readonly CheckedRow[]): BankChecks {
   let inC = 0n;
   let outC = 0n;
@@ -71,29 +72,45 @@ function balanceCheck(rows: readonly CheckedRow[]): BalanceCheck {
   const backward = breaksReading(rows, false);
   const oldestFirst = forward.length <= backward.length;
   const breaks = oldestFirst ? forward : backward;
+  return buildBalanceResult(rows, oldestFirst, breaks);
+}
+
+function openingField(first: CheckedRow | undefined): { openingCents?: string } {
+  if (first === undefined || first.balanceCents === null) return {};
+  return { openingCents: (first.balanceCents - first.amountCents).toString() };
+}
+
+function closingField(last: CheckedRow | undefined): { closingCents?: string } {
+  if (last === undefined || last.balanceCents === null) return {};
+  return { closingCents: last.balanceCents.toString() };
+}
+
+function buildBalanceResult(rows: readonly CheckedRow[], oldestFirst: boolean, breaks: readonly number[]): BalanceCheck {
   const first = rows[oldestFirst ? 0 : rows.length - 1];
   const last = rows[oldestFirst ? rows.length - 1 : 0];
-  const opening = first?.balanceCents ?? null;
-  const closing = last?.balanceCents ?? null;
   return {
     status: breaks.length === 0 ? 'tied' : 'not_tied',
     order: oldestFirst ? 'oldest_first' : 'newest_first',
-    ...(opening === null || first === undefined ? {} : { openingCents: (opening - first.amountCents).toString() }),
-    ...(closing === null ? {} : { closingCents: closing.toString() }),
+    ...openingField(first),
+    ...closingField(last),
     breaks: breaks.slice(0, MAX_LISTED),
   };
 }
 
-/** Lines where the running balance does not move by exactly the row's amount. Read oldest-first,
- *  row i must equal row i-1 plus its amount; newest-first, row i-1 must equal row i plus i-1's. */
+function stepMatches(older: CheckedRow, newer: CheckedRow): boolean {
+  if (older.balanceCents === null || newer.balanceCents === null) return false;
+  return newer.balanceCents === older.balanceCents + newer.amountCents;
+}
+
+/** Lines where the running balance does not move by exactly the row's amount. */
 function breaksReading(rows: readonly CheckedRow[], oldestFirst: boolean): number[] {
   const breaks: number[] = [];
   for (let i = 1; i < rows.length; i++) {
     const older = oldestFirst ? rows[i - 1] : rows[i];
     const newer = oldestFirst ? rows[i] : rows[i - 1];
-    if (older === undefined || newer === undefined) continue;
-    const ok = older.balanceCents !== null && newer.balanceCents !== null && newer.balanceCents === older.balanceCents + newer.amountCents;
-    if (!ok) breaks.push(newer.line);
+    if (older !== undefined && newer !== undefined && !stepMatches(older, newer)) {
+      breaks.push(newer.line);
+    }
   }
   return breaks;
 }

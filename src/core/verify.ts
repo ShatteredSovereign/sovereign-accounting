@@ -13,15 +13,16 @@
  */
 import { fail } from './errors.ts';
 import { applyEvent } from './events.ts';
-import { EXTRACTION_FORMAT, KNOWN_HASH_ALGS, KNOWN_SIG_ALGS, SIG_NONE, SIGNOFF_FORMAT } from './algorithms.ts';
-import { fromHex, sha256, toHex } from './hash.ts';
+import { EXTRACTION_FORMAT, fromHex, KNOWN_HASH_ALGS, KNOWN_SIG_ALGS, sha256, SIG_NONE, SIGNOFF_FORMAT, toHex } from './hash.ts';
 import { readHead, walkChain } from './journal.ts';
-import { DOMAIN_TABLES, PRIMARY_KEYS, type DomainTable } from './schema.ts';
+import { compareAllDomainTables } from './verify-tables.ts';
 import { verifySignoff } from './signing.ts';
 import { sourceFileStatus, unreferencedSourceFiles } from './source-docs.ts';
 import { subjectContent } from './subjects.ts';
 import { big, bytes, bytesOrNull, num, str, Store, type Row } from './store.ts';
-import { canonicalize, type Json } from './canonical.ts';
+import type { Json } from './canonical.ts';
+
+const SHA256_BYTES = 32;
 
 /** One problem or warning found by verify: a stable code, an optional reference to the thing involved, and a message for people. */
 export interface Problem {
@@ -39,6 +40,7 @@ export interface VerifyReport {
   readonly warnings: readonly Problem[];
 }
 
+/** Options for Books verification, including optional source directory and pinned head hash. */
 export interface VerifyOptions {
   /** A head hash (hex) recorded outside the books. Verify fails if it is not in the chain. */
   readonly expectedHead?: string;
@@ -64,6 +66,7 @@ class Findings {
   }
 }
 
+/** Runs full hash-chain, replay, accounting-invariant, sign-off, and source-file verification. */
 export function verifyBooks(store: Store, options: VerifyOptions = {}): VerifyReport {
   const f = new Findings();
   const journalRows = replayAndCompare(store, f);
@@ -88,9 +91,9 @@ function replayAndCompare(store: Store, f: Findings): number {
     for (const { row, problems } of walkChain(store)) {
       rows++;
       for (const p of problems) f.add({ code: p.code, ref: `journal:${p.seq}`, message: p.message });
-      if (row) replayOne(scratch, row.event.seq, row.hash, row.event, row.payloadText, f);
+      if (row) replayOne(scratch, { seq: row.event.seq, hash: row.hash, event: row.event, payloadText: row.payloadText }, f);
     }
-    for (const table of DOMAIN_TABLES) compareTable(store, scratch, table, f);
+    compareAllDomainTables(store, scratch, f);
     compareSchema(store, scratch, f);
   } finally {
     scratch.close();
@@ -118,7 +121,15 @@ function compareSchema(live: Store, scratch: Store, f: Findings): void {
   }
 }
 
-function replayOne(scratch: Store, seq: number, hash: Buffer, e: { ts: string; actorId: number; type: string; ref: string; payload: Json; chainVer: number; hashAlg: string }, payloadText: string, f: Findings): void {
+interface ReplayInput {
+  readonly seq: number;
+  readonly hash: Buffer;
+  readonly event: { ts: string; actorId: number; type: string; ref: string; payload: Json; chainVer: number; hashAlg: string };
+  readonly payloadText: string;
+}
+
+function replayOne(scratch: Store, input: ReplayInput, f: Findings): void {
+  const { seq, hash, event: e, payloadText } = input;
   scratch.db.exec('SAVEPOINT ev');
   try {
     const prev = readHead(scratch);
@@ -126,67 +137,12 @@ function replayOne(scratch: Store, seq: number, hash: Buffer, e: { ts: string; a
       'INSERT INTO journal(seq, prev_hash, hash, ts, actor_id, type, ref, payload, chain_ver, hash_alg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       prev.seq + 1, prev.hash, hash, e.ts, e.actorId, e.type, e.ref, payloadText, e.chainVer, e.hashAlg,
     );
-    applyEvent(scratch, prev.seq + 1, e.ts, e.type, e.payload);
+    applyEvent(scratch, { seq: prev.seq + 1, ts: e.ts, type: e.type, payload: e.payload });
     scratch.db.exec('RELEASE ev');
   } catch (err) {
     scratch.db.exec('ROLLBACK TO ev');
     scratch.db.exec('RELEASE ev');
     f.add({ code: 'REPLAY_FAILED', ref: `journal:${seq}`, message: `journal row ${seq} (${e.type}) cannot be replayed: ${(err as Error).message}` });
-  }
-}
-
-function rowKey(row: Row, keys: readonly string[]): (bigint | string)[] {
-  return keys.map((k) => {
-    const v = row[k];
-    return typeof v === 'bigint' ? v : String(v);
-  });
-}
-
-function compareKeys(a: (bigint | string)[], b: (bigint | string)[]): number {
-  for (let i = 0; i < a.length; i++) {
-    const x = a[i];
-    const y = b[i];
-    if (x === undefined || y === undefined || x === y) continue;
-    return x < y ? -1 : 1;
-  }
-  return 0;
-}
-
-function rowText(row: Row): string {
-  const out: Record<string, Json> = {};
-  for (const [k, v] of Object.entries(row)) {
-    out[k] = v instanceof Uint8Array ? toHex(v) : typeof v === 'bigint' ? v.toString() : v;
-  }
-  return canonicalize(out);
-}
-
-function compareTable(live: Store, scratch: Store, table: DomainTable, f: Findings): void {
-  const keys = PRIMARY_KEYS[table];
-  const sql = `SELECT * FROM ${table} ORDER BY ${keys.join(', ')}`;
-  const a = live.db.prepare(sql);
-  const b = scratch.db.prepare(sql);
-  a.setReadBigInts(true);
-  b.setReadBigInts(true);
-  const ia = a.iterate();
-  const ib = b.iterate();
-  let ra = ia.next();
-  let rb = ib.next();
-  const label = (r: Row): string => `${table}(${rowKey(r, keys).join(', ')})`;
-  while (!ra.done || !rb.done) {
-    const c = ra.done ? 1 : rb.done ? -1 : compareKeys(rowKey(ra.value, keys), rowKey(rb.value, keys));
-    if (c < 0 && !ra.done) {
-      f.add({ code: 'ROW_NOT_IN_JOURNAL', ref: label(ra.value), message: `${label(ra.value)} exists but no journal event created it` });
-      ra = ia.next();
-    } else if (c > 0 && !rb.done) {
-      f.add({ code: 'ROW_MISSING', ref: label(rb.value), message: `${label(rb.value)} is in the journal but missing from the table (deleted?)` });
-      rb = ib.next();
-    } else if (!ra.done && !rb.done) {
-      if (rowText(ra.value) !== rowText(rb.value)) {
-        f.add({ code: 'ROW_CHANGED', ref: label(ra.value), message: `${label(ra.value)} differs from what its journal event recorded (edited?)` });
-      }
-      ra = ia.next();
-      rb = ib.next();
-    }
   }
 }
 
@@ -198,7 +154,7 @@ function checkProposals(store: Store, f: Findings): void {
   }
 }
 
-function checkEntries(store: Store, f: Findings): void {
+function collectEntryLineSums(store: Store): Map<number, { net: bigint; debit: bigint; lines: number }> {
   const sums = new Map<number, { net: bigint; debit: bigint; lines: number }>();
   for (const r of store.stmt('SELECT entry_id, amount_cents FROM lines').iterate()) {
     const id = num(r.entry_id);
@@ -209,20 +165,24 @@ function checkEntries(store: Store, f: Findings): void {
     s.lines++;
     sums.set(id, s);
   }
+  return sums;
+}
+
+function checkEntryRow(r: Row, s: { net: bigint; debit: bigint; lines: number } | undefined, f: Findings): void {
+  const ref = `je:${num(r.number)}`;
+  if (!s || s.lines < 2) f.add({ code: 'ENTRY_LINES', ref, message: `${ref} has fewer than two lines` });
+  else if (s.net !== 0n || s.debit !== big(r.debit_cents)) f.add({ code: 'ENTRY_UNBALANCED', ref, message: `${ref} does not balance` });
+  if (!approvedBy(r)) f.add({ code: 'ENTRY_NOT_APPROVED', ref, message: `${ref} is not backed by a matching human approver sign-off` });
+  if (r.poster_kind !== 'human') f.add({ code: 'ENTRY_NOT_HUMAN', ref, message: `${ref} was not posted by a human` });
+}
+
+function checkEntries(store: Store, f: Findings): void {
+  const sums = collectEntryLineSums(store);
   const sql = `SELECT e.id, e.number, e.debit_cents, e.proposal_id, s.subject_ref, s.role, s.content_hash, p.payload_sha,
                       sa.kind AS signer_kind, pa.kind AS poster_kind
                FROM entries e LEFT JOIN signoffs s ON s.id = e.signoff_id LEFT JOIN proposals p ON p.id = e.proposal_id
                LEFT JOIN actors sa ON sa.id = s.actor_id LEFT JOIN actors pa ON pa.id = e.posted_by ORDER BY e.id`;
-  for (const r of store.stmt(sql).iterate()) {
-    const ref = `je:${num(r.number)}`;
-    const s = sums.get(num(r.id));
-    if (!s || s.lines < 2) f.add({ code: 'ENTRY_LINES', ref, message: `${ref} has fewer than two lines` });
-    else if (s.net !== 0n || s.debit !== big(r.debit_cents)) f.add({ code: 'ENTRY_UNBALANCED', ref, message: `${ref} does not balance` });
-    if (!approvedBy(r)) {
-      f.add({ code: 'ENTRY_NOT_APPROVED', ref, message: `${ref} is not backed by a matching human approver sign-off` });
-    }
-    if (r.poster_kind !== 'human') f.add({ code: 'ENTRY_NOT_HUMAN', ref, message: `${ref} was not posted by a human` });
-  }
+  for (const r of store.stmt(sql).iterate()) checkEntryRow(r, sums.get(num(r.id)), f);
 }
 
 /** True when the entry's sign-off is a human approver's, on this proposal, over its exact content. */
@@ -245,6 +205,17 @@ function checkSignoffAlgorithms(r: Row, ref: string, sig: Uint8Array | null, f: 
   }
 }
 
+function checkSignoffSignature(r: Row, ref: string, hashes: { contentHash: Buffer; headHash: Buffer }, f: Findings): void {
+  const pub = bytesOrNull(r.pubkey);
+  const sig = bytesOrNull(r.signature);
+  const ids = { signoffVer: Number(r.signoff_ver), hashAlg: typeof r.hash_alg === 'string' ? r.hash_alg : '', sigAlg: typeof r.sig_alg === 'string' ? r.sig_alg : '' };
+  checkSignoffAlgorithms(r, ref, sig, f);
+  if (pub !== null && sig === null) f.add({ code: 'SIGNATURE_MISSING', ref, message: `${ref} is unsigned but its signer has a registered key` });
+  if (sig !== null && (pub === null || !verifySignoff({ rawPub: pub, ids, contentHash: hashes.contentHash, headHash: hashes.headHash, signature: sig }))) {
+    f.add({ code: 'SIGNATURE_INVALID', ref, message: `${ref} has a signature that does not verify` });
+  }
+}
+
 function checkSignoffs(store: Store, f: Findings): void {
   const sql = `SELECT s.id, s.subject_ref, s.content_hash, s.head_hash, s.signature, s.signoff_ver, s.hash_alg, s.sig_alg, a.kind, a.pubkey, j.prev_hash
                FROM signoffs s LEFT JOIN actors a ON a.id = s.actor_id LEFT JOIN journal j ON j.seq = s.journal_seq ORDER BY s.id`;
@@ -256,19 +227,13 @@ function checkSignoffs(store: Store, f: Findings): void {
     if (!(r.prev_hash instanceof Uint8Array) || !headHash.equals(r.prev_hash)) {
       f.add({ code: 'SIGNOFF_HEAD', ref, message: `${ref} claims a chain head that is not where it sits in the journal` });
     }
-    checkSubject(store, ref, str(r.subject_ref), contentHash, f);
-    const pub = bytesOrNull(r.pubkey);
-    const sig = bytesOrNull(r.signature);
-    const ids = { signoffVer: Number(r.signoff_ver), hashAlg: typeof r.hash_alg === 'string' ? r.hash_alg : '', sigAlg: typeof r.sig_alg === 'string' ? r.sig_alg : '' };
-    checkSignoffAlgorithms(r, ref, sig, f);
-    if (pub !== null && sig === null) f.add({ code: 'SIGNATURE_MISSING', ref, message: `${ref} is unsigned but its signer has a registered key` });
-    if (sig !== null && (pub === null || !verifySignoff(pub, ids, contentHash, headHash, sig))) {
-      f.add({ code: 'SIGNATURE_INVALID', ref, message: `${ref} has a signature that does not verify` });
-    }
+    checkSubject(store, { ref, subject: str(r.subject_ref), contentHash }, f);
+    checkSignoffSignature(r, ref, { contentHash, headHash }, f);
   }
 }
 
-function checkSubject(store: Store, ref: string, subject: string, contentHash: Buffer, f: Findings): void {
+function checkSubject(store: Store, sub: { ref: string; subject: string; contentHash: Buffer }, f: Findings): void {
+  const { ref, subject, contentHash } = sub;
   let current: Buffer;
   let kind: string;
   try {
@@ -334,7 +299,7 @@ function checkSourceFiles(store: Store, booksDir: string, f: Findings): void {
 function checkExpectedHead(store: Store, expected: string, f: Findings): void {
   let hash: Buffer;
   try {
-    hash = fromHex(expected.toLowerCase(), 32, 'expected head');
+    hash = fromHex(expected.toLowerCase(), SHA256_BYTES, 'expected head');
   } catch (err) {
     fail('INVALID_INPUT', (err as Error).message);
   }

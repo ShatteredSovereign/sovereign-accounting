@@ -5,11 +5,12 @@
  * (but not the person's key) from producing a sign-off that verifies.
  */
 import { createPrivateKey, createPublicKey, sign as cryptoSign, verify as cryptoVerify, type KeyObject } from 'node:crypto';
-import { SIG_ED25519 } from './algorithms.ts';
+import { SIG_ED25519 } from './hash.ts';
 import { fail } from './errors.ts';
 
 const SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
+/** Extracts the raw 32-byte Ed25519 public key from a PEM or KeyObject. */
 export function rawPublicKey(key: KeyObject | string): Buffer {
   const k = typeof key === 'string' ? createPublicKey(key) : key;
   if (k.asymmetricKeyType !== 'ed25519') fail('INVALID_INPUT', 'public key must be ed25519');
@@ -30,22 +31,34 @@ export function signoffMessage(ids: SignoffIds, contentHash: Uint8Array, headHas
   return Buffer.concat([Buffer.from(`sovereign-accounting/signoff/v${ids.signoffVer}/${ids.hashAlg}/${ids.sigAlg}\n`), contentHash, headHash]);
 }
 
+/** Version and algorithm identifiers bound into every sign-off signature. */
 export interface SignoffIds {
   readonly signoffVer: number;
   readonly hashAlg: string;
   readonly sigAlg: string;
 }
 
+/** Signs a canonical sign-off message with an Ed25519 private key. */
 export function signSignoff(privateKey: KeyObject | string, ids: SignoffIds, contentHash: Uint8Array, headHash: Uint8Array): Buffer {
   const k = typeof privateKey === 'string' ? createPrivateKey(privateKey) : privateKey;
   if (k.type !== 'private' || k.asymmetricKeyType !== 'ed25519') fail('INVALID_INPUT', 'signing key must be an ed25519 private key');
   return cryptoSign(null, signoffMessage(ids, contentHash, headHash), k);
 }
 
-export function verifySignoff(rawPub: Uint8Array, ids: SignoffIds, contentHash: Uint8Array, headHash: Uint8Array, signature: Uint8Array): boolean {
+/** Input payload for verifying an Ed25519 sign-off signature. */
+export interface VerifySignoffInput {
+  readonly rawPub: Uint8Array;
+  readonly ids: SignoffIds;
+  readonly contentHash: Uint8Array;
+  readonly headHash: Uint8Array;
+  readonly signature: Uint8Array;
+}
+
+/** Verifies an Ed25519 sign-off signature against the canonical sign-off message. */
+export function verifySignoff(input: VerifySignoffInput): boolean {
   try {
-    if (ids.sigAlg !== SIG_ED25519) return false;
-    return cryptoVerify(null, signoffMessage(ids, contentHash, headHash), publicKeyFromRaw(rawPub), signature);
+    if (input.ids.sigAlg !== SIG_ED25519) return false;
+    return cryptoVerify(null, signoffMessage(input.ids, input.contentHash, input.headHash), publicKeyFromRaw(input.rawPub), input.signature);
   } catch {
     return false;
   }

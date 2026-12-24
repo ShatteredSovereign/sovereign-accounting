@@ -330,3 +330,23 @@ Other local-first, zero-runtime-dependency tools by [Tyler Tolbert](https://gith
 - [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): dependency-free SSE stream parsers and tool-call accumulation for OpenAI-compatible and Anthropic streaming APIs
 - [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): dependency-free text extraction from .docx, .xlsx and .pptx files, with limits against zip bombs
 - [sovereign-pdf-extract](https://github.com/ShatteredSovereign/sovereign-pdf-extract): local-first PDF and offline OCR text extraction with review flags and citations
+
+## Bookkeeping Exports and Tax Handoff
+
+`sovereign-accounting` exports balanced Adjusting Journal Entries (AJEs), Chart of Accounts (COA), Trial Balances (TB), and a versioned `TaxSummaryJson` handoff contract directly from the CLI or the zero-I/O `sovereign-accounting/export` library entry point:
+
+- **QuickBooks Desktop (`.iif`)**: balanced `TRNS` / `SPL` / `ENDTRNS` journal blocks + `ACCNT` chart of accounts with strict tab/newline escaping.
+- **QuickBooks Online (CSV)**: QBO Journal Entry CSV, COA CSV, and Trial Balance CSV.
+- **Xero (CSV)**: Xero Manual Journals CSV (signed balanced `*Amount`) and Xero COA CSV.
+- **Generic Balanced GL (CSV)**: universal balanced ledger, AJE, COA, and Trial Balance CSV with ISO dates.
+- **`TaxSummaryJson` (`schemaVersion: "1.0"`)**: deterministic tax-line rollups, AJE summary, and RFC 8785 + SHA-256 integrity seal for downstream tax software exporters.
+
+All text cells are defended against spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) without altering signed numeric amounts, unbalanced entries beyond penny tolerance are refused, and prototype-pollution keys (`__proto__`, `constructor`, `prototype`) are rejected.
+
+```bash
+sa export --books books.sqlite --format qbd-iif --type aje --out aje.iif
+sa export --books books.sqlite --format qbo-csv --type aje --out qbo-aje.csv
+sa export --books books.sqlite --format xero-csv --type aje --out xero-aje.csv
+sa export --books books.sqlite --format generic-csv --type tb --out tb.csv
+sa export --books books.sqlite --format tax-summary-json --type tax-summary --tax-year 2026 --out tax-summary.json
+```

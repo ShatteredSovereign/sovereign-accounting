@@ -11,6 +11,10 @@ import { fail } from './errors.ts';
 import { fromHex, sha256 } from './hash.ts';
 import { num, str, type Store } from './store.ts';
 
+const SHA256_BYTES = 32;
+const ED25519_PUBKEY_BYTES = 32;
+const ED25519_SIG_BYTES = 64;
+
 /** Who an actor is: a human may sign and post; an agent or code may propose but never sign or post. */
 export type ActorKind = 'human' | 'agent' | 'code';
 /** Account class: A asset, L liability, E equity, R revenue, X expense. */
@@ -72,7 +76,7 @@ const APPLIERS: Record<EventType, Applier> = {
     store.run(
       `INSERT INTO source_docs(id, display_no, sha256, bytes, media_type, original_name, stored_path, provenance, received_at, received_by, journal_seq)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      p.id, p.displayNo, fromHex(p.sha256, 32, 'sha256'), p.bytes, p.mediaType, p.originalName, p.storedPath, p.provenance, ts, p.receivedBy, seq,
+      p.id, p.displayNo, fromHex(p.sha256, SHA256_BYTES, 'sha256'), p.bytes, p.mediaType, p.originalName, p.storedPath, p.provenance, ts, p.receivedBy, seq,
     );
   },
   'proposal.created': (store, seq, _ts, p: ProposalPayload) => {
@@ -82,8 +86,8 @@ const APPLIERS: Record<EventType, Applier> = {
     store.run(
       `INSERT INTO signoffs(id, subject_ref, content_hash, role, actor_id, statement, head_hash, signature, signed_at, signoff_ver, hash_alg, sig_alg, journal_seq)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      p.id, p.subjectRef, fromHex(p.contentHash, 32, 'contentHash'), p.role, p.actorId, p.statement,
-      fromHex(p.headHash, 32, 'headHash'), p.signature === null ? null : fromHex(p.signature, 64, 'signature'), ts,
+      p.id, p.subjectRef, fromHex(p.contentHash, SHA256_BYTES, 'contentHash'), p.role, p.actorId, p.statement,
+      fromHex(p.headHash, SHA256_BYTES, 'headHash'), p.signature === null ? null : fromHex(p.signature, ED25519_SIG_BYTES, 'signature'), ts,
       p.signoffVer, p.hashAlg, p.sigAlg, seq,
     );
   },
@@ -95,34 +99,34 @@ const APPLIERS: Record<EventType, Applier> = {
       `INSERT INTO extractions(id, source_doc_id, extractor, profile, row_count, first_proposal_id, last_proposal_id, checks,
          extraction_ver, hash_alg, source_hash, recorded_by, journal_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       p.id, p.sourceDocId, p.extractor, p.profile, p.rowCount, p.firstProposalId, p.lastProposalId, canonicalize(p.checks),
-      p.extractionVer, p.hashAlg, fromHex(p.sourceHash, 32, 'sourceHash'), p.recordedBy, seq,
+      p.extractionVer, p.hashAlg, fromHex(p.sourceHash, SHA256_BYTES, 'sourceHash'), p.recordedBy, seq,
     );
   },
 };
 
+/** Type guard verifying that a string is a known journal EventType. */
 export function isEventType(t: string): t is EventType {
   return Object.hasOwn(APPLIERS, t);
 }
 
-export function applyEvent(store: Store, seq: number, ts: string, type: string, payload: Json): void {
-  if (!isEventType(type)) fail('SCHEMA', `unknown journal event type: ${type}`);
-  (APPLIERS[type] as (s: Store, q: number, t: string, p: Json) => void)(store, seq, ts, payload);
-}
+/** Journal event envelope passed to applyEvent. */
+export interface EventRecord { readonly seq: number; readonly ts: string; readonly type: string; readonly payload: Json }
 
-/** The canonical text of an entry proposal is stored as-is, so its hash can be recomputed exactly. */
-function canonicalEntry(entry: EntryContent): string {
-  return canonicalize(entry);
+/** Applies a single validated journal event to the SQLite domain tables. */
+export function applyEvent(store: Store, ev: EventRecord): void {
+  if (!isEventType(ev.type)) fail('SCHEMA', `unknown journal event type: ${ev.type}`);
+  (APPLIERS[ev.type] as (s: Store, q: number, t: string, p: Json) => void)(store, ev.seq, ev.ts, ev.payload);
 }
 
 function insertActor(store: Store, seq: number, p: ActorPayload): void {
   store.run(
     'INSERT INTO actors(id, handle, kind, display_name, pubkey, journal_seq) VALUES (?, ?, ?, ?, ?, ?)',
-    p.id, p.handle, p.kind, p.displayName, p.pubkey === null ? null : fromHex(p.pubkey, 32, 'pubkey'), seq,
+    p.id, p.handle, p.kind, p.displayName, p.pubkey === null ? null : fromHex(p.pubkey, ED25519_PUBKEY_BYTES, 'pubkey'), seq,
   );
 }
 
 function applyProposal(store: Store, seq: number, p: ProposalPayload): void {
-  const text = canonicalEntry(p.entry);
+  const text = canonicalize(p.entry);
   store.run(
     'INSERT INTO proposals(id, kind, payload, payload_sha, proposed_by, journal_seq) VALUES (?, ?, ?, ?, ?, ?)',
     p.id, p.kind, text, sha256(text), p.proposedBy, seq,
@@ -139,10 +143,7 @@ function applyProposal(store: Store, seq: number, p: ProposalPayload): void {
 
 /** An entry's rows are derived from the signed proposal, never from the posting event, so what was
  *  posted can only ever be exactly what was approved. */
-function applyPosting(store: Store, seq: number, p: PostedPayload): void {
-  const prop = store.get('SELECT payload FROM proposals WHERE id = ?', p.proposalId);
-  if (!prop) fail('NOT_FOUND', `proposal ${p.proposalId} does not exist`);
-  const entry = JSON.parse(str(prop.payload)) as EntryContent;
+function resolvePostingLines(store: Store, entry: EntryContent): { debit: bigint; lines: { n: number; accountId: number; amount: bigint; memo: string | null }[] } {
   let debit = 0n;
   const lines = entry.lines.map((l) => {
     const acct = store.get('SELECT id FROM accounts WHERE number = ?', l.account);
@@ -151,12 +152,22 @@ function applyPosting(store: Store, seq: number, p: PostedPayload): void {
     if (amount > 0n) debit += amount;
     return { n: l.n, accountId: num(acct.id), amount, memo: l.memo };
   });
-  let reversesId: number | null = null;
-  if (entry.reversesEntry !== null) {
-    const target = store.get('SELECT id FROM entries WHERE number = ?', entry.reversesEntry);
-    if (!target) fail('NOT_FOUND', `entry ${entry.reversesEntry} does not exist`);
-    reversesId = num(target.id);
-  }
+  return { debit, lines };
+}
+
+function resolveReversesId(store: Store, reversesEntry: number | null): number | null {
+  if (reversesEntry === null) return null;
+  const target = store.get('SELECT id FROM entries WHERE number = ?', reversesEntry);
+  if (!target) fail('NOT_FOUND', `entry ${reversesEntry} does not exist`);
+  return num(target.id);
+}
+
+function applyPosting(store: Store, seq: number, p: PostedPayload): void {
+  const prop = store.get('SELECT payload FROM proposals WHERE id = ?', p.proposalId);
+  if (!prop) fail('NOT_FOUND', `proposal ${p.proposalId} does not exist`);
+  const entry = JSON.parse(str(prop.payload)) as EntryContent;
+  const { debit, lines } = resolvePostingLines(store, entry);
+  const reversesId = resolveReversesId(store, entry.reversesEntry);
   store.run(
     `INSERT INTO entries(id, number, entry_date, kind, memo, debit_cents, credit_cents, reverses_entry_id, proposal_id, signoff_id, posted_by, journal_seq)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -167,6 +178,7 @@ function applyPosting(store: Store, seq: number, p: PostedPayload): void {
   }
 }
 
+/** Computes the next sequential integer primary key for a domain table. */
 export function nextId(store: Store, table: string): number {
   // table names here come from code, never from input
   const row = store.get(`SELECT COALESCE(max(id), 0) + 1 AS n FROM ${table}`);

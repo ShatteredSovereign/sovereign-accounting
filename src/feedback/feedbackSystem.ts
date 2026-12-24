@@ -18,7 +18,7 @@ import type { FeedbackIo, FeedbackRuntime, RunResult } from "./feedbackCli.ts";
 export type SpawnFn = (
   command: string,
   args: readonly string[],
-  options: { readonly stdio: "ignore" | "pipe"; readonly detached?: boolean; readonly windowsHide: boolean },
+  options: { readonly stdio: "ignore" | "pipe"; readonly detached?: boolean; readonly windowsHide: boolean; readonly timeout?: number },
 ) => SpawnedProcess;
 
 /** The slice of a child process that is used. */
@@ -65,7 +65,7 @@ export function openInBrowser(url: string, os: string, spawn: SpawnFn, waitMs = 
   const { command, args } = openCommand(os, url);
   return new Promise((resolve) => {
     try {
-      const child = spawn(command, args, { stdio: "ignore", detached: true, windowsHide: true });
+      const child = spawn(command, args, { stdio: "ignore", detached: true, windowsHide: true, timeout: waitMs });
       let settled = false;
       // Stay attached until the opener answers or the wait ends, so the program cannot exit with the answer unsettled.
       const settle = (opened: boolean): void => {
@@ -106,7 +106,8 @@ export function runGhTool(args: readonly string[], input: string | undefined, sp
       resolve({ code, stdout, stderr });
     };
     try {
-      const child = spawn("gh", args, { stdio: "pipe", windowsHide: true });
+      const GH_TIMEOUT_MS = 15_000;
+      const child = spawn("gh", args, { stdio: "pipe", windowsHide: true, timeout: GH_TIMEOUT_MS });
       child.stdout?.on("data", (chunk) => {
         stdout += String(chunk);
       });
@@ -230,13 +231,20 @@ export function readFileStart(path: string): string {
  * @param proc - Process pieces, usually from {@link realProcess}.
  * @returns The exit code.
  */
+/** Target package and CLI invocation metadata for {@link feedbackMain}. */
+export interface FeedbackTarget {
+  readonly pkg: { readonly name: string; readonly version: string };
+  readonly command: string;
+  readonly editor?: string;
+}
+
+/** Runs the interactive or flag-driven feedback command against real terminal/browser/gh I/O. */
 export async function feedbackMain(
   argv: readonly string[],
-  pkg: { readonly name: string; readonly version: string },
-  command: string,
-  editor: string | undefined,
+  target: FeedbackTarget,
   proc: FeedbackProcess,
 ): Promise<number> {
+  const { pkg, command, editor } = target;
   const io = terminalIo(proc.stdin, proc.stdout, proc.stderr, proc.stdin.isTTY === true);
   // Links only for a person at a terminal, never in CI or when output is piped (cliStarLinks.ts).
   const ioWithLinks: FeedbackIo = {

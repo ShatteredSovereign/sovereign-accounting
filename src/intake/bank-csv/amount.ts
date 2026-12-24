@@ -13,28 +13,45 @@ import { parseMoney } from '../../core/money.ts';
 
 const BODY = /^(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?$|^\.[0-9]{1,2}$/;
 
-/** Parse one amount cell. Returns null for an empty cell; throws INVALID_INPUT for anything unclear. */
-export function parseBankAmount(cell: string): bigint | null {
-  const st = { s: cell.trim(), signs: 0, negative: false };
-  if (st.s === '') return null;
-  if (st.s.startsWith('(') && st.s.endsWith(')')) take(st, true, st.s.slice(1, -1));
-  if (/^[-+]/.test(st.s)) take(st, st.s.startsWith('-'), st.s.slice(1));
-  if (st.s.startsWith('$')) st.s = st.s.slice(1).trim();
-  if (/^[-+]/.test(st.s)) take(st, st.s.startsWith('-'), st.s.slice(1));
-  if (st.s.endsWith('-')) take(st, true, st.s.slice(0, -1));
-  if (st.signs > 1 || !BODY.test(st.s)) {
-    return fail('INVALID_INPUT', 'not an amount this reader is sure about: ' + JSON.stringify(cell));
-  }
-  const plain = (st.s.startsWith('.') ? '0' + st.s : st.s).replaceAll(',', '');
-  const dot = plain.indexOf('.');
-  const whole = dot < 0 ? plain : plain.slice(0, dot);
-  const cents = parseMoney(String(BigInt(whole)) + (dot < 0 ? '' : plain.slice(dot)));
-  return st.negative ? -cents : cents;
+interface AmountState {
+  s: string;
+  signs: number;
+  negative: boolean;
 }
 
-/** One sign marker: a leading or trailing "-", a "+", or parentheses. More than one is refused. */
-function take(st: { s: string; signs: number; negative: boolean }, minus: boolean, rest: string): void {
+function take(st: AmountState, minus: boolean, rest: string): void {
   st.signs++;
   st.negative = minus;
   st.s = rest.trim();
+}
+
+function stripLeadingSign(st: AmountState): void {
+  if (/^[-+]/.test(st.s)) take(st, st.s.startsWith('-'), st.s.slice(1));
+}
+
+function stripSignsAndCurrency(st: AmountState): void {
+  if (st.s.startsWith('(') && st.s.endsWith(')')) take(st, true, st.s.slice(1, -1));
+  stripLeadingSign(st);
+  if (st.s.startsWith('$')) st.s = st.s.slice(1).trim();
+  stripLeadingSign(st);
+  if (st.s.endsWith('-')) take(st, true, st.s.slice(0, -1));
+}
+
+function toCents(normalized: string): bigint {
+  const plain = (normalized.startsWith('.') ? '0' + normalized : normalized).replaceAll(',', '');
+  const dot = plain.indexOf('.');
+  const whole = dot < 0 ? plain : plain.slice(0, dot);
+  return parseMoney(String(BigInt(whole)) + (dot < 0 ? '' : plain.slice(dot)));
+}
+
+/** Parse one amount cell. Returns null for an empty cell; throws INVALID_INPUT for anything unclear. */
+export function parseBankAmount(cell: string): bigint | null {
+  const st: AmountState = { s: cell.trim(), signs: 0, negative: false };
+  if (st.s === '') return null;
+  stripSignsAndCurrency(st);
+  if (st.signs > 1 || !BODY.test(st.s)) {
+    return fail('INVALID_INPUT', 'not an amount this reader is sure about: ' + JSON.stringify(cell));
+  }
+  const cents = toCents(st.s);
+  return st.negative ? -cents : cents;
 }

@@ -22,6 +22,7 @@ export class SaError extends Error {
   }
 }
 
+/** Throws a typed SaError with the given ErrorCode and human-readable message. */
 export function fail(code: ErrorCode, message: string): never {
   throw new SaError(code, message);
 }

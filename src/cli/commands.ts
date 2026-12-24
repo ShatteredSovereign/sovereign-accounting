@@ -1,48 +1,12 @@
 /** The CLI subcommands. Each one reads its arguments, calls the Books API and prints the result. */
-import type { Books, Proposal } from '../core/books.ts';
+import type { Proposal } from '../core/books.ts';
 import type { AccountClass, ActorKind, NormalSide, Provenance, SignRole } from '../core/events.ts';
 import { fail } from '../core/errors.ts';
 import { formatEntryNo, parseRef } from '../core/refs.ts';
 import { parseEntryJson } from './entry-json.ts';
 import { citeDetail, intakeCommand, proposalsList } from './intake-commands.ts';
-import { json, money, table } from './format.ts';
-import { UsageError, type Io } from './main.ts';
-
-export interface Ctx {
-  readonly books: Books;
-  readonly args: readonly string[];
-  readonly opts: Readonly<Record<string, string | boolean | undefined>> & { readonly books: string; readonly json: boolean };
-  readonly io: Io;
-  readonly readFile: (path: string) => string;
-}
-
-function need(c: Ctx, key: string, hint: string): string {
-  const v = c.opts[key];
-  if (typeof v !== 'string') throw new UsageError(`missing --${key} ${hint}`);
-  return v;
-}
-
-function arg(c: Ctx, i: number, what: string): string {
-  const v = c.args[i];
-  if (v === undefined) throw new UsageError(`missing ${what}`);
-  return v;
-}
-
-function opt(c: Ctx, key: string): string | undefined {
-  const v = c.opts[key];
-  return typeof v === 'string' ? v : undefined;
-}
-
-function print(c: Ctx, data: unknown, text: () => string): number {
-  c.io.out(c.opts.json ? json(data) : text());
-  return 0;
-}
-
-function intArg(c: Ctx, i: number, what: string): number {
-  const raw = arg(c, i, what).replace(/^(proposal:|je:|JE-)/, '');
-  if (!/^[1-9][0-9]{0,15}$/.test(raw)) throw new UsageError(`${what} must be a number`);
-  return Number(raw);
-}
+import { arg, intArg, money, need, opt, print, table, type Ctx } from './context.ts';
+import { exportCommand } from './export-commands.ts';
 
 function proposalText(p: Proposal): string {
   const e = p.entry;
@@ -199,6 +163,7 @@ const status = (c: Ctx): number => {
   journal rows: ${s.head.seq}, head ${s.head.hash}`);
 };
 
+/** Registry of all CLI subcommands keyed by command name. */
 export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   init: () => 0,
   example: () => 0,
@@ -220,5 +185,6 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   reverse,
   tb,
   gl,
+  export: exportCommand,
   verify,
 };

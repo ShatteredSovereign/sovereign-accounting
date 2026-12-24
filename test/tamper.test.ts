@@ -47,41 +47,42 @@ function verifyCodes(fx: ReturnType<typeof fixture>, opts: { expectedHead?: stri
   }
 }
 
-const has = (list: string[], ...want: string[]) => {
+const has = (list: string[], ...want: string[]): boolean => {
   for (const w of want) assert.ok(list.includes(w), `expected ${w} in ${list.join(', ')}`);
+  return true;
 };
 
 describe('red team: direct edits are detected', () => {
   it('editing a journal payload breaks the chain', () => {
     const fx = fixture();
     tamper(fx.path, (db) => db.exec(`UPDATE journal SET payload = replace(payload, '"100000"', '"10000"') WHERE type = 'proposal.created'`));
-    has(verifyCodes(fx), 'CHAIN_HASH');
+    assert.ok(has(verifyCodes(fx), 'CHAIN_HASH'));
   });
 
   it('editing amounts in the lines table (kept balanced) is a replay mismatch', () => {
     const fx = fixture();
     tamper(fx.path, (db) => db.exec('UPDATE lines SET amount_cents = amount_cents / 10 WHERE entry_id = 1'));
     const c = verifyCodes(fx);
-    has(c, 'ROW_CHANGED');
+    assert.ok(has(c, 'ROW_CHANGED'));
     assert.ok(!c.includes('CHAIN_HASH'), 'the journal itself was untouched');
   });
 
   it('editing one side only also shows the entry and the trial balance out of balance', () => {
     const fx = fixture();
     tamper(fx.path, (db) => db.exec('UPDATE lines SET amount_cents = 1 WHERE entry_id = 1 AND line_no = 1'));
-    has(verifyCodes(fx), 'ROW_CHANGED', 'ENTRY_UNBALANCED', 'TB_NOT_ZERO');
+    assert.ok(has(verifyCodes(fx), 'ROW_CHANGED', 'ENTRY_UNBALANCED', 'TB_NOT_ZERO'));
   });
 
   it('deleting a line is detected', () => {
     const fx = fixture();
     tamper(fx.path, (db) => db.exec('DELETE FROM lines WHERE entry_id = 2 AND line_no = 2'));
-    has(verifyCodes(fx), 'ROW_MISSING', 'ENTRY_LINES');
+    assert.ok(has(verifyCodes(fx), 'ROW_MISSING', 'ENTRY_LINES'));
   });
 
   it('deleting a journal row from the middle is detected', () => {
     const fx = fixture();
     tamper(fx.path, (db) => db.exec('DELETE FROM journal WHERE seq = 5'));
-    has(verifyCodes(fx), 'CHAIN_GAP', 'CHAIN_LINK');
+    assert.ok(has(verifyCodes(fx), 'CHAIN_GAP', 'CHAIN_LINK'));
   });
 
   it('swapping two journal rows is detected', () => {
@@ -91,7 +92,7 @@ describe('red team: direct edits are detected', () => {
       db.exec('UPDATE journal SET seq = 6 WHERE seq = 7');
       db.exec('UPDATE journal SET seq = 7 WHERE seq = 1000000');
     });
-    has(verifyCodes(fx), 'CHAIN_LINK');
+    assert.ok(has(verifyCodes(fx), 'CHAIN_LINK'));
   });
 
   it('inserting rows behind the journal (a forged sign-off and posting) is detected', () => {
@@ -102,7 +103,7 @@ describe('red team: direct edits are detected', () => {
       db.exec("INSERT INTO entries VALUES (90, 90, '2025-03-03', 'book', 'Rent January', 130000, 130000, NULL, 3, 90, 2, 1)");
       db.exec('INSERT INTO lines VALUES (90, 1, 3, 130000, NULL, 1), (90, 2, 1, -130000, NULL, 1)');
     });
-    has(verifyCodes(fx), 'ROW_NOT_IN_JOURNAL', 'SIGNOFF_HEAD');
+    assert.ok(has(verifyCodes(fx), 'ROW_NOT_IN_JOURNAL', 'SIGNOFF_HEAD'));
   });
 
   it('a forged agent sign-off appended with a correctly hashed journal row is still refused', () => {
@@ -117,19 +118,19 @@ describe('red team: direct edits are detected', () => {
       db.prepare('INSERT INTO journal VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)').run(seq, prev, eventHash(prev, ev), ev.ts, 3, ev.type, ev.ref, canonicalize(payload), 'sha256');
       db.prepare("INSERT INTO signoffs VALUES (3, 'proposal:3', ?, 'approver', 3, 'agent approves', ?, NULL, ?, 1, 'sha256', 'none', ?)").run(sha, prev, ev.ts, seq);
     });
-    has(verifyCodes(fx), 'SIGNOFF_NOT_HUMAN', 'REPLAY_FAILED');
+    assert.ok(has(verifyCodes(fx), 'SIGNOFF_NOT_HUMAN', 'REPLAY_FAILED'));
   });
 
   it('a float or non-canonical number written into a payload is detected', () => {
     const fx = fixture();
     tamper(fx.path, (db) => db.exec(`UPDATE journal SET payload = replace(payload, '"amountCents":"100000"', '"amountCents":1000.00') WHERE type = 'proposal.created'`));
-    has(verifyCodes(fx), 'PAYLOAD_NOT_CANONICAL', 'CHAIN_HASH');
+    assert.ok(has(verifyCodes(fx), 'PAYLOAD_NOT_CANONICAL', 'CHAIN_HASH'));
   });
 
   it('a payload that is not JSON is detected', () => {
     const fx = fixture();
     tamper(fx.path, (db) => db.exec("UPDATE journal SET payload = '{oops' WHERE seq = 4"));
-    has(verifyCodes(fx), 'PAYLOAD_NOT_JSON');
+    assert.ok(has(verifyCodes(fx), 'PAYLOAD_NOT_JSON'));
   });
 
   it('a changed or missing source file is detected', () => {
@@ -139,9 +140,9 @@ describe('red team: direct edits are detected', () => {
     b.close();
     chmodSync(stored, 0o644);
     writeFileSync(stored, 'date,description,amount\n2025-01-03,Rent January,-1.00\n');
-    has(verifyCodes(fx), 'SOURCE_CHANGED');
+    assert.ok(has(verifyCodes(fx), 'SOURCE_CHANGED'));
     unlinkSync(stored);
-    has(verifyCodes(fx), 'SOURCE_MISSING');
+    assert.ok(has(verifyCodes(fx), 'SOURCE_MISSING'));
   });
 
   it('a stray file in the evidence folder is reported as a warning, not an error', () => {
@@ -158,19 +159,19 @@ describe('red team: direct edits are detected', () => {
   it('a changed schema is detected: dropped trigger, added trigger, added column, added table', () => {
     const dropped = fixture();
     tamper(dropped.path, () => undefined, { leaveTriggersDropped: true });
-    has(verifyCodes(dropped), 'SCHEMA_CHANGED');
+    assert.ok(has(verifyCodes(dropped), 'SCHEMA_CHANGED'));
 
     const trig = fixture();
     tamper(trig.path, (db) => db.exec("CREATE TRIGGER sneaky AFTER INSERT ON lines BEGIN UPDATE lines SET memo = 'x' WHERE id = NEW.id; END"));
-    has(verifyCodes(trig), 'SCHEMA_CHANGED');
+    assert.ok(has(verifyCodes(trig), 'SCHEMA_CHANGED'));
 
     const col = fixture();
     tamper(col.path, (db) => db.exec('ALTER TABLE journal ADD COLUMN hacked TEXT'));
-    has(verifyCodes(col), 'SCHEMA_CHANGED');
+    assert.ok(has(verifyCodes(col), 'SCHEMA_CHANGED'));
 
     const tbl = fixture();
     tamper(tbl.path, (db) => db.exec('CREATE TABLE notes (x TEXT)'));
-    has(verifyCodes(tbl), 'SCHEMA_CHANGED');
+    assert.ok(has(verifyCodes(tbl), 'SCHEMA_CHANGED'));
   });
 
   it('a stored path pointed outside the books folder is refused, not followed', () => {
@@ -179,13 +180,13 @@ describe('red team: direct edits are detected', () => {
       db.exec('PRAGMA ignore_check_constraints = ON');
       db.exec("UPDATE source_docs SET stored_path = 'sources/../../../etc/passwd'");
     });
-    has(verifyCodes(fx), 'SOURCE_PATH', 'ROW_CHANGED');
+    assert.ok(has(verifyCodes(fx), 'SOURCE_PATH', 'ROW_CHANGED'));
   });
 
   it('a flipped bit in a key signature is detected', () => {
     const fx = fixture(true);
     tamper(fx.path, (db) => db.exec("UPDATE signoffs SET signature = zeroblob(64) WHERE id = 1"));
-    has(verifyCodes(fx), 'SIGNATURE_INVALID', 'ROW_CHANGED');
+    assert.ok(has(verifyCodes(fx), 'SIGNATURE_INVALID', 'ROW_CHANGED'));
   });
 
   it('a changed proposal row breaks the sign-off bound to it', () => {
@@ -195,7 +196,7 @@ describe('red team: direct edits are detected', () => {
       const text = String(p?.payload).replace('"100000"', '"90000"').replace('"-100000"', '"-90000"');
       db.prepare('UPDATE proposals SET payload = ?, payload_sha = ? WHERE id = 1').run(text, sha256(text));
     });
-    has(verifyCodes(fx), 'SIGNOFF_INVALID', 'ENTRY_NOT_APPROVED', 'ROW_CHANGED');
+    assert.ok(has(verifyCodes(fx), 'SIGNOFF_INVALID', 'ENTRY_NOT_APPROVED', 'ROW_CHANGED'));
   });
 });
 
@@ -240,13 +241,13 @@ describe('red team: what the chain alone cannot catch, and what does', () => {
   it('...but fails when checked against a head hash kept somewhere else', () => {
     const fx = fixture();
     tamper(fx.path, rewriteHistory);
-    has(verifyCodes(fx, { expectedHead: fx.head }), 'HEAD_NOT_FOUND');
+    assert.ok(has(verifyCodes(fx, { expectedHead: fx.head }), 'HEAD_NOT_FOUND'));
   });
 
   it('...and fails when the sign-off was made with a key the attacker does not hold', () => {
     const fx = fixture(true);
     tamper(fx.path, rewriteHistory);
-    has(verifyCodes(fx), 'SIGNATURE_INVALID');
+    assert.ok(has(verifyCodes(fx), 'SIGNATURE_INVALID'));
   });
 
   it('truncating the newest rows passes on its own but fails against a kept head', () => {
@@ -257,7 +258,7 @@ describe('red team: what the chain alone cannot catch, and what does', () => {
       db.exec('DELETE FROM journal WHERE seq = (SELECT max(seq) FROM journal)');
     });
     assert.deepEqual(verifyCodes(fx), []);
-    has(verifyCodes(fx, { expectedHead: fx.head }), 'HEAD_NOT_FOUND');
+    assert.ok(has(verifyCodes(fx, { expectedHead: fx.head }), 'HEAD_NOT_FOUND'));
   });
 
   it('a malformed expected head is a usage error', () => {

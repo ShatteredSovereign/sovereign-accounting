@@ -82,6 +82,7 @@ export const PROFILES: readonly Profile[] = [
 /** Ids accepted by the profile option: every named profile plus generic. */
 export const PROFILE_IDS: readonly string[] = [...PROFILES.map((p) => p.id), 'generic'];
 
+/** Resolved bank CSV profile, header row index, column map, and reader assumptions. */
 export interface Mapping {
   readonly profile: Profile;
   /** Index into the records of the header row, or -1 when the file has none. */
@@ -93,8 +94,38 @@ export interface Mapping {
 
 const SEARCH_ROWS = 30;
 
+/** Normalizes a CSV header cell by stripping BOM, trimming, lowercasing, and collapsing spaces. */
 export function normaliseHeader(cell: string): string {
   return cell.replace(/^\uFEFF/u, '').trim().toLowerCase().replace(/\s+/gu, ' ');
+}
+
+function tryNamedProfile(records: readonly CsvRecord[], forced: string | undefined, limit: number): Mapping | null {
+  if (forced === 'generic') return null;
+  const candidates = forced === undefined ? PROFILES : PROFILES.filter((p) => p.id === forced);
+  const named = findNamedMapping(records, candidates, limit);
+  if (named !== null) return named;
+  if (forced !== undefined) {
+    fail('INVALID_INPUT', 'the file does not have the ' + forced + ' layout in its first ' + String(SEARCH_ROWS) + ' rows');
+  }
+  return null;
+}
+
+/** Pick the profile for a file: the named one asked for, else the first record that matches a
+ *  named profile (the most specific wins), else a generic guess from header names. */
+function findNamedMapping(records: readonly CsvRecord[], candidates: readonly Profile[], limit: number): Mapping | null {
+  for (let i = 0; i < limit; i++) {
+    const found = matchNamed(candidates, records[i]?.fields ?? [], i);
+    if (found) return found;
+  }
+  return null;
+}
+
+function findGenericMapping(records: readonly CsvRecord[], limit: number): Mapping | null {
+  for (let i = 0; i < limit; i++) {
+    const g = genericMapping(records[i]?.fields ?? [], i);
+    if (g) return g;
+  }
+  return null;
 }
 
 /** Pick the profile for a file: the named one asked for, else the first record that matches a
@@ -103,30 +134,31 @@ export function detectProfile(records: readonly CsvRecord[], forced?: string): M
   if (forced !== undefined && !PROFILE_IDS.includes(forced)) {
     fail('INVALID_INPUT', 'unknown profile ' + JSON.stringify(forced) + '; known: ' + PROFILE_IDS.join(', '));
   }
-  const candidates = forced === undefined ? PROFILES : PROFILES.filter((p) => p.id === forced);
   const limit = Math.min(records.length, SEARCH_ROWS);
-  for (let i = 0; i < limit && forced !== 'generic'; i++) {
-    const fields = records[i]?.fields ?? [];
-    const found = matchNamed(candidates, fields, i);
-    if (found) return found;
-  }
-  if (forced !== undefined && forced !== 'generic') fail('INVALID_INPUT', 'the file does not have the ' + forced + ' layout in its first ' + String(SEARCH_ROWS) + ' rows');
-  for (let i = 0; i < limit; i++) {
-    const g = genericMapping(records[i]?.fields ?? [], i);
-    if (g) return g;
-  }
+  const named = tryNamedProfile(records, forced, limit);
+  if (named !== null) return named;
+  const generic = findGenericMapping(records, limit);
+  if (generic !== null) return generic;
   return fail('INVALID_INPUT', 'no header row with a date column and an amount (or debit and credit) column was found; this does not look like a bank or card CSV');
+}
+
+function matchesHeaderProfile(p: Profile, names: readonly string[], best: Mapping | null): boolean {
+  if (!p.header.every((h) => names.includes(h))) return false;
+  return best === null || p.header.length > best.profile.header.length;
+}
+
+function matchHeaderless(p: Profile, fields: readonly string[], index: number): Mapping | null {
+  if (p.headerless === undefined || index !== 0 || !p.headerless.test(fields)) return null;
+  return { profile: p, headerIndex: -1, columns: indexOf(p.headerless.names), assumptions: [] };
 }
 
 function matchNamed(candidates: readonly Profile[], fields: readonly string[], index: number): Mapping | null {
   const names = fields.map(normaliseHeader);
   let best: Mapping | null = null;
   for (const p of candidates) {
-    if (p.headerless !== undefined) {
-      if (index === 0 && p.headerless.test(fields)) return { profile: p, headerIndex: -1, columns: indexOf(p.headerless.names), assumptions: [] };
-      continue;
-    }
-    if (p.header.every((h) => names.includes(h)) && (best === null || p.header.length > best.profile.header.length)) {
+    const hl = matchHeaderless(p, fields, index);
+    if (hl !== null) return hl;
+    if (p.headerless === undefined && matchesHeaderProfile(p, names, best)) {
       best = { profile: p, headerIndex: index, columns: indexOf(names), assumptions: [] };
     }
   }
@@ -154,24 +186,32 @@ function firstOf(names: readonly string[], options: readonly string[]): string |
   return options.find((o) => names.includes(o)) ?? null;
 }
 
+function buildGenericAssumptions(amount: string | null, out: string | null, inn: string | null, description: string): string[] {
+  const amountNote = amount !== null
+    ? 'the "' + amount + '" column is read as positive = money in, negative = money out; check one deposit and one payment'
+    : 'the "' + (out ?? '') + '" column is read as money out and "' + (inn ?? '') + '" as money in';
+  const notes = ['generic layout: no named bank profile matched, so columns were picked by header name', amountNote];
+  if (description === '') notes.push('no description column was found');
+  return notes;
+}
+
+function buildGenericRule(amount: string | null, out: string | null, inn: string | null): AmountRule {
+  return amount !== null ? { kind: 'signed', column: amount } : { kind: 'split', out: out ?? '', in: inn ?? '' };
+}
+
 function genericMapping(fields: readonly string[], index: number): Mapping | null {
   const names = fields.map(normaliseHeader);
   const date = firstOf(names, SYNONYMS.date);
   const amount = firstOf(names, SYNONYMS.amount);
   const out = firstOf(names, SYNONYMS.out);
   const inn = firstOf(names, SYNONYMS.in);
-  if (date === null || (amount === null && (out === null || inn === null))) return null;
+  const hasSplit = out !== null && inn !== null;
+  if (date === null || (amount === null && !hasSplit)) return null;
   const description = firstOf(names, SYNONYMS.description) ?? '';
-  const assumptions = [
-    'generic layout: no named bank profile matched, so columns were picked by header name',
-    amount !== null ? 'the "' + amount + '" column is read as positive = money in, negative = money out; check one deposit and one payment'
-      : 'the "' + (out ?? '') + '" column is read as money out and "' + (inn ?? '') + '" as money in',
-    ...(description === '' ? ['no description column was found'] : []),
-  ];
-  const rule: AmountRule = amount !== null ? { kind: 'signed', column: amount } : { kind: 'split', out: out ?? '', in: inn ?? '' };
+  const rule = buildGenericRule(amount, out, inn);
   const profile: Profile = {
     id: 'generic', label: 'Generic bank CSV', header: names.filter((n) => n !== ''), date, order: null, description,
     amount: rule, balance: firstOf(names, SYNONYMS.balance),
   };
-  return { profile, headerIndex: index, columns: indexOf(names), assumptions };
+  return { profile, headerIndex: index, columns: indexOf(names), assumptions: buildGenericAssumptions(amount, out, inn, description) };
 }

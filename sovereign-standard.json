@@ -1,0 +1,32 @@
+{
+  "security": {
+    "allowChildProcess": [
+      "src/feedback/feedbackSystem.ts"
+    ]
+  },
+  "quality": {
+    "coreModules": [
+      "src/export/",
+      "src/core/canonical.ts",
+      "src/core/csv.ts",
+      "src/core/errors.ts",
+      "src/core/events.ts",
+      "src/core/money.ts",
+      "src/core/refs.ts",
+      "src/core/signing.ts",
+      "src/core/validate.ts"
+    ],
+    "cliFiles": [
+      "src/cli/bin.ts",
+      "src/cli/main.ts",
+      "src/cli/commands.ts",
+      "src/cli/intake-commands.ts",
+      "src/cli/export-commands.ts",
+      "src/cli/context.ts",
+      "src/cli/cliStarLinks.ts",
+      "src/cli/check-update.ts",
+      "src/feedback/feedbackSystem.ts",
+      "src/feedback/feedbackCli.ts"
+    ]
+  }
+}

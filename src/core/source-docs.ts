@@ -13,6 +13,7 @@ import { hashFile, toHex } from './hash.ts';
 
 export const TEXT_MEDIA_TYPES: ReadonlySet<string> = new Set(['text/csv', 'text/plain']);
 
+/** Metadata for a content-addressed read-only source file stored under sources/. */
 export interface StoredFile {
   readonly sha256: Buffer;
   readonly bytes: number;
@@ -64,10 +65,12 @@ export function resolveStoredPath(booksDir: string, storedPath: string): string 
   return full;
 }
 
+/** Reads a stored text source document from the books sources directory. */
 export function readSourceText(booksDir: string, storedPath: string): string {
   return readFileSync(resolveStoredPath(booksDir, storedPath), 'utf8');
 }
 
+/** Checks whether a stored source file still exists and matches its recorded SHA-256 hash. */
 export function sourceFileStatus(booksDir: string, storedPath: string, expected: Buffer): 'ok' | 'missing' | 'changed' {
   const full = resolveStoredPath(booksDir, storedPath);
   if (!existsSync(full)) return 'missing';
@@ -97,6 +100,7 @@ function safeExtension(filePath: string): string {
   return /^\.[a-z0-9]{1,8}$/.test(ext) ? ext : '';
 }
 
+/** Sanitizes an original file name by removing path separators, control chars, and bidi overrides. */
 export function safeOriginalName(filePath: string): string {
   // Keep only the file name, and replace anything that could confuse a terminal or a path.
   // eslint-disable-next-line no-control-regex -- matching control characters is the point
@@ -124,6 +128,7 @@ function detectContainer(head: Buffer, n: number): string | null {
 
 const BY_EXTENSION: Record<string, string> = { '.csv': 'text/csv', '.txt': 'text/plain' };
 
+/** Sniffs the media type of a file from its leading magic bytes and extension. */
 export function detectMediaType(filePath: string): string {
   const head = Buffer.alloc(12);
   const fd = openSync(filePath, 'r');
