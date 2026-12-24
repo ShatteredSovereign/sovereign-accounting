@@ -1,7 +1,8 @@
 {
   "security": {
     "allowChildProcess": [
-      "src/feedback/feedbackSystem.ts"
+      "src/feedback/feedbackSystem.ts",
+      "src/cli/self-update.ts"
     ]
   },
   "quality": {
@@ -25,6 +26,10 @@
       "src/cli/context.ts",
       "src/cli/cliStarLinks.ts",
       "src/cli/check-update.ts",
+      "src/cli/update-notice.ts",
+      "src/cli/install-mode.ts",
+      "src/cli/self-update.ts",
+      "src/cli/update-command.ts",
       "src/feedback/feedbackSystem.ts",
       "src/feedback/feedbackCli.ts"
     ]

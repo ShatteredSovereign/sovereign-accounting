@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { feedbackMain, realProcess } from '../feedback/feedbackSystem.ts';
 import { processTerminalFacts, showStarLinks } from './cliStarLinks.ts';
-import { runCheckUpdate } from './check-update.ts';
+import { runUpdateCli } from './update-command.ts';
+import { buildAgeHintLine, TOOL_RELEASE_DATE } from './update-notice.ts';
 import { main } from './main.ts';
 import { isVersionRequest, packageVersion } from './context.ts';
 
@@ -14,13 +15,23 @@ if (isVersionRequest(args)) {
   // Answered before check-update, feedback or the books, so it works offline and without a books file.
   process.stdout.write(packageVersion() + '\n');
   process.exitCode = 0;
-} else if (args[0] === 'check-update') {
+} else if (args[0] === 'check-update' || args[0] === 'update') {
   // Never opens the books, and is the only command that contacts the network.
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
-  process.exitCode = await runCheckUpdate(args.slice(1), pkg, {
-    out: (t) => process.stdout.write(t),
-    err: (t) => process.stderr.write(t),
-  }, { command: 'sa' });
+  process.exitCode = await runUpdateCli(
+    args[0],
+    args.slice(1),
+    {
+      out: (t) => process.stdout.write(t),
+      err: (t) => process.stderr.write(t),
+    },
+    {
+      pkg,
+      command: 'sa',
+      ...(process.argv[1] !== undefined ? { scriptPath: process.argv[1] } : {}),
+      env: process.env,
+    },
+  );
 } else if (args[0] === 'feedback') {
   // Feedback never opens the books: it only drafts text from what the user types or attaches.
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
@@ -43,3 +54,15 @@ if (isVersionRequest(args)) {
     },
   });
 }
+
+// Offline build-age hint: stderr only, interactive terminals only, zero network calls.
+const ageHint = buildAgeHintLine({
+  toolName: 'sovereign-accounting',
+  version: packageVersion(),
+  releaseDate: TOOL_RELEASE_DATE,
+  now: new Date(),
+  isStderrTty: process.stderr.isTTY,
+  argv: args,
+  env: process.env,
+});
+if (ageHint !== null) process.stderr.write(ageHint + '\n');
