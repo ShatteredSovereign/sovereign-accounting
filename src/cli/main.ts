@@ -98,8 +98,9 @@ Feedback
                                          keys and home paths removed; you submit it on GitHub yourself
 
 Updates
-  check-update [--json]                      ask npm once whether a newer version is published
-                                             (manual only; nothing checks on its own)
+  check-update [--apply] [--dry-run] [--json] ask npm once whether a newer version is published
+                                             (manual only; --apply upgrades global installs)
+  update [--dry-run] [--json]                opt-in upgrade for global installs (never mutates local)
 
   --version, -v                              print the version and exit
 

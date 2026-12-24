@@ -4,6 +4,9 @@
 
 ### Added
 
+- Zero-telemetry offline build-age hint (`src/cli/update-notice.ts`): bakes `TOOL_RELEASE_DATE` (`2026-12-24`) and prints one stderr line pointing to `check-update` on interactive TTYs once a build is >90 days old (silent in CI, pipes, `--json`, `--format=json`, `--quiet`, or with `NO_UPDATE_NOTIFIER`; zero network calls, watchers, or state files).
+- Explicit opt-in `sa update [--dry-run] [--json]` and `sa check-update --apply [--dry-run] [--json]`: detects global npm/pnpm/yarn/bun installs and upgrades via direct argument list (no shell), while leaving local `node_modules`, `npx` caches, and source checkouts untouched and printing the exact upgrade command.
+
 - `sa --version` and `sa -v` print the version from `package.json` and exit 0. They are answered before any other argument is parsed, so they work without a books file and offline. `--help` lists them.
 
 ### Changed
