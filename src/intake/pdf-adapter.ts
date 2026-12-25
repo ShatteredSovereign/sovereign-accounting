@@ -84,23 +84,26 @@ function assertPositiveFiniteInt(value: number, name: string): number {
 
 type DynamicPdfModule = Readonly<Record<string, unknown>>;
 
+function normalizePageEntry(item: unknown, idx: number): PdfExtractedPage {
+  if (typeof item === 'string') return { page: idx + 1, text: item };
+  const rec = item as Readonly<Record<string, unknown>>;
+  const page = typeof rec['page'] === 'number' ? rec['page'] : idx + 1;
+  const text = typeof rec['text'] === 'string' ? rec['text'] : '';
+  return { page, text };
+}
+
+function normalizeObjectResult(obj: Readonly<Record<string, unknown>>): readonly PdfExtractedPage[] | null {
+  if (Array.isArray(obj['pages'])) return obj['pages'].map(normalizePageEntry);
+  if (typeof obj['text'] === 'string') return [{ page: 1, text: obj['text'] }];
+  return null;
+}
+
 function normalizeDynamicPages(raw: unknown): readonly PdfExtractedPage[] {
   if (typeof raw === 'string') return [{ page: 1, text: raw }];
-  if (Array.isArray(raw)) {
-    return raw.map((item, idx) => {
-      if (typeof item === 'string') return { page: idx + 1, text: item };
-      const rec = item as Readonly<Record<string, unknown>>;
-      const page = typeof rec['page'] === 'number' ? rec['page'] : idx + 1;
-      const text = typeof rec['text'] === 'string' ? rec['text'] : '';
-      return { page, text };
-    });
-  }
-  const obj = raw as Readonly<Record<string, unknown>> | null;
-  if (obj !== null && typeof obj === 'object' && Array.isArray(obj['pages'])) {
-    return normalizeDynamicPages(obj['pages']);
-  }
-  if (obj !== null && typeof obj === 'object' && typeof obj['text'] === 'string') {
-    return [{ page: 1, text: obj['text'] }];
+  if (Array.isArray(raw)) return raw.map(normalizePageEntry);
+  if (raw !== null && typeof raw === 'object') {
+    const out = normalizeObjectResult(raw as Readonly<Record<string, unknown>>);
+    if (out !== null) return out;
   }
   fail('INVALID_INPUT', 'PDF extractor returned an unrecognized result shape');
 }

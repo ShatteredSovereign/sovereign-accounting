@@ -61,7 +61,7 @@ export async function runMcpStdioLoop(options: {
 }
 
 /** `sa mcp-serve [--intake-dir DIR] [--staging-dir DIR] [--instructions FILE]`. */
-export async function mcpServeCommand(c: Ctx): Promise<number> {
+export async function mcpServeCommand(c: Ctx, input: NodeJS.ReadableStream = process.stdin): Promise<number> {
   const baseDir = dirname(resolve(c.opts.books));
   const intakeDir = resolve(opt(c, 'intake-dir') ?? join(baseDir, 'intake'));
   const stagingDir = resolve(opt(c, 'staging-dir') ?? join(baseDir, 'staging'));
@@ -72,7 +72,7 @@ export async function mcpServeCommand(c: Ctx): Promise<number> {
   const instructionsText = instPath === undefined
     ? DEFAULT_INSTRUCTIONS
     : extractAgentRulesBlock(resolve(instPath));
-  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  const rl = createInterface({ input, crlfDelay: Infinity });
   await runMcpStdioLoop({
     books: c.books,
     boundary,

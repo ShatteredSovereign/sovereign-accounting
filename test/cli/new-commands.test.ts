@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { main, type Io } from '../../src/cli/main.ts';
-import { processMcpJsonLine, runMcpStdioLoop } from '../../src/cli/mcp-command.ts';
+import { Readable } from 'node:stream';
+import { mcpServeCommand, processMcpJsonLine, runMcpStdioLoop } from '../../src/cli/mcp-command.ts';
 import { Books } from '../../src/core/books.ts';
 import { createAirgapBoundary } from '../../src/security/index.ts';
 
@@ -227,7 +228,23 @@ describe('CLI wiring for templates, statements, reconcile, review-queue, backup,
       lines: fakeStdin(),
       writeLine: (line) => outputs.push(line),
     });
+    const cap = captureIo();
+    const fakeStream = Readable.from([
+      `${JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'initialize' })}\n`,
+    ]);
+    const code = await mcpServeCommand(
+      {
+        books: b,
+        args: [],
+        opts: { books: booksPath, json: false, 'intake-dir': intakeDir, 'staging-dir': stagingDir },
+        io: cap.io,
+        readFile: () => '',
+      },
+      fakeStream,
+    );
     b.close();
+    assert.equal(code, 0);
+    assert.equal(cap.out.length, 1);
     assert.equal(count, 3);
     assert.equal(outputs.length, 3);
     assert.match(outputs[0] ?? '', /sovereign-accounting/);
