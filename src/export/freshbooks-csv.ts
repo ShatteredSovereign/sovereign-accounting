@@ -43,6 +43,22 @@ function fbCategoryFor(cls: AccountClass): string {
 }
 
 /** Exports balanced journal entries in FreshBooks CSV format. */
+function formatFreshbooksLine(entry: ExportJournalEntry, line: ExportJournalEntry['lines'][number]): string {
+  const debit = line.debitCents > 0n ? escapeCsvCell(formatCentsDecimal(line.debitCents), true) : '';
+  const credit = line.creditCents > 0n ? escapeCsvCell(formatCentsDecimal(line.creditCents), true) : '';
+  return formatCsvRow([
+    escapeCsvCell(entry.date),
+    escapeCsvCell(entry.entryNo),
+    escapeCsvCell(line.accountNumber),
+    escapeCsvCell(line.accountName),
+    escapeCsvCell(line.memo ?? entry.memo),
+    debit,
+    credit,
+    escapeCsvCell(entry.entryNo),
+  ]);
+}
+
+/** Exports balanced journal entries in FreshBooks CSV format. */
 export function exportFreshbooksCsvAje(
   entries: readonly ExportJournalEntry[],
   maxImbalanceCents: bigint = MAX_PENNY_TOLERANCE_CENTS,
@@ -55,20 +71,7 @@ export function exportFreshbooksCsvAje(
     const totals = validateBalancedEntry(entry, maxImbalanceCents);
     totalDebitCents += totals.debitCents;
     totalCreditCents += totals.creditCents;
-    for (const line of entry.lines) {
-      rows.push(
-        formatCsvRow([
-          escapeCsvCell(entry.date),
-          escapeCsvCell(entry.entryNo),
-          escapeCsvCell(line.accountNumber),
-          escapeCsvCell(line.accountName),
-          escapeCsvCell(line.memo ?? entry.memo),
-          line.debitCents > 0n ? escapeCsvCell(formatCentsDecimal(line.debitCents), true) : '',
-          line.creditCents > 0n ? escapeCsvCell(formatCentsDecimal(line.creditCents), true) : '',
-          escapeCsvCell(entry.entryNo),
-        ]),
-      );
-    }
+    for (const line of entry.lines) rows.push(formatFreshbooksLine(entry, line));
   }
   return {
     format: 'freshbooks-csv',

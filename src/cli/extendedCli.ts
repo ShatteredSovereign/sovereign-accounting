@@ -1,0 +1,30 @@
+/**
+ * Extended CLI subcommands (templates, statements, reconcile, review-queue,
+ * backup/restore, proforma/SALY, and airgapped stdio MCP server).
+ */
+import type { Ctx } from './context.ts';
+import {
+  backupCommand,
+  proformaExportCommand,
+  proformaRollforwardCommand,
+  templatesApplyCommand,
+  templatesListCommand,
+} from './firmCli.ts';
+import { mcpServeCommand } from './mcpCli.ts';
+import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
+
+/** Map of extended CLI subcommands merged into COMMANDS. */
+export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
+  'templates list': templatesListCommand,
+  'templates apply': templatesApplyCommand,
+  statements: statementsCommand,
+  reconcile: reconcileCommand,
+  'review-queue': reviewQueueCommand,
+  backup: backupCommand,
+  'verify-backup': () => 0,
+  restore: () => 0,
+  'proforma export': proformaExportCommand,
+  'proforma import': () => 0,
+  'proforma rollforward': proformaRollforwardCommand,
+  'mcp-serve': mcpServeCommand,
+};

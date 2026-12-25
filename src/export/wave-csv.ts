@@ -45,6 +45,20 @@ function waveTypeFor(cls: AccountClass): { readonly type: string; readonly subty
 }
 
 /** Exports balanced journal entries in Wave Accounting CSV format. */
+function formatWaveLine(entry: ExportJournalEntry, line: ExportJournalEntry['lines'][number]): string {
+  const debit = line.debitCents > 0n ? escapeCsvCell(formatCentsDecimal(line.debitCents), true) : '';
+  const credit = line.creditCents > 0n ? escapeCsvCell(formatCentsDecimal(line.creditCents), true) : '';
+  return formatCsvRow([
+    escapeCsvCell(entry.date),
+    escapeCsvCell(`${entry.entryNo}: ${entry.memo}`),
+    escapeCsvCell(`${line.accountNumber} ${line.accountName}`),
+    debit,
+    credit,
+    escapeCsvCell(line.memo ?? ''),
+  ]);
+}
+
+/** Exports balanced journal entries in Wave Accounting CSV format. */
 export function exportWaveCsvAje(
   entries: readonly ExportJournalEntry[],
   maxImbalanceCents: bigint = MAX_PENNY_TOLERANCE_CENTS,
@@ -57,18 +71,7 @@ export function exportWaveCsvAje(
     const totals = validateBalancedEntry(entry, maxImbalanceCents);
     totalDebitCents += totals.debitCents;
     totalCreditCents += totals.creditCents;
-    for (const line of entry.lines) {
-      rows.push(
-        formatCsvRow([
-          escapeCsvCell(entry.date),
-          escapeCsvCell(`${entry.entryNo}: ${entry.memo}`),
-          escapeCsvCell(`${line.accountNumber} ${line.accountName}`),
-          line.debitCents > 0n ? escapeCsvCell(formatCentsDecimal(line.debitCents), true) : '',
-          line.creditCents > 0n ? escapeCsvCell(formatCentsDecimal(line.creditCents), true) : '',
-          escapeCsvCell(line.memo ?? ''),
-        ]),
-      );
-    }
+    for (const line of entry.lines) rows.push(formatWaveLine(entry, line));
   }
   return {
     format: 'wave-csv',

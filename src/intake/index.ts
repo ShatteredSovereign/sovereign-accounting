@@ -26,4 +26,4 @@ export {
   type PdfExtractionResult,
   type PdfExtractorHook,
   type PdfIntakeOptions,
-} from './pdf-adapter.ts';
+} from './pdf-extract.ts';

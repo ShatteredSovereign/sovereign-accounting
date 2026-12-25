@@ -2,7 +2,7 @@
  * CLI command for bookkeeping-software exports (QuickBooks Desktop IIF, QuickBooks Online CSV,
  * Xero CSV, Generic Balanced GL CSV) and the versioned TaxSummaryJson handoff contract.
  */
-import { writeTextAtomic } from './atomic-write.ts';
+import { writeTextAtomic } from './atomicWriteCli.ts';
 import type { EntryKind } from '../core/events.ts';
 import {
   EXPORT_DOCUMENT_TYPES,

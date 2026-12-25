@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { writeTextAtomic } from '../../src/cli/atomicWriteCli.ts';
 import { main, type Io } from '../../src/cli/main.ts';
 import { Readable } from 'node:stream';
-import { mcpServeCommand, processMcpJsonLine, runMcpStdioLoop } from '../../src/cli/mcp-command.ts';
+import { mcpServeCommand, processMcpJsonLine, runMcpStdioLoop } from '../../src/cli/mcpCli.ts';
 import { Books } from '../../src/core/books.ts';
 import { createAirgapBoundary } from '../../src/security/index.ts';
 
@@ -140,6 +141,12 @@ describe('CLI wiring for templates, statements, reconcile, review-queue, backup,
     writeFileSync(legacyCsv, 'Account,Name,Class,Prior Balance,FS Group,Tax Line\n1000,Checking,A,500.00,Cash,Sch L\n');
     const impOut = join(dir, 'imported.json');
     assert.equal((await runCli(['proforma', 'import', legacyCsv, '--entity', 'Legacy Co', '--tax-year', '2025', '--out', impOut])).code, 0);
+
+    // Atomic write refuses symlink targets (FM-031) and unwritable dirs
+    const linkPath = join(dir, 'out-link.csv');
+    symlinkSync(waveOut, linkPath);
+    assert.throws(() => writeTextAtomic(linkPath, 'x'), /symbolic link/);
+    assert.throws(() => writeTextAtomic(join(dir, 'missing-subdir', 'x.txt'), 'x'));
 
     // Prototype-safe command dispatch (FM-026)
     assert.equal((await runCli(['__proto__'])).code, 2);
