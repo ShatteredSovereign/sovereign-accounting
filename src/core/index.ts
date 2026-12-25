@@ -56,3 +56,21 @@ export {
   type PeriodLockEvent,
   type PeriodLockState,
 } from './period-control.ts';
+export {
+  computeSubledgerAging,
+  evaluate1099Compliance,
+  type AgingBuckets,
+  type AgingReport,
+  type SubledgerDoc,
+  type Vendor1099ComplianceRow,
+  type VendorProfile,
+} from './subledgers.ts';
+export {
+  buildStatementOfCashFlows,
+  convertAccrualToCashBasis,
+  type CashBasisConversionInput,
+  type CashBasisSummary,
+  type CashFlowLine,
+  type CashFlowSection,
+  type StatementOfCashFlows,
+} from './cashflow.ts';
