@@ -22,7 +22,10 @@
       "src/core/reconciliation.ts",
       "src/templates/coa-templates.ts",
       "src/core/period-control.ts",
-      "src/rules/categorization.ts"
+      "src/rules/categorization.ts",
+      "src/intake/ofx.ts",
+      "src/core/subledgers.ts",
+      "src/core/cashflow.ts"
     ],
     "cliFiles": [
       "src/cli/bin.ts",

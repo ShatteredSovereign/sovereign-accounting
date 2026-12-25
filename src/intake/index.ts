@@ -9,3 +9,10 @@ export { parseBankDate, inferDateOrder, DATE_ORDERS, type DateOrder } from './ba
 export { PROFILES, PROFILE_IDS, type Profile, type AmountRule } from './bank-csv/profiles.ts';
 export type { BankChecks, BalanceCheck } from './bank-csv/checks.ts';
 export { readCsv, toCsv, csvCell, looksLikeFormula, decodeText, type CsvRecord } from '../core/csv.ts';
+export {
+  MAX_OFX_BYTES,
+  MAX_OFX_TRANSACTIONS,
+  parseOfxStatement,
+  type OfxStatement,
+  type OfxTransaction,
+} from './ofx.ts';
