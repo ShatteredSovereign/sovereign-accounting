@@ -12,6 +12,7 @@ import {
 } from './firmCli.ts';
 import { mcpServeCommand } from './mcpCli.ts';
 import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
+import { viewCommand } from './viewerCli.ts';
 
 /** Map of extended CLI subcommands merged into COMMANDS. */
 export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
@@ -27,4 +28,5 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'proforma import': () => 0,
   'proforma rollforward': proformaRollforwardCommand,
   'mcp-serve': mcpServeCommand,
+  view: (c) => viewCommand(c),
 };
