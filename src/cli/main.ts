@@ -128,6 +128,7 @@ Reports and checks
   proforma export|import|rollforward     sovereign.proforma.v1 SALY rollforward & CSV import
   mcp-serve [--intake-dir D] [--staging-dir D]  airgapped stdio JSON-RPC 2.0 MCP server
   view [--port N] [--as-of DATE] [--out FILE]   loopback read-only HTML viewer or static HTML export
+  xlsx-export --out FILE | xlsx-diff FILE [--as H]  OOXML .xlsx edit round-trip (generates proposals)
 `;
 
 /**

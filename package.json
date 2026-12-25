@@ -73,6 +73,10 @@
       "types": "./dist/viewer/index.d.ts",
       "default": "./dist/viewer/index.js"
     },
+    "./xlsx": {
+      "types": "./dist/xlsx/index.d.ts",
+      "default": "./dist/xlsx/index.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
