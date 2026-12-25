@@ -35,3 +35,37 @@ export {
   type SerializedProformaAccount,
 } from './proforma.ts';
 export { importProformaCsv } from './proforma-import.ts';
+export {
+  ORGANIZER_SCHEMA_VERSION,
+  generateClientOrganizer,
+  summarizeOrganizerStatus,
+  updateOrganizerDocumentStatus,
+  verifyOrganizerIntegrity,
+  type ClientOrganizerPacket,
+  type OrganizerAnswer,
+  type OrganizerDocStatus,
+  type OrganizerDocumentItem,
+  type OrganizerQuestion,
+  type OrganizerStatusSummary,
+} from './organizer.ts';
+export { renderOrganizerHtml, renderOrganizerMarkdown } from './organizer-render.ts';
+export {
+  CHECKLIST_CATALOG,
+  CHECKLIST_ENTITY_TYPES,
+  type ChecklistCategory,
+  type ChecklistEntityType,
+  type ChecklistTemplateItem,
+  type ChecklistTriggerRule,
+} from './checklist-catalog.ts';
+export {
+  CHECKLIST_BINDER_SCHEMA_VERSION,
+  evaluateEntityChecklist,
+  getChecklistTemplate,
+  listChecklistEntityTypes,
+  recordChecklistSignoff,
+  toTaxHandoffChecklistSummary,
+  verifyChecklistBinderIntegrity,
+  type ChecklistBinder,
+  type ChecklistSignoffAnswer,
+  type EvaluatedChecklistItem,
+} from './checklists.ts';

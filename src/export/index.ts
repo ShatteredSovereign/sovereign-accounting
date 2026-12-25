@@ -29,6 +29,7 @@ export {
   type SerializedSixColumnRow,
   type SourceProvenanceRef,
   type TaxHandoffContract,
+  type TaxHandoffChecklistItem,
   type TaxHandoffInput,
   type TaxLineMapping,
 } from './tax-handoff.ts';

@@ -30,6 +30,17 @@ export interface SourceProvenanceRef {
   readonly mediaType: string;
 }
 
+/** Compact checklist sign-off summary carried into sovereign.tax-handoff.v1. */
+export interface TaxHandoffChecklistItem {
+  readonly id: string;
+  readonly title: string;
+  readonly citation: string;
+  readonly triggered: boolean;
+  readonly answer: 'yes' | 'no' | 'na' | 'needs-client-info' | null;
+  readonly preparer: string | null;
+  readonly reviewer: string | null;
+}
+
 /** Account-to-tax-line mapping entry (e.g. Schedule C Line 11, Schedule A SALT, Form 1120-S Line 7). */
 export interface TaxLineMapping {
   readonly account: string;
@@ -49,6 +60,7 @@ export interface TaxHandoffInput {
   readonly vendor1099Summary: readonly Vendor1099Summary[];
   readonly carryforwardParity?: CarryforwardParityReport;
   readonly sourceProvenance: readonly SourceProvenanceRef[];
+  readonly checklistSignoffs?: readonly TaxHandoffChecklistItem[];
 }
 
 /** Serialized 6-column trial balance row in decimal strings + integer cents strings. */
@@ -102,6 +114,7 @@ export interface TaxHandoffContract {
     readonly mismatchCount: number;
   } | null;
   readonly sourceProvenance: readonly SourceProvenanceRef[];
+  readonly checklistSignoffs?: readonly TaxHandoffChecklistItem[];
   readonly integrity: {
     readonly algorithm: 'rfc8785-sha256';
     readonly payloadSha256: string;
@@ -159,11 +172,24 @@ function serializeBridge(bridge: BookToTaxBridge): TaxHandoffContract['bookToTax
   };
 }
 
-/** Build a deterministic, integrity-hashed TaxHandoffContract v1 object. */
-export function buildTaxHandoffContract(input: TaxHandoffInput): TaxHandoffContract {
-  if (input.carryforwardParity !== undefined && !input.carryforwardParity.passed) {
+function serializeCarryforward(
+  cf: CarryforwardParityReport | undefined,
+): TaxHandoffContract['carryforwardParity'] {
+  if (cf === undefined) return null;
+  if (!cf.passed) {
     fail('UNBALANCED', 'cannot export tax handoff: year-end carryforward parity gate failed');
   }
+  return {
+    priorYear: cf.priorYear,
+    nextYear: cf.nextYear,
+    passed: cf.passed,
+    mismatchCount: cf.mismatches.length,
+  };
+}
+
+/** Build a deterministic, integrity-hashed TaxHandoffContract v1 object. */
+export function buildTaxHandoffContract(input: TaxHandoffInput): TaxHandoffContract {
+  const carryforwardParity = serializeCarryforward(input.carryforwardParity);
   const body: Omit<TaxHandoffContract, 'integrity'> = {
     schemaVersion: TAX_HANDOFF_SCHEMA_VERSION,
     tier: input.tier,
@@ -173,7 +199,7 @@ export function buildTaxHandoffContract(input: TaxHandoffInput): TaxHandoffContr
     booksHeadHash: input.booksHeadHash,
     sixColumnTrialBalance: serializeSixColumn(input.sixColumnTrialBalance),
     bookToTaxBridge: serializeBridge(input.bookToTaxBridge),
-    taxLineMappings: [...input.taxLineMappings].sort((a, b) => (a.account < b.account ? -1 : a.account > b.account ? 1 : 0)),
+    taxLineMappings: [...input.taxLineMappings].sort((a, b) => a.account.localeCompare(b.account)),
     vendor1099Summary: input.vendor1099Summary.map((v) => ({
       vendorId: v.vendorId,
       vendorName: v.vendorName,
@@ -181,16 +207,9 @@ export function buildTaxHandoffContract(input: TaxHandoffInput): TaxHandoffContr
       paymentCount: v.paymentCount,
       reportable1099: v.reportable1099,
     })),
-    carryforwardParity:
-      input.carryforwardParity === undefined
-        ? null
-        : {
-            priorYear: input.carryforwardParity.priorYear,
-            nextYear: input.carryforwardParity.nextYear,
-            passed: input.carryforwardParity.passed,
-            mismatchCount: input.carryforwardParity.mismatches.length,
-          },
-    sourceProvenance: [...input.sourceProvenance].sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : 0)),
+    carryforwardParity,
+    sourceProvenance: [...input.sourceProvenance].sort((a, b) => a.source.localeCompare(b.source)),
+    ...(input.checklistSignoffs === undefined ? {} : { checklistSignoffs: input.checklistSignoffs }),
   };
   return {
     ...body,
