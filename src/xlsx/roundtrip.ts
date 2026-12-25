@@ -144,25 +144,30 @@ function groupChangesByProposal(changes: readonly XlsxRowChange[]): ReadonlyMap<
  * Applies valid accountant edits from an edited .xlsx workbook by creating NEW Proposals
  * (never silent direct posting, ADR 0004 & ADR 0008). Fails closed on any refused edit.
  */
-function buildProposalDraftFromEdits(orig: Proposal, rowChanges: readonly XlsxRowChange[]) {
-  const editByLine = new Map(rowChanges.map((c) => [c.lineIndex, c]));
-  const lines = orig.entry.lines.map((l, idx) => {
-    const ch = editByLine.get(idx);
-    if (ch !== undefined) {
-      return { account: ch.newAccount, amountCents: ch.newAmountCents, memo: ch.newMemo };
-    }
-    return {
-      account: l.account,
-      amountCents: BigInt(l.amountCents),
-      ...(l.memo === null ? {} : { memo: l.memo }),
-    };
-  });
-  const cites = orig.entry.cites.map((c) => ({
+function mapLineWithEdit(
+  line: Proposal['entry']['lines'][number],
+  ch: XlsxRowChange | undefined,
+) {
+  if (ch !== undefined) {
+    return { account: ch.newAccount, amountCents: ch.newAmountCents, memo: ch.newMemo };
+  }
+  const base = { account: line.account, amountCents: BigInt(line.amountCents) };
+  return line.memo === null ? base : { ...base, memo: line.memo };
+}
+
+function mapProposalCite(c: Proposal['entry']['cites'][number]) {
+  return {
     source: c.source,
     ...(c.page === null ? {} : { page: c.page }),
     ...(c.line === null ? {} : { line: c.line }),
     ...(c.quote === null ? {} : { quote: c.quote }),
-  }));
+  };
+}
+
+function buildProposalDraftFromEdits(orig: Proposal, rowChanges: readonly XlsxRowChange[]) {
+  const editByLine = new Map(rowChanges.map((c) => [c.lineIndex, c]));
+  const lines = orig.entry.lines.map((l, idx) => mapLineWithEdit(l, editByLine.get(idx)));
+  const cites = orig.entry.cites.map(mapProposalCite);
   return {
     date: orig.entry.date,
     kind: orig.entry.kind,

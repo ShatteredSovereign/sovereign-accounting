@@ -224,6 +224,16 @@ export function exportBooksXlsx(
   ]);
 }
 
+function isWorkbookMeta(value: unknown): value is XlsxWorkbookMeta {
+  if (typeof value !== 'object' || value === null) return false;
+  const rec = value as Record<string, unknown>;
+  return (
+    rec['schemaVersion'] === XLSX_META_SCHEMA_VERSION &&
+    typeof rec['workspaceFingerprint'] === 'string' &&
+    Array.isArray(rec['rows'])
+  );
+}
+
 /** Reads and parses the Trial_Balance, Entries, and hidden _sa_meta sheets from an .xlsx buffer. */
 export function readXlsxSheets(
   xlsxBytes: Uint8Array,
@@ -240,10 +250,10 @@ export function readXlsxSheets(
   const metaRows = parseSheetXml(dec('xl/worksheets/sheet3.xml'));
   const rawMetaJson = metaRows[1]?.[1]?.value;
   if (rawMetaJson === undefined) fail('INVALID_INPUT', 'workbook is missing hidden _sa_meta integrity payload');
-  const parsed = JSON.parse(rawMetaJson) as Readonly<Record<string, unknown>>;
-  if (parsed['schemaVersion'] !== XLSX_META_SCHEMA_VERSION) {
-    fail('INVALID_INPUT', 'unsupported _sa_meta schema version');
+  const parsed: unknown = JSON.parse(rawMetaJson);
+  if (!isWorkbookMeta(parsed)) {
+    fail('INVALID_INPUT', 'unsupported or malformed _sa_meta payload');
   }
-  const meta = parsed as unknown as XlsxWorkbookMeta;
+  const meta = parsed;
   return { trialBalance, entries, meta };
 }

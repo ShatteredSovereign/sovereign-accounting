@@ -1,6 +1,7 @@
 /**
  * Minimal zero-dependency OOXML worksheet XML builder & parser.
- * Enforces FM-016 (formula neutralization on string cells), FM-026 (prototype-safe entity map),
+ * Enforces FM-013 (linear O(n) tag scanning, no polynomial regexes),
+ * FM-016 (formula neutralization on string cells), FM-026 (prototype-safe entity map),
  * and FM-029 (finite numeric cell guards).
  */
 import { fail } from '../core/errors.ts';
@@ -18,6 +19,11 @@ export interface ParsedXlsxCell {
   readonly value: string;
   readonly formula: string | null;
 }
+
+const ASCII_UPPER_A = 65;
+const ALPHABET_SIZE = 26;
+const HEX_RADIX = 16;
+const DEC_RADIX = 10;
 
 const XML_ESCAPE_MAP: ReadonlyMap<string, string> = new Map([
   ['&', '&amp;'],
@@ -45,20 +51,19 @@ export function escapeXml(raw: string): string {
   return out;
 }
 
+function decodeNumericEntity(ent: string, full: string): string {
+  const isHex = ent.startsWith('#x');
+  const digits = isHex ? ent.slice(2) : ent.slice(1);
+  const code = Number.parseInt(digits, isHex ? HEX_RADIX : DEC_RADIX);
+  return Number.isFinite(code) ? String.fromCodePoint(code) : full;
+}
+
 /** Decodes basic XML entities using a prototype-safe ReadonlyMap (FM-026). */
 export function unescapeXml(raw: string): string {
   return raw.replace(/&([a-zA-Z0-9#]+);/g, (full, ent: string) => {
     const mapped = XML_ENTITY_MAP.get(ent);
     if (mapped !== undefined) return mapped;
-    if (ent.startsWith('#x')) {
-      const code = Number.parseInt(ent.slice(2), 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : full;
-    }
-    if (ent.startsWith('#')) {
-      const code = Number.parseInt(ent.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : full;
-    }
-    return full;
+    return ent.startsWith('#') ? decodeNumericEntity(ent, full) : full;
   });
 }
 
@@ -67,9 +72,9 @@ export function colLetter(index: number): string {
   let n = index + 1;
   let out = '';
   while (n > 0) {
-    const rem = (n - 1) % 26;
-    out = String.fromCharCode(65 + rem) + out;
-    n = Math.floor((n - 1) / 26);
+    const rem = (n - 1) % ALPHABET_SIZE;
+    out = String.fromCharCode(ASCII_UPPER_A + rem) + out;
+    n = Math.floor((n - 1) / ALPHABET_SIZE);
   }
   return out;
 }
@@ -105,30 +110,69 @@ export function buildSheetXml(rows: readonly (readonly XlsxCell[])[]): string {
   ].join('');
 }
 
+function extractSimpleTag(xml: string, tagName: string): string | null {
+  const openPrefix = `<${tagName}`;
+  const openStart = xml.indexOf(openPrefix);
+  if (openStart < 0) return null;
+  const gt = xml.indexOf('>', openStart + openPrefix.length);
+  if (gt < 0) return null;
+  const closeTag = `</${tagName}>`;
+  const closeIdx = xml.indexOf(closeTag, gt + 1);
+  if (closeIdx < 0) return null;
+  return xml.slice(gt + 1, closeIdx);
+}
+
+function extractRefAttr(openTagAttrs: string): string {
+  const marker = 'r="';
+  const start = openTagAttrs.indexOf(marker);
+  if (start < 0) return '';
+  const valStart = start + marker.length;
+  const end = openTagAttrs.indexOf('"', valStart);
+  return end < 0 ? '' : openTagAttrs.slice(valStart, end);
+}
+
 function parseCellTag(ref: string, inner: string): ParsedXlsxCell {
-  const fMatch = /<f>([\s\S]*?)<\/f>/.exec(inner);
-  const tMatch = /<t[^>]*>([\s\S]*?)<\/t>/.exec(inner);
-  const vMatch = /<v>([\s\S]*?)<\/v>/.exec(inner);
-  const rawVal = tMatch?.[1] ?? vMatch?.[1] ?? '';
+  const fText = extractSimpleTag(inner, 'f');
+  const tText = extractSimpleTag(inner, 't');
+  const vText = extractSimpleTag(inner, 'v');
+  const rawVal = tText ?? vText ?? '';
   return {
     ref,
     value: unescapeXml(rawVal),
-    formula: fMatch?.[1] === undefined ? null : unescapeXml(fMatch[1]),
+    formula: fText === null ? null : unescapeXml(fText),
   };
 }
 
-/** Parses an OOXML worksheet XML string back into rows of cells. */
+function parseCellsInRow(rowBody: string): ParsedXlsxCell[] {
+  const cells: ParsedXlsxCell[] = [];
+  let cursor = 0;
+  while (cursor < rowBody.length) {
+    const start = rowBody.indexOf('<c ', cursor);
+    if (start < 0) break;
+    const gt = rowBody.indexOf('>', start + 3);
+    if (gt < 0) break;
+    const end = rowBody.indexOf('</c>', gt + 1);
+    if (end < 0) break;
+    const ref = extractRefAttr(rowBody.slice(start, gt));
+    cells.push(parseCellTag(ref, rowBody.slice(gt + 1, end)));
+    cursor = end + 4;
+  }
+  return cells;
+}
+
+/** Parses an OOXML worksheet XML string back into rows of cells in linear O(n) time. */
 export function parseSheetXml(xml: string): readonly (readonly ParsedXlsxCell[])[] {
   const rows: ParsedXlsxCell[][] = [];
-  const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
-  for (let rm = rowRe.exec(xml); rm !== null; rm = rowRe.exec(xml)) {
-    const rowBody = rm[1] ?? '';
-    const cells: ParsedXlsxCell[] = [];
-    const cellRe = /<c\b[^>]*\br="([A-Z]+[0-9]+)"[^>]*>([\s\S]*?)<\/c>/g;
-    for (let cm = cellRe.exec(rowBody); cm !== null; cm = cellRe.exec(rowBody)) {
-      cells.push(parseCellTag(cm[1] ?? '', cm[2] ?? ''));
-    }
-    rows.push(cells);
+  let cursor = 0;
+  while (cursor < xml.length) {
+    const start = xml.indexOf('<row', cursor);
+    if (start < 0) break;
+    const gt = xml.indexOf('>', start + 4);
+    if (gt < 0) break;
+    const end = xml.indexOf('</row>', gt + 1);
+    if (end < 0) break;
+    rows.push(parseCellsInRow(xml.slice(gt + 1, end)));
+    cursor = end + 6;
   }
   return rows;
 }
