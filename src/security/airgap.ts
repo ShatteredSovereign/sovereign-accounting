@@ -131,9 +131,9 @@ function writeFileAtomicNoSymlink(targetPath: string, data: string | Uint8Array)
   const dir = dirname(targetPath);
   const tmpPath = join(dir, `.${basename(targetPath)}.${randomBytes(6).toString('hex')}.tmp`);
   try {
-    writeFileSync(tmpPath, data, { flag: 'wx', mode: 0o600 });
-    const fd = openSync(tmpPath, constants.O_RDONLY);
+    const fd = openSync(tmpPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
     try {
+      writeFileSync(fd, data);
       fsyncSync(fd);
     } finally {
       closeSync(fd);
