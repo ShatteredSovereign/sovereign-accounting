@@ -24,7 +24,7 @@ function renderCheckList(items: readonly LedgerItem[], clearedIds: ReadonlySet<s
     .map((item) => {
       const checked = clearedIds.has(item.entryRef) ? ' checked' : '';
       return [
-        '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--sov-border)">',
+        '<label class="sov-check-row">',
         `<span><input type="checkbox" data-testid="reconcile-toggle-${escapeHtml(item.entryRef)}" data-action="reconcile-toggle" data-id="${escapeHtml(item.entryRef)}"${checked}/> ${escapeHtml(item.date)} — ${escapeHtml(item.memo)}</span>`,
         `<span class="sov-num">${formatMoney(item.amountCents)}</span>`,
         '</label>',
@@ -63,7 +63,7 @@ export function renderReconcileScreen(session: UiWorkspaceSession, books: Books)
 
   const controls = renderCard({
     title: 'Statement Ending Balance',
-    bodyHtml: `<form id="sov-reconcile-form" data-testid="reconcile-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><input type="text" name="statementEnding" data-testid="reconcile-statement-balance" class="sov-input" value="${escapeHtml(formatMoney(session.statementEndingCents))}" placeholder="0.00"/><button type="submit" data-testid="btn-run-reconcile" class="sov-btn sov-btn-primary">Update Statement Balance</button><span id="sov-reconcile-status" class="sov-metric-sub" role="status"></span></form>`,
+    bodyHtml: `<form id="sov-reconcile-form" data-testid="reconcile-form" class="sov-row"><input type="text" name="statementEnding" data-testid="reconcile-statement-balance" class="sov-input" value="${escapeHtml(formatMoney(session.statementEndingCents))}" placeholder="0.00"/><button type="submit" data-testid="btn-run-reconcile" class="sov-btn sov-btn-primary">Update Statement Balance</button><span id="sov-reconcile-status" class="sov-metric-sub" role="status"></span></form>`,
   });
 
   const split = renderSplitPane(
@@ -71,5 +71,5 @@ export function renderReconcileScreen(session: UiWorkspaceSession, books: Books)
     renderCard({ title: `Checks & Payments (${String(payments.length)})`, bodyHtml: renderCheckList(payments, session.clearedEntryIds, 'Payments') }),
   );
 
-  return [`<div><h1 style="margin:0 0 4px">Reconcile</h1>${subtitle}</div>`, diffBanner, controls, split].join('\n');
+  return [`<div><h1 class="sov-h1">Reconcile</h1>${subtitle}</div>`, diffBanner, controls, split].join('\n');
 }

@@ -37,7 +37,7 @@ function renderGuidedSteps(openProposals: number, hasUndoBatch: boolean): string
     }),
     renderCard({
       title: '4. Reports & Tax Packet',
-      bodyHtml: `<p class="sov-metric-sub">View Profit &amp; Loss, Balance Sheet, and download exports.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="sov-btn" data-testid="home-step-reports" href="/reports">Open Reports</a>${undoBtn}</div>`,
+      bodyHtml: `<p class="sov-metric-sub">View Profit &amp; Loss, Balance Sheet, and download exports.</p><div class="sov-row"><a class="sov-btn" data-testid="home-step-reports" href="/reports">Open Reports</a>${undoBtn}</div>`,
     }),
     '</div>',
   ].join('');
@@ -75,12 +75,12 @@ export function renderHomeScreen(session: UiWorkspaceSession, books: Books): str
     : `<li>${renderBadge('All clear', 'ok')} No unapproved proposals in the queue.</li>`;
   const attentionCard = renderCard({
     title: 'Needs Your Attention',
-    bodyHtml: `<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">${attnLine}</ul>`,
+    bodyHtml: `<ul class="sov-list">${attnLine}</ul>`,
   });
 
   const stepsHtml = renderGuidedSteps(status.openProposals, session.lastImportProposalIds.length > 0);
   return [
-    `<div><h1 style="margin:0 0 4px">Home — ${escapeHtml(status.name)}</h1>${subtitle}</div>`,
+    `<div><h1 class="sov-h1">Home — ${escapeHtml(status.name)}</h1>${subtitle}</div>`,
     integrityBanner,
     kpis,
     attentionCard,

@@ -40,7 +40,7 @@ function renderExportBar(isCpa: boolean): string {
   }
   return renderCard({
     title: 'One-Click Exports & Tax Packet',
-    bodyHtml: `<div style="display:flex;flex-wrap:wrap;gap:8px">${buttons.join('')}</div>`,
+    bodyHtml: `<div class="sov-row">${buttons.join('')}</div>`,
   });
 }
 
@@ -88,11 +88,11 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
   });
   const drillPanel = renderCard({
     title: '3-Hop Drill-Down Inspector (Report Line -> Ledger -> Source)',
-    bodyHtml: `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><label><input type="checkbox" id="sov-basis-toggle" data-testid="report-basis-toggle"/> Show Cash-Basis Summary</label><span class="sov-metric-sub">Direct Cash Flow Ending: ${formatMoney(cashFlow.endingCashCents)}</span></div><div id="sov-drill-output" data-testid="drill-output" class="sov-metric-sub">Click any account button above to inspect its posted ledger lines and source provenance.</div>`,
+    bodyHtml: `<div class="sov-row sov-mb-sm"><label><input type="checkbox" id="sov-basis-toggle" data-testid="report-basis-toggle"/> Show Cash-Basis Summary</label><span class="sov-metric-sub">Direct Cash Flow Ending: ${formatMoney(cashFlow.endingCashCents)}</span></div><div id="sov-drill-output" data-testid="drill-output" class="sov-metric-sub">Click any account button above to inspect its posted ledger lines and source provenance.</div>`,
   });
 
   const sections = [
-    `<div><h1 style="margin:0 0 4px">Reports &amp; Tax Packet</h1>${subtitle}</div>`,
+    `<div><h1 class="sov-h1">Reports &amp; Tax Packet</h1>${subtitle}</div>`,
     renderExportBar(session.viewDensity === 'cpa'),
     renderSplitPane(pnlCard, bsCard),
     drillPanel,

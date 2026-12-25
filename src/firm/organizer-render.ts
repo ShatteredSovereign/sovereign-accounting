@@ -1,7 +1,10 @@
 /**
  * Self-contained Markdown and XSS-safe offline HTML renderers for ClientOrganizerPacket.
  */
+import { renderSovereignEmblemSvg, SOVEREIGN_DARK_TOKENS, SOVEREIGN_LIGHT_TOKENS } from '../ui/design-system/index.ts';
 import { escapeHtml } from '../viewer/html.ts';
+
+const HEADER_EMBLEM_SIZE = 22;
 import type { ClientOrganizerPacket } from './organizer.ts';
 
 /** Renders a portable Markdown Annual Client Organizer packet. */
@@ -49,9 +52,9 @@ export function renderOrganizerHtml(packet: ClientOrganizerPacket): string {
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8"/>',
     `<title>${escapeHtml(String(packet.taxYear))} Client Organizer — ${escapeHtml(packet.clientName)}</title>`,
-    '<style>body{font-family:system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#111}table{width:100%;border-collapse:collapse;margin:1rem 0}th,td{border:1px solid #ccc;padding:.4rem .6rem;text-align:left}th{background:#f5f5f5}</style>',
+    `<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:0 auto;padding:0 1.25rem 2.5rem;background:${SOVEREIGN_LIGHT_TOKENS.bgCanvas};color:${SOVEREIGN_LIGHT_TOKENS.inkPrimary};font-size:15px;line-height:1.5}header{background:${SOVEREIGN_DARK_TOKENS.bgCanvas};color:${SOVEREIGN_DARK_TOKENS.inkPrimary};border-bottom:2px solid ${SOVEREIGN_DARK_TOKENS.gold};padding:14px 20px;margin:0 -1.25rem 1.5rem;display:flex;align-items:center;gap:10px}header h1{margin:0;font-size:1.15rem}h2{color:${SOVEREIGN_LIGHT_TOKENS.accent};border-bottom:1px solid ${SOVEREIGN_LIGHT_TOKENS.border};padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:1rem 0;background:${SOVEREIGN_LIGHT_TOKENS.bgSurface}}th,td{border:1px solid ${SOVEREIGN_LIGHT_TOKENS.border};padding:.5rem .7rem;text-align:left}th{background:${SOVEREIGN_LIGHT_TOKENS.bgSubtle};font-weight:600}code{font-family:ui-monospace,monospace;font-size:.88em}</style>`,
     '</head><body>',
-    `<h1>${escapeHtml(String(packet.taxYear))} Annual Client Organizer — ${escapeHtml(packet.clientName)}</h1>`,
+    `<header>${renderSovereignEmblemSvg(HEADER_EMBLEM_SIZE)}<h1>${escapeHtml(String(packet.taxYear))} Annual Client Organizer — ${escapeHtml(packet.clientName)}</h1></header>`,
     `<p>Prior year: ${escapeHtml(String(packet.priorYear))} | Tier: ${escapeHtml(packet.tier)} | Proforma SHA-256: <code>${escapeHtml(packet.proformaSha256)}</code></p>`,
     '<h2>1. Expected Documents</h2>',
     `<table><thead><tr><th>ID</th><th>Form</th><th>Payer / Item</th><th>Prior Reference</th><th>Status</th></tr></thead><tbody>${docRows}</tbody></table>`,

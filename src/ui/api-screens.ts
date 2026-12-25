@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { createAuditBundle, verifyAuditBundle } from '../bundle/index.ts';
 import { Books, parseMoney, type EntryDraft } from '../core/index.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
-import { extractPdfForIntake, parseBankCsv, parseOfxStatement } from '../intake/index.ts';
+import { assertPdfMagicBytes, extractPdfForIntake, parseBankCsv, parseOfxStatement } from '../intake/index.ts';
 import { importXlsxEdits } from '../xlsx/index.ts';
 import type { UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
@@ -19,6 +19,7 @@ const HTTP_OK = 200;
 const HTTP_CREATED = 201;
 const HTTP_BAD_REQUEST = 400;
 const DEFAULT_OFFSET_ACCOUNT = '6999';
+const VALID_CHECKLIST_ANSWERS: ReadonlySet<string> = new Set(['yes', 'no', 'na', 'needs-client-info']);
 
 interface ScreenRouteCtx {
   readonly session: UiWorkspaceSession;
@@ -77,6 +78,17 @@ function proposeStatementRows(
   return ids;
 }
 
+async function ingestPdfBytes(rawBytes: Buffer): Promise<{ readonly format: string; readonly proposedIds: number[] }> {
+  assertPdfMagicBytes(rawBytes);
+  try {
+    await extractPdfForIntake(rawBytes);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (!msg.includes('sovereign-pdf-extract')) throw err;
+  }
+  return { format: 'pdf', proposedIds: [] };
+}
+
 async function ingestByExtension(
   books: Books,
   rawBytes: Buffer,
@@ -91,10 +103,7 @@ async function ingestByExtension(
     const imported = importXlsxEdits(books, rawBytes, opts.actor);
     return { format: 'xlsx', proposedIds: imported.createdProposals.map((p) => p.id) };
   }
-  if (opts.lowerName.endsWith('.pdf')) {
-    await extractPdfForIntake(rawBytes);
-    return { format: 'pdf', proposedIds: [] };
-  }
+  if (opts.lowerName.endsWith('.pdf')) return ingestPdfBytes(rawBytes);
   const stmt = parseBankCsv(rawBytes);
   const rows = stmt.rows.map((r) => ({ date: r.date, description: r.description, amountCents: r.amountCents }));
   return { format: 'csv', proposedIds: proposeStatementRows(books, opts, rows) };
@@ -240,8 +249,12 @@ async function handleChecklistSignoff(ctx: ScreenRouteCtx): Promise<void> {
   if (entity !== '') ctx.session.checklistEntity = entity as ChecklistEntityType;
   const itemId = strField(parsed.data, 'itemId');
   if (itemId !== '') {
-    const answer = strField(parsed.data, 'answer', 'complete') as ChecklistSignoffAnswer;
-    ctx.session.checklistSignoffs.set(itemId, { itemId, answer, signedBy: 'owner', note: 'Signed off in sa ui' });
+    const rawAns = strField(parsed.data, 'answer', 'yes');
+    if (!VALID_CHECKLIST_ANSWERS.has(rawAns)) {
+      sendJson(ctx.res, HTTP_BAD_REQUEST, { error: `Invalid checklist answer: ${rawAns}` });
+      return;
+    }
+    ctx.session.checklistSignoffs.set(itemId, { itemId, answer: rawAns as ChecklistSignoffAnswer, signedBy: 'owner', note: 'Signed off in sa ui' });
   }
   sendJson(ctx.res, HTTP_OK, { ok: true, entity: ctx.session.checklistEntity, signedCount: ctx.session.checklistSignoffs.size });
 }

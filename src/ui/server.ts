@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { handleCoreApiRoute } from './api.ts';
 import { createUiDebugLogger, type UiDebugLogger } from './debug-log.ts';
-import { buildDesignSystemCss } from './design-system/index.ts';
+import { buildDesignSystemCss, renderSovereignEmblemSvg } from './design-system/index.ts';
 import {
   assertLoopbackBindHost,
   enforceRequestSecurity,
@@ -21,6 +21,7 @@ import { createWorkspaceSession, type UiWorkspaceSession } from './workspace-sta
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
+const FAVICON_SIZE = 32;
 
 /** Startup configuration for the loopback-only `sa ui` server. */
 export interface SaUiServerOptions {
@@ -69,6 +70,10 @@ function dispatchStaticAsset(pathname: string, res: ServerResponse, ctx: Request
   }
   if (pathname === '/assets/app.js') {
     sendText(res, HTTP_OK, 'application/javascript; charset=utf-8', ctx.jsBody);
+    return true;
+  }
+  if (pathname === '/favicon.ico') {
+    sendText(res, HTTP_OK, 'image/svg+xml; charset=utf-8', renderSovereignEmblemSvg(FAVICON_SIZE));
     return true;
   }
   return false;

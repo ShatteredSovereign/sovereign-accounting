@@ -34,7 +34,7 @@ function renderImportCard(session: UiWorkspaceSession): string {
     : '';
   const body = [
     helper,
-    '<form id="sov-import-form" data-testid="import-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">',
+    '<form id="sov-import-form" data-testid="import-form" class="sov-row">',
     '<input type="file" id="sov-import-file" data-testid="file-import-input" accept=".csv,.ofx,.qfx,.xlsx,.pdf" class="sov-input"/>',
     '<select id="sov-import-account" data-testid="import-account-select" class="sov-select"><option value="1000">Checking / Cash (1000)</option></select>',
     '<button type="submit" data-testid="btn-import-file" class="sov-btn sov-btn-primary">Import Statement</button>',
@@ -64,7 +64,7 @@ function renderSourcePreviewPane(books: Books): string {
     .join('');
   return renderCard({
     title: 'Source Document Provenance',
-    bodyHtml: `<ul data-testid="source-preview-pane" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">${items}</ul>`,
+    bodyHtml: `<ul data-testid="source-preview-pane" class="sov-list">${items}</ul>`,
   });
 }
 
@@ -79,5 +79,5 @@ export function renderTransactionsScreen(session: UiWorkspaceSession, books: Boo
     bodyHtml: renderQueueTable(openProposals),
   });
   const split = renderSplitPane(queueCard, renderSourcePreviewPane(books));
-  return [`<div><h1 style="margin:0 0 4px">Transactions</h1>${subtitle}</div>`, renderImportCard(session), split].join('\n');
+  return [`<div><h1 class="sov-h1">Transactions</h1>${subtitle}</div>`, renderImportCard(session), split].join('\n');
 }

@@ -176,6 +176,16 @@ html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var
 .sov-btn-primary:hover { background: var(--sov-accent-hover); }
 .sov-btn-danger { background: var(--sov-danger); border-color: var(--sov-danger); color: #FFFFFF; }
 .sov-input, .sov-select { min-height: 40px; padding: 8px 12px; border: 1px solid var(--sov-border-strong); border-radius: 6px; background: var(--sov-bg-surface); color: var(--sov-ink); font-size: 15px; font-family: inherit; }
+.sov-h1 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.sov-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sov-stack { display: flex; flex-direction: column; gap: 12px; }
+.sov-stack-sm { display: flex; flex-direction: column; gap: 6px; }
+.sov-form-narrow { max-width: 520px; }
+.sov-full { width: 100%; margin-top: 4px; }
+.sov-mb-sm { margin-bottom: 10px; }
+.sov-mt-sm { margin-top: 8px; }
+.sov-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.sov-check-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--sov-border); }
 @media (max-width: 900px) { .sov-shell { grid-template-columns: 1fr; } .sov-nav { flex-direction: row; overflow-x: auto; } .sov-split { grid-template-columns: 1fr; } }
 @media print { .sov-topbar, .sov-nav, .sov-shortcut-bar, .sov-drawer { display: none !important; } .sov-shell { display: block; } .sov-card { box-shadow: none; break-inside: avoid; } }
 `;
