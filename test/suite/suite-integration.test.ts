@@ -17,6 +17,7 @@ import {
   parsePdfBankStatement,
   probeSuiteStatus,
   selectModelRoute,
+  sniffFileBuffer,
   tryLoadSiblingModule,
 } from '../../src/suite/index.ts';
 import { startSaUiServer } from '../../src/ui/server.ts';
@@ -563,5 +564,18 @@ describe('Sovereign Suite Integration — Branch & Edge Coverage', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('covers extra sniff magics, currency formats, and review tier branches for cross-platform branch margin', () => {
+    assert.equal(parseCurrencyCents('+42'), 4200n);
+    assert.equal(parseCurrencyCents('12.5'), 1250n);
+    assert.equal(sniffFileBuffer(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), 'photo.jpg').kind, 'unknown');
+    assert.equal(sniffFileBuffer(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]), 'anim.gif').kind, 'unknown');
+    assert.equal(sniffFileBuffer(new Uint8Array([0xfe, 0xed, 0xfa, 0xcf, 0x00]), 'bin').executableDisguised, true);
+    assert.equal(parsePdfBankStatement('2026-03-01\t50.00').rows.length, 0);
+    assert.equal(parsePdfBankStatement('Opening Balance: none\nClosing Balance: none').balanced, false);
+    assert.equal(parsePdfBankStatement('2026-03-01\n2026-03-02 Desc 10.00').rows.length, 1);
+    const unclosedPdf = enc('%PDF-1.4\n(unclosed literal\n[unclosed array\nstream\nno-end\n%%EOF');
+    assert.equal(extractBuiltInPdfText(unclosedPdf), '');
   });
 });

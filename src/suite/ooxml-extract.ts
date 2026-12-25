@@ -97,13 +97,30 @@ function lookupSharedString(raw: string, shared: readonly string[]): string {
   return Number.isFinite(idx) ? (shared[idx] ?? '') : '';
 }
 
+function sliceBetween(src: string, open: string, close: string): string | null {
+  const start = src.indexOf(open);
+  if (start < 0) return null;
+  const end = src.indexOf(close, start + open.length);
+  return end < 0 ? null : src.slice(start + open.length, end);
+}
+
+function extractInlineCellText(cellXml: string): string | null {
+  const isBody = sliceBetween(cellXml, '<is>', '</is>');
+  if (isBody === null) return null;
+  const tOpen = isBody.indexOf('<t');
+  if (tOpen < 0) return null;
+  const gt = isBody.indexOf('>', tOpen);
+  const tClose = gt >= 0 ? isBody.indexOf('</t>', gt + 1) : -1;
+  return tClose < 0 ? null : decodeXmlText(isBody.slice(gt + 1, tClose)).trim();
+}
+
 function parseCellValue(cellXml: string, shared: readonly string[]): string {
-  const inline = /<is>[\s\S]*?<t\b[^>]*>([\s\S]*?)<\/t>[\s\S]*?<\/is>/.exec(cellXml);
-  if (inline !== null) return decodeXmlText(inline[1] ?? '').trim();
-  const vMatch = /<v>([\s\S]*?)<\/v>/.exec(cellXml);
-  if (vMatch === null) return '';
-  const raw = decodeXmlText(vMatch[1] ?? '').trim();
-  return /\bt="s"/.test(cellXml) ? lookupSharedString(raw, shared) : raw;
+  const inline = extractInlineCellText(cellXml);
+  if (inline !== null) return inline;
+  const vRaw = sliceBetween(cellXml, '<v>', '</v>');
+  if (vRaw === null) return '';
+  const raw = decodeXmlText(vRaw).trim();
+  return cellXml.includes('t="s"') ? lookupSharedString(raw, shared) : raw;
 }
 
 function parseWorksheetRows(xml: string, shared: readonly string[]): string[][] {

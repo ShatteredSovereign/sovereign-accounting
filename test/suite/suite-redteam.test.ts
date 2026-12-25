@@ -161,4 +161,18 @@ describe('Sovereign Suite Red-Team & Adversarial Fault-Injection', () => {
       /no eligible model profile/,
     );
   });
+
+  it('FM-013: handles ReDoS-shaped PDF and OOXML inputs in linear time without backtracking', async () => {
+    const start = performance.now();
+    const evilPdf = enc(`%PDF-1.4\nstream\n${'stream\na'.repeat(500)}\n(${'\\a'.repeat(500)}\n[${'[\\'.repeat(500)}\n%%EOF`);
+    await ingestUniversalFile(evilPdf, 'redos.pdf');
+    const evilLine = `2026-03-01${'\t'.repeat(2000)}not-a-number`;
+    assert.equal(parsePdfBankStatement(evilLine).rows.length, 0);
+    const evilXlsx = writeZip([
+      { name: 'xl/workbook.xml', data: enc('<workbook/>') },
+      { name: 'xl/worksheets/sheet1.xml', data: enc(`<worksheet><sheetData><row><c>${'<is>'.repeat(500)}${'<v>a'.repeat(500)}</c></row></sheetData></worksheet>`) },
+    ]);
+    await ingestUniversalFile(evilXlsx, 'redos.xlsx');
+    assert.ok(performance.now() - start < 2000);
+  });
 });
