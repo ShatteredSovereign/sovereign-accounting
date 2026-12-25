@@ -35,7 +35,7 @@ function renderImportCard(session: UiWorkspaceSession): string {
   const body = [
     helper,
     '<form id="sov-import-form" data-testid="import-form" class="sov-row">',
-    '<input type="file" id="sov-import-file" data-testid="file-import-input" accept=".csv,.ofx,.qfx,.xlsx,.pdf" class="sov-input"/>',
+    '<input type="file" id="sov-import-file" data-testid="file-import-input" accept=".csv,.ofx,.qfx,.qbo,.pdf,.docx,.xlsx,.pptx,.doc,.xls,.ppt" class="sov-input"/>',
     '<select id="sov-import-account" data-testid="import-account-select" class="sov-select"><option value="1000">Checking / Cash (1000)</option></select>',
     '<button type="submit" data-testid="btn-import-file" class="sov-btn sov-btn-primary">Import Statement</button>',
     '<button type="button" data-testid="btn-approve-all" data-action="approve-all" class="sov-btn">Approve All Open</button>',
@@ -43,7 +43,14 @@ function renderImportCard(session: UiWorkspaceSession): string {
     '<span id="sov-import-status" data-testid="import-status" class="sov-metric-sub" role="status"></span>',
     '</form>',
   ].join('');
-  return renderCard({ title: 'Import Bank or Spreadsheet File', bodyHtml: body });
+  const universal = [
+    '<div class="sov-row sov-mt-sm">',
+    '<input type="file" id="sov-universal-file" data-testid="universal-file-input" accept=".csv,.ofx,.qfx,.qbo,.pdf,.docx,.xlsx,.pptx,.doc,.xls,.ppt" class="sov-input"/>',
+    '<button type="button" id="sov-universal-btn" data-testid="btn-universal-ingest" data-action="universal-ingest" class="sov-btn">Universal Drop-Anything Ingest</button>',
+    '<span id="sov-universal-result" data-testid="universal-ingest-result" class="sov-metric-sub" role="status"></span>',
+    '</div>',
+  ].join('');
+  return renderCard({ title: 'Import Bank or Document File (CSV / OFX / PDF / Office)', bodyHtml: body + universal });
 }
 
 function renderSourcePreviewPane(books: Books): string {

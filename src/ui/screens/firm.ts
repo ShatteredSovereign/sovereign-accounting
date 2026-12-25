@@ -112,6 +112,36 @@ function renderChecklistRow(item: EvaluatedChecklistItem): string {
   });
 }
 
+
+function renderBinderSearchCard(): string {
+  return renderCard({
+    title: 'Client Binder Hybrid Search (Sovereign RAG)',
+    bodyHtml: [
+      '<p class="sov-metric-sub">Search across imported bank statements, journal memos, PDFs, and Office workpapers with SHA-256 citations.</p>',
+      '<div class="sov-row">',
+      '<input type="search" id="sov-binder-query" data-testid="binder-search-input" placeholder="Search vendor, memo, or workpaper..." class="sov-input"/>',
+      '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-binder-search" data-action="binder-search">Search Binder</button>',
+      '</div>',
+      '<div id="sov-binder-results" data-testid="binder-search-results" class="sov-metric-sub sov-mt-sm" role="status"></div>',
+    ].join(''),
+  });
+}
+
+function renderTaxBridgeCard(): string {
+  return renderCard({
+    title: '1-Click Tax Export Handoff & Sovereign Suite',
+    bodyHtml: [
+      '<p class="sov-metric-sub">Generate sealed sovereign.tax-handoff.v1 with TXF v042, Schedule C, and Form 8949 preview, or inspect integrated Sovereign suite modules.</p>',
+      '<div class="sov-row">',
+      '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-tax-handoff" data-action="tax-handoff">Generate Tax Handoff Preview</button>',
+      '<button type="button" class="sov-btn" data-testid="btn-suite-status" data-action="suite-status">Check Suite Modules</button>',
+      '</div>',
+      '<pre id="sov-tax-handoff-preview" data-testid="tax-handoff-preview" class="sov-metric-sub sov-mt-sm"></pre>',
+      '<div id="sov-suite-status-panel" data-testid="suite-status-panel" class="sov-metric-sub sov-mt-sm" role="status"></div>',
+    ].join(''),
+  });
+}
+
 function renderBundleCard(): string {
   return renderCard({
     title: 'Tamper-Evident Accountant Audit Bundle',
@@ -143,6 +173,8 @@ export function renderFirmScreen(session: UiWorkspaceSession, books: Books): str
   return [
     '<div><h1 class="sov-h1">Firm Binder</h1><p class="sov-metric-sub">Proforma SALY, Annual Client Organizer, Entity Checklists, and Tamper-Evident Audit Bundles.</p></div>',
     renderBundleCard(),
+    renderBinderSearchCard(),
+    renderTaxBridgeCard(),
     checklistCard,
     renderSalyCard(proforma, books, year),
     renderOrganizerCard(proforma, year),

@@ -6,6 +6,7 @@
 import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { Books, type SubledgerDoc, type VendorProfile } from '../core/index.ts';
+import type { BinderDocumentInput } from '../suite/binder-rag.ts';
 import { fail } from '../core/errors.ts';
 import { discoverPracticePortfolio, type EngagementSummary } from '../firm/portfolio.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
@@ -39,6 +40,7 @@ export interface UiWorkspaceSession {
   checklistEntity: ChecklistEntityType;
   checklistSignoffs: Map<string, UiChecklistSignoffRecord>;
   lastBundleDir: string | null;
+  binderDocs: BinderDocumentInput[];
 }
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['personal', 'business', 'firm']);
@@ -122,6 +124,7 @@ export function createWorkspaceSession(rootDir: string, booksPath?: string): UiW
     checklistEntity: 'sole-prop-schedule-c',
     checklistSignoffs: new Map<string, UiChecklistSignoffRecord>(),
     lastBundleDir: null,
+    binderDocs: [],
   };
 }
 
