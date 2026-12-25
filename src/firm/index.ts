@@ -17,3 +17,21 @@ export {
   type BackupManifest,
   type BackupVerifyResult,
 } from './backup.ts';
+export {
+  PROFORMA_SCHEMA_VERSION,
+  buildProformaPackage,
+  rollforwardSaly,
+  verifyProformaIntegrity,
+  type CarryforwardScheduleItem,
+  type CurrentYearRollforwardInput,
+  type LeadSheetTemplate,
+  type PayerShell,
+  type ProformaAccountRecord,
+  type ProformaInput,
+  type ProformaPackage,
+  type RecurringAjeTemplate,
+  type RolledForwardAccountRow,
+  type SalyRollforwardReport,
+  type SerializedProformaAccount,
+} from './proforma.ts';
+export { importProformaCsv } from './proforma-import.ts';
