@@ -1,0 +1,174 @@
+/**
+ * Loopback-only HTTP server for `sa ui`.
+ * Enforces 127.0.0.1 bind, Host/Origin/CSRF checks, strict CSP, and optional JSONL debug logging.
+ */
+
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { handleCoreApiRoute } from './api.ts';
+import { createUiDebugLogger, type UiDebugLogger } from './debug-log.ts';
+import { buildDesignSystemCss } from './design-system/index.ts';
+import {
+  assertLoopbackBindHost,
+  enforceRequestSecurity,
+  generateCsrfToken,
+  sendJson,
+  sendText,
+} from './security.ts';
+import { buildClientAppJs, renderWorkspaceShellPage, type UiRouteId } from './shell.ts';
+import { createWorkspaceSession, type UiWorkspaceSession } from './workspace-state.ts';
+
+const HTTP_OK = 200;
+const HTTP_BAD_REQUEST = 400;
+const HTTP_NOT_FOUND = 404;
+
+/** Startup configuration for the loopback-only `sa ui` server. */
+export interface SaUiServerOptions {
+  readonly host?: string;
+  readonly port?: number;
+  readonly dir?: string;
+  readonly booksPath?: string;
+  readonly debugLogPath?: string;
+}
+
+/** Running server handle returned by `startSaUiServer`. */
+export interface SaUiServerHandle {
+  readonly url: string;
+  readonly host: string;
+  readonly port: number;
+  readonly csrfToken: string;
+  readonly session: UiWorkspaceSession;
+  readonly debugLogPath: string | null;
+  close(): Promise<void>;
+}
+
+const ROUTE_MAP = new Map<string, UiRouteId>([
+  ['/', 'home'],
+  ['/transactions', 'transactions'],
+  ['/reconcile', 'reconcile'],
+  ['/arap', 'arap'],
+  ['/reports', 'reports'],
+  ['/firm', 'firm'],
+  ['/setup', 'setup'],
+  ['/settings', 'settings'],
+]);
+
+interface RequestContext {
+  readonly session: UiWorkspaceSession;
+  readonly csrfToken: string;
+  readonly getPort: () => number;
+  readonly cssBody: string;
+  readonly jsBody: string;
+  readonly debugLogger: UiDebugLogger | null;
+}
+
+function dispatchStaticAsset(pathname: string, res: ServerResponse, ctx: RequestContext): boolean {
+  if (pathname === '/assets/sovereign.css') {
+    sendText(res, HTTP_OK, 'text/css; charset=utf-8', ctx.cssBody);
+    return true;
+  }
+  if (pathname === '/assets/app.js') {
+    sendText(res, HTTP_OK, 'application/javascript; charset=utf-8', ctx.jsBody);
+    return true;
+  }
+  return false;
+}
+
+async function dispatchApiRoute(
+  req: IncomingMessage,
+  res: ServerResponse,
+  pathname: string,
+  ctx: RequestContext,
+): Promise<void> {
+  const startMs = Date.now();
+  const handled = await handleCoreApiRoute(ctx.session, req, res, {
+    pathname,
+    debugLogger: ctx.debugLogger,
+  });
+  if (!handled) sendJson(res, HTTP_NOT_FOUND, { error: `Unknown API route: ${pathname}` });
+  if (pathname !== '/api/debug-log') {
+    ctx.debugLogger?.record('api', {
+      method: req.method ?? 'GET',
+      route: pathname,
+      status: res.statusCode,
+      durationMs: Date.now() - startMs,
+    });
+  }
+}
+
+async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: RequestContext): Promise<void> {
+  const port = ctx.getPort();
+  if (!enforceRequestSecurity(req, res, port, ctx.csrfToken)) return;
+  const pathname = new URL(req.url ?? '/', `http://127.0.0.1:${String(port)}`).pathname;
+  if (dispatchStaticAsset(pathname, res, ctx)) return;
+  if (pathname.startsWith('/api/')) {
+    await dispatchApiRoute(req, res, pathname, ctx);
+    return;
+  }
+  const routeId = ROUTE_MAP.get(pathname);
+  if (routeId) {
+    const html = renderWorkspaceShellPage(ctx.session, routeId, ctx.csrfToken, {
+      debugEnabled: ctx.debugLogger !== null,
+    });
+    ctx.debugLogger?.record('nav', { route: pathname, routeId });
+    sendText(res, HTTP_OK, 'text/html; charset=utf-8', html);
+    return;
+  }
+  sendJson(res, HTTP_NOT_FOUND, { error: `Not found: ${pathname}` });
+}
+
+function handleIncoming(req: IncomingMessage, res: ServerResponse, ctx: RequestContext): void {
+  void dispatchRequest(req, res, ctx).catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    if (!res.headersSent) sendJson(res, HTTP_BAD_REQUEST, { error: message });
+  });
+}
+
+function listenServer(server: Server, port: number, host: string): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      server.off('error', reject);
+      resolve((server.address() as AddressInfo).port);
+    });
+  });
+}
+
+function closeServer(server: Server): Promise<void> {
+  server.closeAllConnections();
+  return new Promise<void>((resolve, reject) => {
+    server.close((err) => { if (err) { reject(err); } else { resolve(); } });
+  });
+}
+
+/** Start the loopback-only `sa ui` local HTTP server and return its handle. */
+export async function startSaUiServer(options: SaUiServerOptions = {}): Promise<SaUiServerHandle> {
+  const host = options.host ?? '127.0.0.1';
+  assertLoopbackBindHost(host);
+  const requestedPort = options.port ?? 0;
+  const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath);
+  const csrfToken = generateCsrfToken();
+  const debugLogger = createUiDebugLogger(options.debugLogPath);
+
+  let boundPort = requestedPort;
+  const ctx: RequestContext = {
+    session,
+    csrfToken,
+    getPort: () => boundPort,
+    cssBody: buildDesignSystemCss(),
+    jsBody: buildClientAppJs(),
+    debugLogger,
+  };
+  const server = createServer((req, res) => { handleIncoming(req, res, ctx); });
+  boundPort = await listenServer(server, requestedPort, host);
+
+  return {
+    url: `http://${host}:${String(boundPort)}`,
+    host,
+    port: boundPort,
+    csrfToken,
+    session,
+    debugLogPath: debugLogger?.path ?? null,
+    close: () => closeServer(server),
+  };
+}

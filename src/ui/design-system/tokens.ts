@@ -121,7 +121,7 @@ export function buildThemeCssVars(): string {
 
 const CORE_CSS = `
 *, *::before, *::after { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var(--sov-ink); font-family: var(--sov-font-sans); font-size: 14px; line-height: 1.5; }
+html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var(--sov-ink); font-family: var(--sov-font-sans); font-size: 15px; line-height: 1.5; }
 .sov-num, td.sov-num, th.sov-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .sov-mono { font-family: var(--sov-font-mono); font-size: 12.5px; }
 .sov-shell { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 56px 1fr auto; min-height: 100vh; }
@@ -169,13 +169,13 @@ html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var
 .sov-drawer[hidden] { display: none; }
 .sov-shortcut-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; padding: 6px 16px; font-size: 11.5px; color: var(--sov-ink-muted); background: var(--sov-bg-surface); border-top: 1px solid var(--sov-border); }
 .sov-kbd { font-family: var(--sov-font-mono); padding: 1px 5px; border: 1px solid var(--sov-border-strong); border-radius: 4px; background: var(--sov-bg-subtle); color: var(--sov-ink); }
-.sov-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--sov-border-strong); background: var(--sov-bg-surface); color: var(--sov-ink); font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: none; }
+.sov-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 9px 14px; border-radius: 6px; border: 1px solid var(--sov-border-strong); background: var(--sov-bg-surface); color: var(--sov-ink); font-size: 14.5px; font-weight: 500; cursor: pointer; text-decoration: none; }
 .sov-btn:focus-visible, .sov-input:focus-visible, .sov-select:focus-visible { outline: 2px solid var(--sov-gold); outline-offset: 1px; }
 .sov-btn-primary { background: var(--sov-accent); border-color: var(--sov-accent); color: #FFFFFF; }
 [data-theme="dark"] .sov-btn-primary { color: #0C0C10; font-weight: 600; }
 .sov-btn-primary:hover { background: var(--sov-accent-hover); }
 .sov-btn-danger { background: var(--sov-danger); border-color: var(--sov-danger); color: #FFFFFF; }
-.sov-input, .sov-select { padding: 7px 10px; border: 1px solid var(--sov-border-strong); border-radius: 6px; background: var(--sov-bg-surface); color: var(--sov-ink); font-size: 13.5px; font-family: inherit; }
+.sov-input, .sov-select { min-height: 40px; padding: 8px 12px; border: 1px solid var(--sov-border-strong); border-radius: 6px; background: var(--sov-bg-surface); color: var(--sov-ink); font-size: 15px; font-family: inherit; }
 @media (max-width: 900px) { .sov-shell { grid-template-columns: 1fr; } .sov-nav { flex-direction: row; overflow-x: auto; } .sov-split { grid-template-columns: 1fr; } }
 @media print { .sov-topbar, .sov-nav, .sov-shortcut-bar, .sov-drawer { display: none !important; } .sov-shell { display: block; } .sov-card { box-shadow: none; break-inside: avoid; } }
 `;
