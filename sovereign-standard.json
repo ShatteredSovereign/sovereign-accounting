@@ -17,7 +17,10 @@
       "src/core/money.ts",
       "src/core/refs.ts",
       "src/core/signing.ts",
-      "src/core/validate.ts"
+      "src/core/validate.ts",
+      "src/core/financial-statements.ts",
+      "src/core/reconciliation.ts",
+      "src/templates/coa-templates.ts"
     ],
     "cliFiles": [
       "src/cli/bin.ts",

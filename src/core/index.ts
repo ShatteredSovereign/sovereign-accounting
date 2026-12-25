@@ -11,3 +11,35 @@ export { canonicalize, type Json } from './canonical.ts';
 export { formatEntryNo, formatRef, formatSourceNo, parseRef, type Ref } from './refs.ts';
 export type { LedgerAccount, LedgerLine, LedgerQuery, TrialBalance, TrialBalanceRow } from './reports.ts';
 export type { Problem, VerifyReport } from './verify.ts';
+export {
+  DEFAULT_1099_THRESHOLD_CENTS,
+  buildBalanceSheet,
+  buildBookToTaxBridge,
+  buildIncomeStatement,
+  buildSixColumnTrialBalance,
+  rollup1099Vendors,
+  type AdjustmentLayer,
+  type AdjustmentLine,
+  type BalanceSheet,
+  type BookToTaxBridge,
+  type BookToTaxItem,
+  type IncomeStatement,
+  type SixColumnTrialBalance,
+  type SixColumnTrialBalanceRow,
+  type StatementLine,
+  type Vendor1099Summary,
+  type VendorPayment,
+} from './financial-statements.ts';
+export {
+  reconcileStatement,
+  verifyCarryforwardParity,
+  type CarryforwardMismatch,
+  type CarryforwardParityInput,
+  type CarryforwardParityReport,
+  type LedgerItem,
+  type MatchedItem,
+  type PermanentAccountBalance,
+  type ReconcileInput,
+  type ReconciliationReport,
+  type StatementItem,
+} from './reconciliation.ts';
