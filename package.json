@@ -57,6 +57,10 @@
       "types": "./dist/templates/index.d.ts",
       "default": "./dist/templates/index.js"
     },
+    "./rules": {
+      "types": "./dist/rules/index.d.ts",
+      "default": "./dist/rules/index.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {

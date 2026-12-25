@@ -43,3 +43,16 @@ export {
   type ReconciliationReport,
   type StatementItem,
 } from './reconciliation.ts';
+export {
+  assertPeriodAllowsEntry,
+  closePeriod,
+  createBatchRecord,
+  createPeriodLockState,
+  markBatchRolledBack,
+  planBatchRollback,
+  reopenPeriod,
+  type BatchRecord,
+  type BatchRollbackPlan,
+  type PeriodLockEvent,
+  type PeriodLockState,
+} from './period-control.ts';
