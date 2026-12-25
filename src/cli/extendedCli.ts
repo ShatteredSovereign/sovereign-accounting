@@ -41,4 +41,5 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'checklists list': () => 0,
   'checklists evaluate': checklistsEvaluateCommand,
   'checklists signoff': () => 0,
+  ui: () => 0,
 };

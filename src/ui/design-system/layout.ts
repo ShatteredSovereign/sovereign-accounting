@@ -53,7 +53,7 @@ export function renderLeftNav(items: readonly LeftNavItem[]): string {
     }
     const cls = item.active === true ? ' class="sov-active"' : '';
     const badge = item.badge === undefined ? '' : `<span class="sov-badge sov-badge-neutral">${escapeHtml(item.badge)}</span>`;
-    parts.push(`<a href="${sanitizeHref(item.href)}" data-nav-id="${escapeHtml(item.id)}"${cls}><span>${escapeHtml(item.label)}</span>${badge}</a>`);
+    parts.push(`<a href="${sanitizeHref(item.href)}" data-nav-id="${escapeHtml(item.id)}" data-testid="nav-${escapeHtml(item.id)}"${cls}><span>${escapeHtml(item.label)}</span>${badge}</a>`);
   }
   parts.push('</nav>');
   return parts.join('');
@@ -69,7 +69,7 @@ export function renderTabs(tabs: readonly WorkspaceTabItem[]): string {
   const items = tabs
     .map((t) => {
       const cls = t.active === true ? 'sov-tab sov-active' : 'sov-tab';
-      return `<a class="${cls}" href="${sanitizeHref(t.href)}" data-tab-id="${escapeHtml(t.id)}">${escapeHtml(t.label)}</a>`;
+      return `<a class="${cls}" href="${sanitizeHref(t.href)}" data-tab-id="${escapeHtml(t.id)}" data-testid="tab-${escapeHtml(t.id)}">${escapeHtml(t.label)}</a>`;
     })
     .join('');
   return `<div class="sov-tabs" role="tablist">${items}</div>`;
@@ -85,7 +85,7 @@ export function renderModalDrawer(input: {
   const hiddenAttr = input.open === true ? '' : ' hidden';
   return [
     `<aside id="${escapeHtml(input.id)}" class="sov-drawer" role="dialog" aria-label="${escapeHtml(input.title)}"${hiddenAttr}>`,
-    `<div class="sov-card-head"><h2 class="sov-card-title">${escapeHtml(input.title)}</h2><button type="button" class="sov-btn" data-close-drawer="${escapeHtml(input.id)}">Close</button></div>`,
+    `<div class="sov-card-head"><h2 class="sov-card-title">${escapeHtml(input.title)}</h2><button type="button" class="sov-btn" data-close-drawer="${escapeHtml(input.id)}" data-testid="drawer-close-${escapeHtml(input.id)}">Close</button></div>`,
     input.bodyHtml,
     '</aside>',
   ].join('');

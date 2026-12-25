@@ -85,6 +85,10 @@
     "./ui-kit": {
       "types": "./dist/ui/design-system/index.d.ts",
       "default": "./dist/ui/design-system/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
     }
   },
   "bin": {

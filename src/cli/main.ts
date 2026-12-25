@@ -13,6 +13,7 @@ import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP } from './cliStarLinks.ts';
 import { COMMANDS } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
+import { uiNoBooksCommand } from './uiCli.ts';
 import {
   checklistsListNoBooks,
   checklistsSignoffNoBooks,
@@ -67,6 +68,9 @@ const OPTIONS = {
   port: { type: 'string' },
   item: { type: 'string' },
   answer: { type: 'string' },
+  dir: { type: 'string' },
+  open: { type: 'boolean', default: false },
+  'debug-log': { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -232,10 +236,9 @@ Next: cd ${folder} && sa proposals`);
   return 0;
 }
 
-const NO_BOOKS_COMMANDS: ReadonlyMap<
-  string,
-  (args: readonly string[], opts: Ctx['opts'], io: Io) => number
-> = new Map([
+type NoBooksHandler = (args: readonly string[], opts: Ctx['opts'], io: Io) => number | Promise<number>;
+
+const NO_BOOKS_COMMANDS: ReadonlyMap<string, NoBooksHandler> = new Map<string, NoBooksHandler>([
   ['verify-backup', verifyBackupNoBooks],
   ['restore', restoreBackupNoBooks],
   ['proforma import', proformaImportNoBooks],
@@ -244,6 +247,7 @@ const NO_BOOKS_COMMANDS: ReadonlyMap<
   ['organizer status', organizerStatusNoBooks],
   ['checklists list', checklistsListNoBooks],
   ['checklists signoff', checklistsSignoffNoBooks],
+  ['ui', uiNoBooksCommand],
 ]);
 
 async function runCommand(req: ResolvedCommand): Promise<number> {
