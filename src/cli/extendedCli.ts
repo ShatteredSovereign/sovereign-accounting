@@ -13,6 +13,7 @@ import {
 import { mcpServeCommand } from './mcpCli.ts';
 import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
 import { viewCommand } from './viewerCli.ts';
+import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
 
 /** Map of extended CLI subcommands merged into COMMANDS. */
 export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
@@ -29,4 +30,6 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'proforma rollforward': proformaRollforwardCommand,
   'mcp-serve': mcpServeCommand,
   view: (c) => viewCommand(c),
+  'xlsx-export': xlsxExportCommand,
+  'xlsx-diff': xlsxDiffCommand,
 };
