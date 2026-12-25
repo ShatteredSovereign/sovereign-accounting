@@ -81,6 +81,10 @@
     "./bundle": {
       "types": "./dist/bundle/index.d.ts",
       "default": "./dist/bundle/index.js"
+    },
+    "./ui-kit": {
+      "types": "./dist/ui/design-system/index.d.ts",
+      "default": "./dist/ui/design-system/index.js"
     }
   },
   "bin": {
