@@ -61,6 +61,14 @@
       "types": "./dist/rules/index.d.ts",
       "default": "./dist/rules/index.js"
     },
+    "./firm": {
+      "types": "./dist/firm/index.d.ts",
+      "default": "./dist/firm/index.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp/index.d.ts",
+      "default": "./dist/mcp/index.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
