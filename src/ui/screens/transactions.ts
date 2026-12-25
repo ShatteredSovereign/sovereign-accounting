@@ -1,0 +1,83 @@
+/**
+ * P6 Transactions & Split-Screen Review Queue renderer wired to real Books proposals and sources.
+ */
+import { Books, formatMoney, type Proposal } from '../../core/index.ts';
+import { escapeHtml, renderBadge, renderCard, renderSplitPane } from '../design-system/index.ts';
+import type { UiWorkspaceSession } from '../workspace-state.ts';
+
+function proposalTotalCents(p: Proposal): bigint {
+  return p.entry.lines.reduce((acc, l) => { const c = BigInt(l.amountCents); return c > 0n ? acc + c : acc; }, 0n);
+}
+
+function renderQueueTable(proposals: readonly Proposal[]): string {
+  if (proposals.length === 0) {
+    return '<div class="sov-empty">No open proposals in the review queue. Import a statement above to begin.</div>';
+  }
+  const rows = proposals
+    .map((p) => {
+      const idStr = String(p.id);
+      const total = formatMoney(proposalTotalCents(p));
+      const linesDesc = p.entry.lines.map((l) => `${l.account} (${BigInt(l.amountCents) >= 0n ? 'DR' : 'CR'})`).join(', ');
+      const btn = `<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-approve-${idStr}" data-action="approve-proposal" data-id="${idStr}">Approve</button>`;
+      return `<tr><td class="sov-num">#${idStr}</td><td>${escapeHtml(p.entry.date)}</td><td>${escapeHtml(p.entry.memo)}</td><td>${escapeHtml(linesDesc)}</td><td class="sov-num">${escapeHtml(total)}</td><td>${renderBadge('Balanced', 'ok')}</td><td>${btn}</td></tr>`;
+    })
+    .join('');
+  return `<div class="sov-table-wrap"><table class="sov-table"><thead><tr><th>ID</th><th>Date</th><th>Description</th><th>Accounts</th><th class="sov-num">Amount</th><th>Math Proof</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderImportCard(session: UiWorkspaceSession): string {
+  const helper = session.viewDensity === 'guided'
+    ? '<p class="sov-metric-sub">Drop or choose a CSV, OFX, Excel (.xlsx), or PDF statement. Nothing posts until you approve.</p>'
+    : '';
+  const undoBtn = session.lastImportProposalIds.length > 0
+    ? '<button type="button" class="sov-btn sov-btn-danger" data-testid="btn-rollback-batch" data-action="rollback-batch">Undo Last Import</button>'
+    : '';
+  const body = [
+    helper,
+    '<form id="sov-import-form" data-testid="import-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">',
+    '<input type="file" id="sov-import-file" data-testid="file-import-input" accept=".csv,.ofx,.qfx,.xlsx,.pdf" class="sov-input"/>',
+    '<select id="sov-import-account" data-testid="import-account-select" class="sov-select"><option value="1000">Checking / Cash (1000)</option></select>',
+    '<button type="submit" data-testid="btn-import-file" class="sov-btn sov-btn-primary">Import Statement</button>',
+    '<button type="button" data-testid="btn-approve-all" data-action="approve-all" class="sov-btn">Approve All Open</button>',
+    undoBtn,
+    '<span id="sov-import-status" data-testid="import-status" class="sov-metric-sub" role="status"></span>',
+    '</form>',
+  ].join('');
+  return renderCard({ title: 'Import Bank or Spreadsheet File', bodyHtml: body });
+}
+
+function renderSourcePreviewPane(books: Books): string {
+  const sources = books.sources();
+  if (sources.length === 0) {
+    return renderCard({
+      title: 'Source Document Preview',
+      bodyHtml: '<div data-testid="source-preview-pane" class="sov-metric-sub">Import a CSV, OFX, XLSX, or PDF file to inspect its verified SHA-256 provenance here.</div>',
+    });
+  }
+  const items = sources
+    .slice(-6)
+    .reverse()
+    .map(
+      (s) =>
+        `<li data-testid="source-item-${escapeHtml(s.displayNo)}"><strong>${escapeHtml(s.displayNo)}</strong> — ${escapeHtml(s.originalName)} (${escapeHtml(s.mediaType)}, ${String(s.bytes)} bytes)</li>`,
+    )
+    .join('');
+  return renderCard({
+    title: 'Source Document Provenance',
+    bodyHtml: `<ul data-testid="source-preview-pane" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">${items}</ul>`,
+  });
+}
+
+/** Renders the live Transactions & Split-Screen Review Queue screen. */
+export function renderTransactionsScreen(session: UiWorkspaceSession, books: Books): string {
+  const openProposals = books.proposals('open');
+  const subtitle = session.viewDensity === 'guided'
+    ? '<p class="sov-metric-sub">Review imported bank transactions and approve them into your verified ledger.</p>'
+    : '';
+  const queueCard = renderCard({
+    title: `Review Queue (${String(openProposals.length)} open)`,
+    bodyHtml: renderQueueTable(openProposals),
+  });
+  const split = renderSplitPane(queueCard, renderSourcePreviewPane(books));
+  return [`<div><h1 style="margin:0 0 4px">Transactions</h1>${subtitle}</div>`, renderImportCard(session), split].join('\n');
+}

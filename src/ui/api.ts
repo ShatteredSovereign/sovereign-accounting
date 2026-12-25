@@ -4,6 +4,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Books } from '../core/books.ts';
 import { listCoaTemplates } from '../templates/coa-templates.ts';
+import { handleExportRoute } from './api-exports.ts';
+import { handleScreenApiRoute } from './api-screens.ts';
 import { isValidDebugEventKind, type UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import {
@@ -123,18 +125,18 @@ export async function handleCoreApiRoute(
   session: UiWorkspaceSession,
   req: IncomingMessage,
   res: ServerResponse,
-  route: { readonly pathname: string; readonly debugLogger?: UiDebugLogger | null },
+  route: {
+    readonly pathname: string;
+    readonly searchParams?: URLSearchParams;
+    readonly debugLogger?: UiDebugLogger | null;
+  },
 ): Promise<boolean> {
-  const pathname = route.pathname;
   const debugLogger = route.debugLogger ?? null;
-  const method = (req.method ?? 'GET').toUpperCase();
-  if (method === 'POST' && pathname === '/api/debug-log') {
-    await handleDebugLog(req, res, debugLogger);
-    return true;
-  }
-  const key = `${(req.method ?? 'GET').toUpperCase()} ${pathname}`;
-  const handler = CORE_API_ROUTES.get(key);
-  if (handler === undefined) return false;
-  await handler(session, req, res);
-  return true;
+  const searchParams = route.searchParams ?? new URLSearchParams();
+  const key = `${(req.method ?? 'GET').toUpperCase()} ${route.pathname}`;
+  if (key === 'POST /api/debug-log') { await handleDebugLog(req, res, debugLogger); return true; }
+  if (key === 'GET /api/export') { handleExportRoute(session, searchParams.get('format') ?? '', res); return true; }
+  const coreHandler = CORE_API_ROUTES.get(key);
+  if (coreHandler !== undefined) { await coreHandler(session, req, res); return true; }
+  return handleScreenApiRoute(session, req, res, { pathname: route.pathname, searchParams, debugLogger });
 }

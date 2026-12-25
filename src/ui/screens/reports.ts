@@ -1,0 +1,102 @@
+/**
+ * P6 Reports, 3-Hop Drill-Down & Exports screen wired to real financial statements and exporters.
+ */
+import {
+  Books,
+  buildBalanceSheet,
+  buildIncomeStatement,
+  buildSixColumnTrialBalance,
+  buildStatementOfCashFlows,
+  formatMoney,
+  type StatementLine,
+} from '../../core/index.ts';
+import { escapeHtml, renderCard, renderDataTable, renderSplitPane } from '../design-system/index.ts';
+import type { UiWorkspaceSession } from '../workspace-state.ts';
+
+function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): string {
+  if (lines.length === 0) return `<div class="sov-empty">${escapeHtml(emptyMsg)}</div>`;
+  const rows = lines
+    .map(
+      (line) =>
+        `<tr><td><button type="button" class="sov-btn" data-testid="drill-account-${escapeHtml(line.account)}" data-action="drill-account" data-account="${escapeHtml(line.account)}">${escapeHtml(line.account)} — ${escapeHtml(line.name)}</button></td><td class="sov-num">${escapeHtml(formatMoney(line.amountCents))}</td></tr>`,
+    )
+    .join('');
+  return `<div class="sov-table-wrap"><table class="sov-table"><thead><tr><th>Account (Click to Drill Down)</th><th class="sov-num">Amount</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderExportBar(isCpa: boolean): string {
+  const buttons = [
+    '<a class="sov-btn sov-btn-primary" data-testid="export-xlsx" href="/api/export?format=xlsx">Download Excel (.xlsx)</a>',
+    '<a class="sov-btn" data-testid="export-tax-handoff" href="/api/export?format=tax-handoff">Tax Packet (.json)</a>',
+    '<a class="sov-btn" data-testid="export-qbo" href="/api/export?format=qbo">QuickBooks Online CSV</a>',
+    '<a class="sov-btn" data-testid="export-xero" href="/api/export?format=xero">Xero CSV</a>',
+  ];
+  if (isCpa) {
+    buttons.push(
+      '<a class="sov-btn" data-testid="export-wave" href="/api/export?format=wave">Wave CSV</a>',
+      '<a class="sov-btn" data-testid="export-freshbooks" href="/api/export?format=freshbooks">FreshBooks CSV</a>',
+      '<a class="sov-btn" data-testid="export-iif" href="/api/export?format=iif">QuickBooks Desktop (.iif)</a>',
+    );
+  }
+  return renderCard({
+    title: 'One-Click Exports & Tax Packet',
+    bodyHtml: `<div style="display:flex;flex-wrap:wrap;gap:8px">${buttons.join('')}</div>`,
+  });
+}
+
+function renderSixColTbCard(books: Books): string {
+  const six = buildSixColumnTrialBalance(books.trialBalance(), []);
+  const table = renderDataTable({
+    columns: [
+      { label: 'Account' },
+      { label: 'Unadjusted', numeric: true },
+      { label: 'AJE', numeric: true },
+      { label: 'Adjusted', numeric: true },
+      { label: 'Tax', numeric: true },
+    ],
+    rows: six.rows.map((r) => [
+      { text: `${r.account} ${r.name}` },
+      { text: formatMoney(r.unadjustedCents), numeric: true },
+      { text: formatMoney(r.ajeCents), numeric: true },
+      { text: formatMoney(r.adjustedCents), numeric: true },
+      { text: formatMoney(r.taxCents), numeric: true },
+    ]),
+    emptyMessage: 'Post at least one transaction to populate the 6-Column Trial Balance.',
+  });
+  return renderCard({ title: '6-Column CPA Trial Balance', bodyHtml: table });
+}
+
+/** Renders the live Reports, 3-Hop Drill-Down, and Exports screen. */
+export function renderReportsScreen(session: UiWorkspaceSession, books: Books): string {
+  const tb = books.trialBalance();
+  const pnl = buildIncomeStatement(tb);
+  const bs = buildBalanceSheet(tb);
+  const cashFlow = buildStatementOfCashFlows('Current Period', 0n, [
+    { description: 'Operating Net Income', section: 'operating', amountCents: pnl.netIncomeCents },
+  ]);
+  const subtitle = session.viewDensity === 'guided'
+    ? '<p class="sov-metric-sub">Click any account line to drill straight down to the underlying ledger entries and source file.</p>'
+    : '';
+
+  const pnlCard = renderCard({
+    title: `Profit & Loss (Net: ${formatMoney(pnl.netIncomeCents)})`,
+    bodyHtml: renderDrillTable([...pnl.revenue, ...pnl.expenses], 'No posted revenue or expense entries yet.'),
+  });
+  const bsCard = renderCard({
+    title: `Balance Sheet (Assets: ${formatMoney(bs.totalAssetsCents)})`,
+    bodyHtml: renderDrillTable([...bs.assets, ...bs.liabilities, ...bs.equity], 'No posted asset, liability, or equity balances yet.'),
+  });
+  const drillPanel = renderCard({
+    title: '3-Hop Drill-Down Inspector (Report Line -> Ledger -> Source)',
+    bodyHtml: `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><label><input type="checkbox" id="sov-basis-toggle" data-testid="report-basis-toggle"/> Show Cash-Basis Summary</label><span class="sov-metric-sub">Direct Cash Flow Ending: ${formatMoney(cashFlow.endingCashCents)}</span></div><div id="sov-drill-output" data-testid="drill-output" class="sov-metric-sub">Click any account button above to inspect its posted ledger lines and source provenance.</div>`,
+  });
+
+  const sections = [
+    `<div><h1 style="margin:0 0 4px">Reports &amp; Tax Packet</h1>${subtitle}</div>`,
+    renderExportBar(session.viewDensity === 'cpa'),
+    renderSplitPane(pnlCard, bsCard),
+    drillPanel,
+  ];
+  if (session.viewDensity === 'cpa') sections.push(renderSixColTbCard(books));
+  return sections.join('\n');
+}

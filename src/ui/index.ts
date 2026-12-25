@@ -15,7 +15,6 @@ export { startSaUiServer, type SaUiServerHandle, type SaUiServerOptions } from '
 export { renderWorkspaceShellPage, type UiRouteId } from './shell.ts';
 export {
   createWorkspaceSession,
-  ensureWorkspaceRoot,
   listWorkspaceClients,
   runGuidedSetup,
   switchActiveClient,
