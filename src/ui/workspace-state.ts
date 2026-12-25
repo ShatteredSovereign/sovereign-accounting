@@ -73,7 +73,7 @@ export function createWorkspaceSession(rootDir: string, initialBooksPath?: strin
 }
 
 function sanitizeClientSlug(name: string): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').split('-').filter(Boolean).join('-');
   return slug === '' ? 'my-books' : slug;
 }
 
