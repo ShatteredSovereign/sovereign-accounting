@@ -14,6 +14,7 @@ import { mcpServeCommand } from './mcpCli.ts';
 import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
 import { viewCommand } from './viewerCli.ts';
 import { bundleCommand } from './bundleCli.ts';
+import { checklistsEvaluateCommand } from './organizerCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
 
 /** Map of extended CLI subcommands merged into COMMANDS. */
@@ -35,4 +36,9 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'xlsx-diff': xlsxDiffCommand,
   bundle: bundleCommand,
   'verify-bundle': () => 0,
+  'organizer generate': () => 0,
+  'organizer status': () => 0,
+  'checklists list': () => 0,
+  'checklists evaluate': checklistsEvaluateCommand,
+  'checklists signoff': () => 0,
 };

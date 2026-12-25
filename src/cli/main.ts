@@ -13,6 +13,12 @@ import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP } from './cliStarLinks.ts';
 import { COMMANDS } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
+import {
+  checklistsListNoBooks,
+  checklistsSignoffNoBooks,
+  organizerGenerateNoBooks,
+  organizerStatusNoBooks,
+} from './organizerCli.ts';
 import { proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firmCli.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
 
@@ -59,6 +65,8 @@ const OPTIONS = {
   'staging-dir': { type: 'string' },
   instructions: { type: 'string' },
   port: { type: 'string' },
+  item: { type: 'string' },
+  answer: { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -232,6 +240,10 @@ const NO_BOOKS_COMMANDS: ReadonlyMap<
   ['restore', restoreBackupNoBooks],
   ['proforma import', proformaImportNoBooks],
   ['verify-bundle', verifyBundleNoBooks],
+  ['organizer generate', organizerGenerateNoBooks],
+  ['organizer status', organizerStatusNoBooks],
+  ['checklists list', checklistsListNoBooks],
+  ['checklists signoff', checklistsSignoffNoBooks],
 ]);
 
 async function runCommand(req: ResolvedCommand): Promise<number> {
