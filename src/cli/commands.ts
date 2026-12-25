@@ -7,6 +7,15 @@ import { parseEntryJson } from './entry-json.ts';
 import { citeDetail, intakeCommand, proposalsList } from './intake-commands.ts';
 import { arg, intArg, money, need, opt, print, table, type Ctx } from './context.ts';
 import { exportCommand } from './export-commands.ts';
+import {
+  backupCommand,
+  proformaExportCommand,
+  proformaRollforwardCommand,
+  templatesApplyCommand,
+  templatesListCommand,
+} from './firm-commands.ts';
+import { mcpServeCommand } from './mcp-command.ts';
+import { reconcileCommand, reviewQueueCommand, statementsCommand } from './report-commands.ts';
 
 function proposalText(p: Proposal): string {
   const e = p.entry;
@@ -187,4 +196,16 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   gl,
   export: exportCommand,
   verify,
+  'templates list': templatesListCommand,
+  'templates apply': templatesApplyCommand,
+  statements: statementsCommand,
+  reconcile: reconcileCommand,
+  'review-queue': reviewQueueCommand,
+  backup: backupCommand,
+  'verify-backup': () => 0,
+  restore: () => 0,
+  'proforma export': proformaExportCommand,
+  'proforma import': () => 0,
+  'proforma rollforward': proformaRollforwardCommand,
+  'mcp-serve': mcpServeCommand,
 };

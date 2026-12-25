@@ -9,12 +9,16 @@ import { exportQbdIifAje, exportQbdIifCoa } from './qbd-iif.ts';
 import { exportQboCsvAje, exportQboCsvCoa, exportQboCsvTb } from './qbo-csv.ts';
 import { exportTaxSummaryJson } from './tax-summary.ts';
 import type { ExportOutput, ExportRequest } from './types.ts';
+import { exportFreshbooksCsvAje, exportFreshbooksCsvCoa, exportFreshbooksCsvTb } from './freshbooks-csv.ts';
+import { exportWaveCsvAje, exportWaveCsvCoa, exportWaveCsvTb } from './wave-csv.ts';
 import { exportXeroCsvAje, exportXeroCsvCoa } from './xero-csv.ts';
 
 export { extractBooksExportDataset, type BooksExportExtractOptions } from './books-export.ts';
 export { exportGenericCsvAje, exportGenericCsvCoa, exportGenericCsvTb } from './generic-csv.ts';
 export { exportQbdIifAje, exportQbdIifCoa } from './qbd-iif.ts';
 export { exportQboCsvAje, exportQboCsvCoa, exportQboCsvTb } from './qbo-csv.ts';
+export { exportFreshbooksCsvAje, exportFreshbooksCsvCoa, exportFreshbooksCsvTb } from './freshbooks-csv.ts';
+export { exportWaveCsvAje, exportWaveCsvCoa, exportWaveCsvTb } from './wave-csv.ts';
 export { exportXeroCsvAje, exportXeroCsvCoa } from './xero-csv.ts';
 export {
   assertSafeObjectKeys,
@@ -83,6 +87,12 @@ const DISPATCH: Readonly<Record<string, ExportHandler>> = {
   'qbo-csv:tb': (r) => exportQboCsvTb(requireField(r.dataset.trialBalance, 'trialBalance'), r.maxImbalanceCents),
   'xero-csv:aje': (r) => exportXeroCsvAje(requireField(r.dataset.entries, 'entries'), r.maxImbalanceCents),
   'xero-csv:coa': (r) => exportXeroCsvCoa(requireField(r.dataset.accounts, 'accounts')),
+  'wave-csv:aje': (r) => exportWaveCsvAje(requireField(r.dataset.entries, 'entries'), r.maxImbalanceCents),
+  'wave-csv:coa': (r) => exportWaveCsvCoa(requireField(r.dataset.accounts, 'accounts')),
+  'wave-csv:tb': (r) => exportWaveCsvTb(requireField(r.dataset.trialBalance, 'trialBalance'), r.maxImbalanceCents),
+  'freshbooks-csv:aje': (r) => exportFreshbooksCsvAje(requireField(r.dataset.entries, 'entries'), r.maxImbalanceCents),
+  'freshbooks-csv:coa': (r) => exportFreshbooksCsvCoa(requireField(r.dataset.accounts, 'accounts')),
+  'freshbooks-csv:tb': (r) => exportFreshbooksCsvTb(requireField(r.dataset.trialBalance, 'trialBalance'), r.maxImbalanceCents),
   'generic-csv:aje': (r) => exportGenericCsvAje(requireField(r.dataset.entries, 'entries'), r.maxImbalanceCents),
   'generic-csv:coa': (r) => exportGenericCsvCoa(requireField(r.dataset.accounts, 'accounts')),
   'generic-csv:tb': (r) => exportGenericCsvTb(requireField(r.dataset.trialBalance, 'trialBalance'), r.maxImbalanceCents),

@@ -12,6 +12,7 @@ import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP } from './cliStarLinks.ts';
 import { COMMANDS } from './commands.ts';
+import { proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firm-commands.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
 
 export { UsageError, type Io } from './context.ts';
@@ -50,6 +51,12 @@ const OPTIONS = {
   entity: { type: 'string' },
   'tax-year': { type: 'string' },
   out: { type: 'string' },
+  'cash-basis': { type: 'boolean', default: false },
+  'opening-cash': { type: 'string' },
+  'high-value': { type: 'string' },
+  'intake-dir': { type: 'string' },
+  'staging-dir': { type: 'string' },
+  instructions: { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -110,8 +117,15 @@ Reports and checks
                                          general ledger
   export --format FMT --type DOC [--kind K] [--from DATE] [--to DATE] [--as-of DATE] [--out FILE]
                                          export AJEs, COA, TB, or TaxSummaryJson
-                                         formats: qbd-iif, qbo-csv, xero-csv, generic-csv, tax-summary-json
+                                         formats: qbd-iif, qbo-csv, xero-csv, wave-csv, freshbooks-csv, generic-csv, tax-summary-json
   verify [--head HASH]                   check the chain, every table, every rule and every source file
+  templates list|apply <id> --as <h>     list or apply personal/business/firm COA templates
+  statements [--type T] [--as-of DATE]   income, balance, six-col, cashflow [--cash-basis] [--format json|text]
+  reconcile <file.json> [--type T]       statement reconciliation or carryforward parity check
+  review-queue [--high-value CENTS]      risk-triaged proposals waiting for human review
+  backup --out DIR | verify-backup DIR | restore DIR --out TARGET
+  proforma export|import|rollforward     sovereign.proforma.v1 SALY rollforward & CSV import
+  mcp-serve [--intake-dir D] [--staging-dir D]  airgapped stdio JSON-RPC 2.0 MCP server
 `;
 
 /**
@@ -206,10 +220,21 @@ Next: cd ${folder} && sa proposals`);
   return 0;
 }
 
+const NO_BOOKS_COMMANDS: ReadonlyMap<
+  string,
+  (args: readonly string[], opts: Ctx['opts'], io: Io) => number
+> = new Map([
+  ['verify-backup', verifyBackupNoBooks],
+  ['restore', restoreBackupNoBooks],
+  ['proforma import', proformaImportNoBooks],
+]);
+
 async function runCommand(req: ResolvedCommand): Promise<number> {
   const booksPath = resolve(req.values.books);
   if (req.name === 'init') return runInit(booksPath, req.values, req.io);
   if (req.name === 'example') return runExample(req.args, req.values, req.io);
+  const noBooks = NO_BOOKS_COMMANDS.get(req.name);
+  if (noBooks !== undefined) return noBooks(req.args, req.values, req.io);
   const books = Books.open(booksPath);
   try {
     return await req.command({

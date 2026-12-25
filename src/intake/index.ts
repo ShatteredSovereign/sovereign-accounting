@@ -16,3 +16,14 @@ export {
   type OfxStatement,
   type OfxTransaction,
 } from './ofx.ts';
+export {
+  DEFAULT_MAX_PDF_BYTES,
+  DEFAULT_MAX_PDF_PAGES,
+  assertPdfMagicBytes,
+  extractPdfForIntake,
+  loadOptionalPdfExtractor,
+  type PdfExtractedPage,
+  type PdfExtractionResult,
+  type PdfExtractorHook,
+  type PdfIntakeOptions,
+} from './pdf-adapter.ts';

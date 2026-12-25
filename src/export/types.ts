@@ -10,6 +10,8 @@ export type ExportFormat =
   | 'qbd-iif'
   | 'qbo-csv'
   | 'xero-csv'
+  | 'wave-csv'
+  | 'freshbooks-csv'
   | 'generic-csv'
   | 'tax-summary-json';
 
@@ -21,6 +23,8 @@ export const EXPORT_FORMATS: readonly ExportFormat[] = [
   'qbd-iif',
   'qbo-csv',
   'xero-csv',
+  'wave-csv',
+  'freshbooks-csv',
   'generic-csv',
   'tax-summary-json',
 ] as const;
