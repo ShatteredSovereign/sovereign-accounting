@@ -27,3 +27,7 @@ export {
   type PdfExtractorHook,
   type PdfIntakeOptions,
 } from './pdf-extract.ts';
+export {
+  ingestUniversalFile,
+  type UniversalIngestOptions,
+} from './universal.ts';

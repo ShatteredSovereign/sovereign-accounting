@@ -6,6 +6,7 @@ import { Books } from '../core/books.ts';
 import { listCoaTemplates } from '../templates/coa-templates.ts';
 import { handleExportRoute } from './api-exports.ts';
 import { handleScreenApiRoute } from './api-screens.ts';
+import { handleSuiteApiRoute } from './api-suite.ts';
 import { isValidDebugEventKind, type UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import {
@@ -120,6 +121,16 @@ async function handleDebugLog(
   sendJson(res, HTTP_OK, { logged: true });
 }
 
+async function dispatchExtendedApi(
+  session: UiWorkspaceSession,
+  req: IncomingMessage,
+  res: ServerResponse,
+  ctx: { readonly pathname: string; readonly searchParams: URLSearchParams; readonly debugLogger: UiDebugLogger | null },
+): Promise<boolean> {
+  if (await handleSuiteApiRoute(session, req, res, ctx)) return true;
+  return handleScreenApiRoute(session, req, res, ctx);
+}
+
 /** Handles core `/api/*` workspace shell endpoints. Returns true if handled. */
 export async function handleCoreApiRoute(
   session: UiWorkspaceSession,
@@ -138,5 +149,5 @@ export async function handleCoreApiRoute(
   if (key === 'GET /api/export') { handleExportRoute(session, searchParams.get('format') ?? '', res); return true; }
   const coreHandler = CORE_API_ROUTES.get(key);
   if (coreHandler !== undefined) { await coreHandler(session, req, res); return true; }
-  return handleScreenApiRoute(session, req, res, { pathname: route.pathname, searchParams, debugLogger });
+  return dispatchExtendedApi(session, req, res, { pathname: route.pathname, searchParams, debugLogger });
 }

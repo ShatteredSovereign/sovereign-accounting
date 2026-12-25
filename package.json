@@ -89,6 +89,10 @@
     "./ui": {
       "types": "./dist/ui/index.d.ts",
       "default": "./dist/ui/index.js"
+    },
+    "./suite": {
+      "types": "./dist/suite/index.d.ts",
+      "default": "./dist/suite/index.js"
     }
   },
   "bin": {

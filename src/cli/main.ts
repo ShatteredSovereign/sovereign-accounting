@@ -11,7 +11,7 @@ import { Books } from '../core/books.ts';
 import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP } from './cliStarLinks.ts';
-import { COMMANDS } from './commands.ts';
+import { COMMANDS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
 import { uiNoBooksCommand } from './uiCli.ts';
 import {
@@ -142,6 +142,7 @@ Reports and checks
   mcp-serve [--intake-dir D] [--staging-dir D]  airgapped stdio JSON-RPC 2.0 MCP server
   view [--port N] [--as-of DATE] [--out FILE]   loopback read-only HTML viewer or static HTML export
   xlsx-export --out FILE | xlsx-diff FILE [--as H]  OOXML .xlsx edit round-trip (generates proposals)
+  ingest <file> | search <query> | suite-status  universal file intake, binder search, suite status
 `;
 
 /**
@@ -248,6 +249,8 @@ const NO_BOOKS_COMMANDS: ReadonlyMap<string, NoBooksHandler> = new Map<string, N
   ['checklists list', checklistsListNoBooks],
   ['checklists signoff', checklistsSignoffNoBooks],
   ['ui', uiNoBooksCommand],
+  ['ingest', ingestNoBooksCommand],
+  ['suite-status', suiteStatusNoBooksCommand],
 ]);
 
 async function runCommand(req: ResolvedCommand): Promise<number> {

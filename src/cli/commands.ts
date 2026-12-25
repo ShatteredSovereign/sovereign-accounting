@@ -190,3 +190,5 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   verify,
   ...EXTENDED_COMMANDS,
 };
+
+export { ingestNoBooksCommand, suiteStatusNoBooksCommand } from './extendedCli.ts';
