@@ -25,7 +25,9 @@
       "src/rules/categorization.ts",
       "src/intake/ofx.ts",
       "src/core/subledgers.ts",
-      "src/core/cashflow.ts"
+      "src/core/cashflow.ts",
+      "src/firm/proforma.ts",
+      "src/firm/proforma-import.ts"
     ],
     "cliFiles": [
       "src/cli/bin.ts",
