@@ -24,8 +24,8 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
       - name: Sovereign Repo Standard strict audit
-        run: npx -y sovereign-repo-standard@0.4.1 pr-gate . --strict
+        run: npx -y sovereign-repo-standard@0.6.3 pr-gate . --strict
       - name: Sovereign Repo Guardrails
         run: |
-          npx -y sovereign-repo-guardrails@0.3.2 secrets --all
-          npx -y sovereign-repo-guardrails@0.3.2 audit
+          npx -y sovereign-repo-guardrails@0.4.2 secrets --all
+          npx -y sovereign-repo-guardrails@0.4.2 audit
