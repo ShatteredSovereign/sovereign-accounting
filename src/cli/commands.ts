@@ -7,6 +7,7 @@ import { parseEntryJson } from './entry-json.ts';
 import { citeDetail, intakeCommand, proposalsList } from './intake-commands.ts';
 import { arg, intArg, money, need, opt, print, table, type Ctx } from './context.ts';
 import { exportCommand } from './export-commands.ts';
+import { EXTENDED_COMMANDS } from './extendedCli.ts';
 
 function proposalText(p: Proposal): string {
   const e = p.entry;
@@ -187,4 +188,5 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   gl,
   export: exportCommand,
   verify,
+  ...EXTENDED_COMMANDS,
 };
