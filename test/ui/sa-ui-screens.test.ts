@@ -262,4 +262,35 @@ describe('P6 Live Interactive Workspace Screens & Real Engine APIs', () => {
       await srv.close();
     }
   });
+  it('enforces clean 400 validation errors on uninitialized books and missing required fields across P6 endpoints', async () => {
+    const dir = makeTmp();
+    const srv = await startSaUiServer({ dir, port: 0 });
+    const headers = {
+      Host: `127.0.0.1:${String(srv.port)}`,
+      Origin: `http://127.0.0.1:${String(srv.port)}`,
+      'Content-Type': 'application/json',
+      'X-Sovereign-CSRF': srv.csrfToken,
+    };
+    try {
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/export?format=xlsx', headers })).status, 400);
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/reports/drill?account=1000', headers })).status, 400);
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/import', method: 'POST', headers, body: '{}' })).status, 400);
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/proposals/approve', method: 'POST', headers, body: '{}' })).status, 400);
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/firm/bundle', method: 'POST', headers, body: '{}' })).status, 400);
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/firm/verify-bundle', method: 'POST', headers, body: '{}' })).status, 400);
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/arap/doc', method: 'POST', headers, body: JSON.stringify({ counterparty: '' }) })).status, 400);
+
+      // Malformed JSON rejected cleanly across P6 mutations
+      for (const route of ['/api/view-density', '/api/reconcile', '/api/arap/doc', '/api/firm/checklist-signoff']) {
+        assert.equal((await rawHttp({ port: srv.port, path: route, method: 'POST', headers, body: '{bad' })).status, 400);
+      }
+
+      // Reconcile toggle on & off
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/reconcile', method: 'POST', headers, body: JSON.stringify({ toggleId: 'E1' }) })).status, 200);
+      const off = await rawHttp({ port: srv.port, path: '/api/reconcile', method: 'POST', headers, body: JSON.stringify({ toggleId: 'E1' }) });
+      assert.equal((JSON.parse(off.body) as { clearedCount: number }).clearedCount, 0);
+    } finally {
+      await srv.close();
+    }
+  });
 });
