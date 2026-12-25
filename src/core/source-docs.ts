@@ -6,7 +6,7 @@
  * and it is marked read-only. The database keeps only the hash and the relative path, so a books
  * folder can be moved or zipped as a whole. `verify` re-hashes every stored copy.
  */
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readSync, closeSync, readFileSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
+import { chmodSync, constants, copyFileSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, closeSync, readFileSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fail } from './errors.ts';
 import { hashFile, toHex } from './hash.ts';
@@ -22,9 +22,24 @@ export interface StoredFile {
   readonly originalName: string;
 }
 
+const NOFOLLOW_FLAG = (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0;
+const READ_OPEN_FLAGS = constants.O_RDONLY | NOFOLLOW_FLAG;
+
+function assertRegularSourceFile(filePath: string): void {
+  let st: ReturnType<typeof lstatSync>;
+  try {
+    st = lstatSync(filePath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') fail('NOT_FOUND', `no file at ${filePath}`);
+    throw err;
+  }
+  if (st.isSymbolicLink()) fail('NOT_ALLOWED', `refusing to follow symbolic link: ${filePath}`);
+  if (!st.isFile()) fail('NOT_ALLOWED', `source path is not a regular file: ${filePath}`);
+}
+
 /** Copy a file into the store. Returns where it went; does not touch the database. */
 export function storeSourceFile(booksDir: string, filePath: string, mediaTypeOverride?: string): StoredFile {
-  if (!existsSync(filePath)) fail('NOT_FOUND', `no file at ${filePath}`);
+  assertRegularSourceFile(filePath);
   const original = hashFile(filePath);
   const hex = toHex(original.sha256);
   const ext = safeExtension(filePath);
@@ -126,14 +141,19 @@ function detectContainer(head: Buffer, n: number): string | null {
   return null;
 }
 
-const BY_EXTENSION: Record<string, string> = { '.csv': 'text/csv', '.txt': 'text/plain' };
+const BY_EXTENSION: ReadonlyMap<string, string> = new Map([
+  ['.csv', 'text/csv'],
+  ['.txt', 'text/plain'],
+]);
 
 /** Sniffs the media type of a file from its leading magic bytes and extension. */
 export function detectMediaType(filePath: string): string {
+  assertRegularSourceFile(filePath);
   const head = Buffer.alloc(12);
-  const fd = openSync(filePath, 'r');
+  const fd = openSync(filePath, READ_OPEN_FLAGS);
   let n: number;
   try {
+    if (!fstatSync(fd).isFile()) fail('NOT_ALLOWED', `source path is not a regular file: ${filePath}`);
     n = readSync(fd, head, 0, 12, 0);
   } finally {
     closeSync(fd);
@@ -141,6 +161,6 @@ export function detectMediaType(filePath: string): string {
   for (const m of MAGIC) {
     if (n >= m.bytes.length && m.bytes.every((b, i) => head[i] === b)) return m.type;
   }
-  return detectContainer(head, n) ?? BY_EXTENSION[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
+  return detectContainer(head, n) ?? BY_EXTENSION.get(extname(filePath).toLowerCase()) ?? 'application/octet-stream';
 }
 

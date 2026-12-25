@@ -134,7 +134,7 @@ function resolveCommand(positionals: readonly string[]): { name: string; command
   const [first = '', second = ''] = positionals;
   const twoWord = `${first} ${second}`;
   const name = Object.hasOwn(COMMANDS, twoWord) ? twoWord : first;
-  const command = COMMANDS[name];
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (command === undefined) return null;
   return { name, command, args: positionals.slice(name.split(' ').length) };
 }

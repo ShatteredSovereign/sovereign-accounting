@@ -2,7 +2,8 @@
  * CLI command for bookkeeping-software exports (QuickBooks Desktop IIF, QuickBooks Online CSV,
  * Xero CSV, Generic Balanced GL CSV) and the versioned TaxSummaryJson handoff contract.
  */
-import { writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { closeSync, fsyncSync, lstatSync, openSync, renameSync, rmSync, writeSync } from 'node:fs';
 import type { EntryKind } from '../core/events.ts';
 import {
   EXPORT_DOCUMENT_TYPES,
@@ -61,6 +62,35 @@ function buildExtractOptions(c: Ctx, docType: ExportDocumentType): BooksExportEx
   };
 }
 
+function rejectSymlinkTarget(outPath: string): void {
+  try {
+    if (lstatSync(outPath).isSymbolicLink()) {
+      throw new UsageError(`refusing to overwrite symbolic link: ${outPath}`);
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+}
+
+function writeExportAtomic(outPath: string, content: string): void {
+  rejectSymlinkTarget(outPath);
+  const tmpPath = `${outPath}.${String(process.pid)}.${randomUUID()}.tmp`;
+  try {
+    const fd = openSync(tmpPath, 'wx', 0o600);
+    try {
+      writeSync(fd, content, null, 'utf8');
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmpPath, outPath);
+  } catch (err) {
+    rmSync(tmpPath, { force: true });
+    throw err;
+  }
+}
+
 /** Handles `sa export --format ... --type ... [--out FILE] [--json]`. */
 export const exportCommand = (c: Ctx): number => {
   const format = parseFormat(need(c, 'format', EXPORT_FORMATS.join('|')));
@@ -69,7 +99,7 @@ export const exportCommand = (c: Ctx): number => {
   const result = exportBookkeeping({ format, type: docType, dataset });
   const outPath = opt(c, 'out');
   if (outPath !== undefined) {
-    writeFileSync(outPath, result.content, 'utf8');
+    writeExportAtomic(outPath, result.content);
   }
   if (c.opts.json) {
     c.io.out(
