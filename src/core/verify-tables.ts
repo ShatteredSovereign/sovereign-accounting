@@ -30,7 +30,9 @@ function compareKeys(a: (bigint | string)[], b: (bigint | string)[]): number {
 }
 
 function rowText(row: Row): string {
-  const out: Record<string, Json> = {};
+  // Null prototype: a column literally named "__proto__" must stay an own key instead of
+  // replacing the prototype or being dropped, so row comparison still sees it (FM-014).
+  const out: Record<string, Json> = Object.create(null) as Record<string, Json>;
   for (const [k, v] of Object.entries(row)) {
     out[k] = v instanceof Uint8Array ? toHex(v) : typeof v === 'bigint' ? v.toString() : v;
   }

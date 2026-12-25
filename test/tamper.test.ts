@@ -183,6 +183,13 @@ describe('red team: direct edits are detected', () => {
     assert.ok(has(verifyCodes(fx), 'SOURCE_PATH', 'ROW_CHANGED'));
   });
 
+  it('a column named "__proto__" is compared as data and does not break verification (FM-014)', () => {
+    const fx = fixture();
+    tamper(fx.path, (db) => db.exec(`ALTER TABLE accounts ADD COLUMN "__proto__" TEXT DEFAULT 'x'`));
+    const found = verifyCodes(fx);
+    assert.ok(has(found, 'SCHEMA_CHANGED', 'ROW_CHANGED'));
+  });
+
   it('a flipped bit in a key signature is detected', () => {
     const fx = fixture(true);
     tamper(fx.path, (db) => db.exec("UPDATE signoffs SET signature = zeroblob(64) WHERE id = 1"));
