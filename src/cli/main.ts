@@ -12,6 +12,7 @@ import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP } from './cliStarLinks.ts';
 import { COMMANDS } from './commands.ts';
+import { verifyBundleNoBooks } from './bundleCli.ts';
 import { proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firmCli.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
 
@@ -230,6 +231,7 @@ const NO_BOOKS_COMMANDS: ReadonlyMap<
   ['verify-backup', verifyBackupNoBooks],
   ['restore', restoreBackupNoBooks],
   ['proforma import', proformaImportNoBooks],
+  ['verify-bundle', verifyBundleNoBooks],
 ]);
 
 async function runCommand(req: ResolvedCommand): Promise<number> {
