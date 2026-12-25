@@ -1,0 +1,186 @@
+/**
+ * Standalone public Sovereign UI design tokens.
+ * Restrained Sovereign palette: deep purples, blacks/obsidians, muted golds, and balanced greens
+ * in both Light ledger and Dark obsidian themes — clean and professional, never flashy.
+ */
+
+/** Named CSS custom-property token map for one theme polarity. */
+export interface SovereignThemeTokens {
+  readonly bgCanvas: string;
+  readonly bgSurface: string;
+  readonly bgSubtle: string;
+  readonly bgNav: string;
+  readonly border: string;
+  readonly borderStrong: string;
+  readonly inkPrimary: string;
+  readonly inkSecondary: string;
+  readonly inkMuted: string;
+  readonly accent: string;
+  readonly accentHover: string;
+  readonly accentSoft: string;
+  readonly gold: string;
+  readonly ok: string;
+  readonly okSoft: string;
+  readonly warn: string;
+  readonly warnSoft: string;
+  readonly danger: string;
+  readonly dangerSoft: string;
+  readonly shadowSm: string;
+  readonly shadowMd: string;
+}
+
+/** Clean Light ledger theme (warm off-white paper, obsidian ink, deep purple primary, muted gold, forest green). */
+export const SOVEREIGN_LIGHT_TOKENS: SovereignThemeTokens = {
+  bgCanvas: '#FAF9F7',
+  bgSurface: '#FFFFFF',
+  bgSubtle: '#F3F0F7',
+  bgNav: '#13131A',
+  border: '#E5E1EC',
+  borderStrong: '#CBC3D8',
+  inkPrimary: '#121118',
+  inkSecondary: '#353144',
+  inkMuted: '#655F78',
+  accent: '#342056',
+  accentHover: '#261642',
+  accentSoft: '#F1ECF9',
+  gold: '#A67C1E',
+  ok: '#1F7A52',
+  okSoft: '#EAF7F1',
+  warn: '#A67C1E',
+  warnSoft: '#FDF8EB',
+  danger: '#B4232C',
+  dangerSoft: '#FDF0F1',
+  shadowSm: '0 1px 2px rgba(18, 17, 24, 0.06)',
+  shadowMd: '0 4px 12px rgba(18, 17, 24, 0.09)',
+};
+
+/** Clean Dark obsidian workstation theme (obsidian surfaces, deep-purple borders, antique gold accent, emerald green). */
+export const SOVEREIGN_DARK_TOKENS: SovereignThemeTokens = {
+  bgCanvas: '#0C0C10',
+  bgSurface: '#13131A',
+  bgSubtle: '#1B1626',
+  bgNav: '#09090D',
+  border: '#241B35',
+  borderStrong: '#3B2667',
+  inkPrimary: '#F3F1F8',
+  inkSecondary: '#CFC9DC',
+  inkMuted: '#948CA8',
+  accent: '#C9A24B',
+  accentHover: '#D4AF37',
+  accentSoft: '#241B35',
+  gold: '#D4AF37',
+  ok: '#2E9E6B',
+  okSoft: '#102B20',
+  warn: '#C9A24B',
+  warnSoft: '#2B2312',
+  danger: '#D64550',
+  dangerSoft: '#2F1418',
+  shadowSm: '0 1px 2px rgba(0, 0, 0, 0.4)',
+  shadowMd: '0 6px 16px rgba(0, 0, 0, 0.5)',
+};
+
+/** System font stacks requiring zero external font downloads. */
+export const SOVEREIGN_TYPOGRAPHY = {
+  fontSans: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  fontMono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+} as const;
+
+function tokenBlock(tokens: SovereignThemeTokens): string {
+  return [
+    `--sov-bg-canvas: ${tokens.bgCanvas};`,
+    `--sov-bg-surface: ${tokens.bgSurface};`,
+    `--sov-bg-subtle: ${tokens.bgSubtle};`,
+    `--sov-bg-nav: ${tokens.bgNav};`,
+    `--sov-border: ${tokens.border};`,
+    `--sov-border-strong: ${tokens.borderStrong};`,
+    `--sov-ink: ${tokens.inkPrimary};`,
+    `--sov-ink-2: ${tokens.inkSecondary};`,
+    `--sov-ink-muted: ${tokens.inkMuted};`,
+    `--sov-accent: ${tokens.accent};`,
+    `--sov-accent-hover: ${tokens.accentHover};`,
+    `--sov-accent-soft: ${tokens.accentSoft};`,
+    `--sov-gold: ${tokens.gold};`,
+    `--sov-ok: ${tokens.ok};`,
+    `--sov-ok-soft: ${tokens.okSoft};`,
+    `--sov-warn: ${tokens.warn};`,
+    `--sov-warn-soft: ${tokens.warnSoft};`,
+    `--sov-danger: ${tokens.danger};`,
+    `--sov-danger-soft: ${tokens.dangerSoft};`,
+    `--sov-shadow-sm: ${tokens.shadowSm};`,
+    `--sov-shadow-md: ${tokens.shadowMd};`,
+  ].join(' ');
+}
+
+/** Emits :root (Light ledger) and [data-theme="dark"] (Obsidian) CSS custom property blocks. */
+export function buildThemeCssVars(): string {
+  return [
+    `:root { --sov-font-sans: ${SOVEREIGN_TYPOGRAPHY.fontSans}; --sov-font-mono: ${SOVEREIGN_TYPOGRAPHY.fontMono}; ${tokenBlock(SOVEREIGN_LIGHT_TOKENS)} }`,
+    `[data-theme="dark"] { ${tokenBlock(SOVEREIGN_DARK_TOKENS)} }`,
+  ].join('\n');
+}
+
+const CORE_CSS = `
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var(--sov-ink); font-family: var(--sov-font-sans); font-size: 14px; line-height: 1.5; }
+.sov-num, td.sov-num, th.sov-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.sov-mono { font-family: var(--sov-font-mono); font-size: 12.5px; }
+.sov-shell { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 56px 1fr auto; min-height: 100vh; }
+.sov-topbar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; background: var(--sov-bg-surface); border-bottom: 1px solid var(--sov-border); position: sticky; top: 0; z-index: 20; }
+.sov-topbar-left, .sov-topbar-right { display: flex; align-items: center; gap: 10px; }
+.sov-wordmark { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--sov-ink); letter-spacing: -0.01em; }
+.sov-nav { background: var(--sov-bg-nav); color: #E2DFEC; padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid #241B35; }
+.sov-nav-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #948CA8; padding: 10px 10px 4px; }
+.sov-nav a, .sov-nav button.sov-nav-item { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 10px; border-radius: 6px; border: none; background: transparent; color: #E2DFEC; text-decoration: none; font-size: 13.5px; cursor: pointer; text-align: left; }
+.sov-nav a:hover, .sov-nav button.sov-nav-item:hover { background: #241B35; }
+.sov-nav .sov-active { background: #342056; color: #FFFFFF; border-left: 3px solid #C9A24B; font-weight: 600; }
+.sov-main { padding: 20px 24px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.sov-card { background: var(--sov-bg-surface); border: 1px solid var(--sov-border); border-radius: 8px; padding: 16px; box-shadow: var(--sov-shadow-sm); }
+.sov-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.sov-card-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--sov-ink); }
+.sov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.sov-metric { background: var(--sov-bg-surface); border: 1px solid var(--sov-border); border-radius: 8px; padding: 14px 16px; box-shadow: var(--sov-shadow-sm); }
+.sov-metric-label { font-size: 12px; color: var(--sov-ink-muted); margin-bottom: 4px; }
+.sov-metric-value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sov-ink); }
+.sov-metric-sub { font-size: 12px; color: var(--sov-ink-2); margin-top: 4px; }
+.sov-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.sov-badge-neutral { background: var(--sov-bg-subtle); color: var(--sov-ink-2); }
+.sov-badge-ok { background: var(--sov-ok-soft); color: var(--sov-ok); }
+.sov-badge-warn { background: var(--sov-warn-soft); color: var(--sov-warn); }
+.sov-badge-danger { background: var(--sov-danger-soft); color: var(--sov-danger); }
+.sov-badge-accent { background: var(--sov-accent-soft); color: var(--sov-accent); border: 1px solid var(--sov-border-strong); }
+.sov-table-wrap { overflow-x: auto; border: 1px solid var(--sov-border); border-radius: 6px; background: var(--sov-bg-surface); }
+.sov-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.sov-table thead th { position: sticky; top: 0; background: var(--sov-bg-subtle); color: var(--sov-ink-2); font-weight: 600; text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--sov-border-strong); z-index: 2; }
+.sov-table tbody td { padding: 8px 12px; border-bottom: 1px solid var(--sov-border); vertical-align: top; }
+.sov-table tbody tr:hover { background: var(--sov-accent-soft); }
+.sov-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.sov-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--sov-border); padding-bottom: 0; overflow-x: auto; }
+.sov-tab { padding: 8px 14px; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: transparent; color: var(--sov-ink-2); cursor: pointer; font-size: 13px; text-decoration: none; }
+.sov-tab.sov-active { background: var(--sov-bg-surface); border-color: var(--sov-border); border-top: 2px solid var(--sov-gold); color: var(--sov-accent); font-weight: 600; }
+.sov-banner { padding: 10px 14px; border-radius: 6px; border: 1px solid var(--sov-border); font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sov-banner-ok { background: var(--sov-ok-soft); border-color: var(--sov-ok); color: var(--sov-ok); }
+.sov-banner-warn { background: var(--sov-warn-soft); border-color: var(--sov-warn); color: var(--sov-warn); }
+.sov-banner-danger { background: var(--sov-danger-soft); border-color: var(--sov-danger); color: var(--sov-danger); }
+.sov-banner-info { background: var(--sov-accent-soft); border-color: var(--sov-border-strong); color: var(--sov-ink); }
+.sov-empty { text-align: center; padding: 36px 20px; color: var(--sov-ink-muted); border: 1px dashed var(--sov-border-strong); border-radius: 8px; background: var(--sov-bg-surface); }
+.sov-checklist-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--sov-border); }
+.sov-wizard-step { border: 1px solid var(--sov-border); border-radius: 8px; padding: 16px; background: var(--sov-bg-surface); }
+.sov-drawer { position: fixed; top: 56px; right: 0; bottom: 0; width: min(520px, 94vw); background: var(--sov-bg-surface); border-left: 1px solid var(--sov-border-strong); box-shadow: var(--sov-shadow-md); padding: 18px; overflow-y: auto; z-index: 30; }
+.sov-drawer[hidden] { display: none; }
+.sov-shortcut-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; padding: 6px 16px; font-size: 11.5px; color: var(--sov-ink-muted); background: var(--sov-bg-surface); border-top: 1px solid var(--sov-border); }
+.sov-kbd { font-family: var(--sov-font-mono); padding: 1px 5px; border: 1px solid var(--sov-border-strong); border-radius: 4px; background: var(--sov-bg-subtle); color: var(--sov-ink); }
+.sov-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--sov-border-strong); background: var(--sov-bg-surface); color: var(--sov-ink); font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: none; }
+.sov-btn:focus-visible, .sov-input:focus-visible, .sov-select:focus-visible { outline: 2px solid var(--sov-gold); outline-offset: 1px; }
+.sov-btn-primary { background: var(--sov-accent); border-color: var(--sov-accent); color: #FFFFFF; }
+[data-theme="dark"] .sov-btn-primary { color: #0C0C10; font-weight: 600; }
+.sov-btn-primary:hover { background: var(--sov-accent-hover); }
+.sov-btn-danger { background: var(--sov-danger); border-color: var(--sov-danger); color: #FFFFFF; }
+.sov-input, .sov-select { padding: 7px 10px; border: 1px solid var(--sov-border-strong); border-radius: 6px; background: var(--sov-bg-surface); color: var(--sov-ink); font-size: 13.5px; font-family: inherit; }
+@media (max-width: 900px) { .sov-shell { grid-template-columns: 1fr; } .sov-nav { flex-direction: row; overflow-x: auto; } .sov-split { grid-template-columns: 1fr; } }
+@media print { .sov-topbar, .sov-nav, .sov-shortcut-bar, .sov-drawer { display: none !important; } .sov-shell { display: block; } .sov-card { box-shadow: none; break-inside: avoid; } }
+`;
+
+/** Returns the complete offline Sovereign UI CSS string (theme vars + components + print). */
+export function buildDesignSystemCss(): string {
+  return `${buildThemeCssVars()}\n${CORE_CSS.trim()}\n`;
+}
