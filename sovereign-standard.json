@@ -20,7 +20,9 @@
       "src/core/validate.ts",
       "src/core/financial-statements.ts",
       "src/core/reconciliation.ts",
-      "src/templates/coa-templates.ts"
+      "src/templates/coa-templates.ts",
+      "src/core/period-control.ts",
+      "src/rules/categorization.ts"
     ],
     "cliFiles": [
       "src/cli/bin.ts",
