@@ -70,7 +70,7 @@ export function renderArapScreen(session: UiWorkspaceSession): string {
   const formCard = renderCard({
     title: 'Record Customer Invoice or Vendor Bill',
     bodyHtml: [
-      '<form id="sov-arap-form" data-testid="arap-create-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">',
+      '<form id="sov-arap-form" data-testid="arap-create-form" class="sov-row">',
       '<select name="kind" data-testid="arap-kind" class="sov-select"><option value="ar">Customer Invoice (AR)</option><option value="ap">Vendor Bill (AP)</option></select>',
       '<input name="counterparty" data-testid="arap-counterparty" class="sov-input" placeholder="Customer or vendor name" required/>',
       `<input name="dueDate" data-testid="arap-due-date" type="date" class="sov-input" value="${escapeHtml(today)}" required/>`,
@@ -86,5 +86,5 @@ export function renderArapScreen(session: UiWorkspaceSession): string {
     renderAgingCard('Accounts Payable Aging (Bills)', apReport),
   );
 
-  return [`<div><h1 style="margin:0 0 4px">Invoices &amp; Bills</h1>${subtitle}</div>`, formCard, agingSplit, render1099Card(session)].join('\n');
+  return [`<div><h1 class="sov-h1">Invoices &amp; Bills</h1>${subtitle}</div>`, formCard, agingSplit, render1099Card(session)].join('\n');
 }

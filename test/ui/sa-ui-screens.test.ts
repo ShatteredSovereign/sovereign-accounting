@@ -254,6 +254,17 @@ describe('P6 Live Interactive Workspace Screens & Real Engine APIs', () => {
       });
       assert.equal(impXlsx.status, 201);
 
+      // Regression test: PDF upload validates magic bytes and attaches as verified SourceDoc even without optional extractor
+      const pdfBytes = Buffer.from('%PDF-1.4\n1 0 obj <<>> endobj\n%%EOF\n', 'utf8');
+      const impPdf = await rawHttp({
+        port: srv.port,
+        path: '/api/import',
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ filename: 'receipt.pdf', contentBase64: pdfBytes.toString('base64') }),
+      });
+      assert.equal(impPdf.status, 201);
+
       // Verify debug JSONL recorded real file_import events
       const dbgLines = readFileSync(debugLogPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
       assert.equal(dbgLines.some((e) => e['kind'] === 'file_import' && e['format'] === 'csv'), true);
@@ -279,6 +290,7 @@ describe('P6 Live Interactive Workspace Screens & Real Engine APIs', () => {
       assert.equal((await rawHttp({ port: srv.port, path: '/api/firm/bundle', method: 'POST', headers, body: '{}' })).status, 400);
       assert.equal((await rawHttp({ port: srv.port, path: '/api/firm/verify-bundle', method: 'POST', headers, body: '{}' })).status, 400);
       assert.equal((await rawHttp({ port: srv.port, path: '/api/arap/doc', method: 'POST', headers, body: JSON.stringify({ counterparty: '' }) })).status, 400);
+      assert.equal((await rawHttp({ port: srv.port, path: '/api/firm/checklist-signoff', method: 'POST', headers, body: JSON.stringify({ itemId: 'CLOSE-01', answer: 'invalid' }) })).status, 400);
 
       // Malformed JSON rejected cleanly across P6 mutations
       for (const route of ['/api/view-density', '/api/reconcile', '/api/arap/doc', '/api/firm/checklist-signoff']) {

@@ -117,11 +117,11 @@ function renderBundleCard(): string {
     title: 'Tamper-Evident Accountant Audit Bundle',
     bodyHtml: [
       '<p class="sov-metric-sub">Package your verified SQLite books, Excel workbook, 6-col Trial Balance, Tax Handoff, and SHA-256 manifest.</p>',
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">',
+      '<div class="sov-row">',
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-create-bundle" data-action="create-bundle">Create Audit Bundle</button>',
       '<button type="button" class="sov-btn" data-testid="btn-verify-bundle" data-action="verify-bundle">Verify Latest Bundle</button>',
       '</div>',
-      '<div id="sov-bundle-status" data-testid="bundle-status" class="sov-metric-sub" role="status" style="margin-top:8px"></div>',
+      '<div id="sov-bundle-status" data-testid="bundle-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
     ].join(''),
   });
 }
@@ -141,7 +141,7 @@ export function renderFirmScreen(session: UiWorkspaceSession, books: Books): str
   });
 
   return [
-    '<div><h1 style="margin:0 0 4px">Firm Binder</h1><p class="sov-metric-sub">Proforma SALY, Annual Client Organizer, Entity Checklists, and Tamper-Evident Audit Bundles.</p></div>',
+    '<div><h1 class="sov-h1">Firm Binder</h1><p class="sov-metric-sub">Proforma SALY, Annual Client Organizer, Entity Checklists, and Tamper-Evident Audit Bundles.</p></div>',
     renderBundleCard(),
     checklistCard,
     renderSalyCard(proforma, books, year),
@@ -156,12 +156,12 @@ export function renderSettingsScreen(session: UiWorkspaceSession): string {
     bodyHtml: [
       `<p class="sov-metric-sub">Current entity tier: <strong>${escapeHtml(session.activeTier)}</strong> | Active view density: <strong>${escapeHtml(session.viewDensity)}</strong></p>`,
       '<p class="sov-metric-sub">Switch between Guided (plain-English helpers), Standard (clean QuickBooks-style), and CPA (full firm workstation) anytime from the top bar.</p>',
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">',
+      '<div class="sov-row">',
       '<a class="sov-btn" data-testid="btn-new-books" href="/setup">Create New Books</a>',
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-settings-bundle" data-action="create-bundle">Create Local Backup Bundle</button>',
       '</div>',
-      '<div id="sov-bundle-status" data-testid="bundle-status" class="sov-metric-sub" role="status" style="margin-top:8px"></div>',
+      '<div id="sov-bundle-status" data-testid="bundle-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
     ].join(''),
   });
-  return ['<div><h1 style="margin:0 0 4px">Backup &amp; Settings</h1></div>', densityCard].join('\n');
+  return ['<div><h1 class="sov-h1">Backup &amp; Settings</h1></div>', densityCard].join('\n');
 }
