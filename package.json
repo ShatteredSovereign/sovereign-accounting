@@ -49,6 +49,10 @@
       "types": "./dist/export/index.d.ts",
       "default": "./dist/export/index.js"
     },
+    "./security": {
+      "types": "./dist/security/index.d.ts",
+      "default": "./dist/security/index.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {

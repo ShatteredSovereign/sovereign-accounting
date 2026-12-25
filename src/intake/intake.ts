@@ -21,6 +21,7 @@ import { hashFile, toHex } from '../core/hash.ts';
 import { detectMediaType, resolveStoredPath, safeOriginalName } from '../core/source-docs.ts';
 import type { DateOrder } from './bank-csv/dates.ts';
 import { parseBankCsv, type BankStatement } from './bank-csv/parse.ts';
+import { scanStatementRows } from './sanitize-rows.ts';
 
 /** Identifier and version of the bank CSV extractor, recorded with every extraction it makes. */
 export const EXTRACTOR_ID = 'bank-csv@1';
@@ -300,7 +301,7 @@ function extract(ctx: IntakeFileCtx, src: SourceDoc): Read {
   const parsed = parseStoredStatement(ctx, src);
   if ('error' in parsed) return { proposals: null, statement: null, notes: [parsed.error] };
   const { st } = parsed;
-  const notes = [...st.assumptions];
+  const notes = [...st.assumptions, ...scanStatementRows(st)];
   if (st.errorCount > 0) {
     const sample = st.errors.slice(0, MAX_REPORTED_ERRORS).map((e) => 'line ' + String(e.line) + ': ' + e.message).join('; ');
     notes.push(String(st.errorCount) + ' row(s) could not be read, so no entries were proposed from this file: ' + sample);
