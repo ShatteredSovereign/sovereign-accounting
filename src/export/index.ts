@@ -27,6 +27,17 @@ export {
   validateTrialBalance,
 } from './sanitize.ts';
 export {
+  TAX_HANDOFF_SCHEMA_VERSION,
+  buildTaxHandoffContract,
+  exportTaxHandoffJson,
+  verifyTaxHandoffIntegrity,
+  type SerializedSixColumnRow,
+  type SourceProvenanceRef,
+  type TaxHandoffContract,
+  type TaxHandoffInput,
+  type TaxLineMapping,
+} from './tax-handoff.ts';
+export {
   buildTaxSummaryJson,
   exportTaxSummaryJson,
   verifyTaxSummaryIntegrity,
