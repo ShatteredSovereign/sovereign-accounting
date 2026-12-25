@@ -7,6 +7,8 @@
   },
   "quality": {
     "coreModules": [
+      "src/security/sanitizer.ts",
+      "src/security/endpoint.ts",
       "src/export/",
       "src/core/canonical.ts",
       "src/core/csv.ts",
