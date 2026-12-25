@@ -77,12 +77,14 @@ function dispatchStaticAsset(pathname: string, res: ServerResponse, ctx: Request
 async function dispatchApiRoute(
   req: IncomingMessage,
   res: ServerResponse,
-  pathname: string,
+  url: URL,
   ctx: RequestContext,
 ): Promise<void> {
+  const pathname = url.pathname;
   const startMs = Date.now();
   const handled = await handleCoreApiRoute(ctx.session, req, res, {
     pathname,
+    searchParams: url.searchParams,
     debugLogger: ctx.debugLogger,
   });
   if (!handled) sendJson(res, HTTP_NOT_FOUND, { error: `Unknown API route: ${pathname}` });
@@ -99,10 +101,11 @@ async function dispatchApiRoute(
 async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: RequestContext): Promise<void> {
   const port = ctx.getPort();
   if (!enforceRequestSecurity(req, res, port, ctx.csrfToken)) return;
-  const pathname = new URL(req.url ?? '/', `http://127.0.0.1:${String(port)}`).pathname;
+  const url = new URL(req.url ?? '/', `http://127.0.0.1:${String(port)}`);
+  const pathname = url.pathname;
   if (dispatchStaticAsset(pathname, res, ctx)) return;
   if (pathname.startsWith('/api/')) {
-    await dispatchApiRoute(req, res, pathname, ctx);
+    await dispatchApiRoute(req, res, url, ctx);
     return;
   }
   const routeId = ROUTE_MAP.get(pathname);

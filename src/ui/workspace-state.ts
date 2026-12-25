@@ -1,75 +1,128 @@
 /**
- * Workspace & multi-client portfolio manager for `sa ui`.
- * Handles symlink-safe discovery, instant client switching, and First-Run Guided Setup Wizard.
+ * Workspace session state and multi-client portfolio discovery for `sa ui`.
+ * Enforces symlink-safe workspace roots (FM-031), Guided/Standard/CPA view density,
+ * and clean First-Run Guided Setup.
  */
 import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
-import { Books } from '../core/books.ts';
+import { join, resolve, sep } from 'node:path';
+import { Books, type SubledgerDoc, type VendorProfile } from '../core/index.ts';
 import { fail } from '../core/errors.ts';
 import { discoverPracticePortfolio, type EngagementSummary } from '../firm/portfolio.ts';
+import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
 import { applyCoaTemplate, getCoaTemplate, type CoaTemplateId, type WorkspaceTier } from '../templates/coa-templates.ts';
 
-/** Mutable in-memory session state held by one local `sa ui` server instance. */
+/** UI presentation density: Guided (with helper subtitles), Standard (clean), or CPA (full firm workstation). */
+export type UiViewDensity = 'guided' | 'standard' | 'cpa';
+
+/** Recorded checklist sign-off entry stored in the live UI session. */
+export interface UiChecklistSignoffRecord {
+  readonly itemId: string;
+  readonly answer: ChecklistSignoffAnswer;
+  readonly signedBy: string;
+  readonly note: string;
+}
+
+/** Mutable in-memory UI workspace session bound to a verified local root folder. */
 export interface UiWorkspaceSession {
   readonly rootDir: string;
   activeBooksPath: string | null;
   activeTier: WorkspaceTier;
-  theme: 'light' | 'dark';
+  viewDensity: UiViewDensity;
+  theme: 'dark' | 'light';
+  lastImportBatchId: string | null;
+  lastImportProposalIds: number[];
+  statementEndingCents: bigint;
+  clearedEntryIds: Set<string>;
+  arDocs: SubledgerDoc[];
+  apDocs: SubledgerDoc[];
+  vendors: VendorProfile[];
+  checklistEntity: ChecklistEntityType;
+  checklistSignoffs: Map<string, UiChecklistSignoffRecord>;
+  lastBundleDir: string | null;
 }
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['personal', 'business', 'firm']);
+const VALID_DENSITIES: ReadonlySet<string> = new Set(['guided', 'standard', 'cpa']);
 
-/** Validates that a workspace directory is a real directory (not a symlink, FM-031). */
-export function ensureWorkspaceRoot(dirPath: string): string {
-  const abs = resolve(dirPath);
-  if (!existsSync(abs)) {
-    mkdirSync(abs, { recursive: true });
+/** Returns the default UI view density for a given entity tier. */
+export function defaultDensityForTier(tier: WorkspaceTier): UiViewDensity {
+  if (tier === 'personal') return 'guided';
+  if (tier === 'firm') return 'cpa';
+  return 'standard';
+}
+
+/** Updates the active view density after validating against the allowlist. */
+export function setViewDensity(session: UiWorkspaceSession, density: string): UiViewDensity {
+  if (!VALID_DENSITIES.has(density)) fail('INVALID_INPUT', 'viewDensity must be guided, standard, or cpa');
+  session.viewDensity = density as UiViewDensity;
+  return session.viewDensity;
+}
+
+function assertSafeRootDir(rootDir: string): string {
+  const abs = resolve(rootDir);
+  if (existsSync(abs)) {
+    if (lstatSync(abs).isSymbolicLink()) fail('NOT_ALLOWED', `refusing symlink workspace root: ${abs}`);
+    return realpathSync(abs);
   }
-  const st = lstatSync(abs);
-  if (st.isSymbolicLink() || !st.isDirectory()) {
-    fail('NOT_ALLOWED', `workspace root must be a real directory (not a symlink): "${abs}"`);
-  }
+  mkdirSync(abs, { recursive: true });
   return realpathSync(abs);
 }
 
-/** Lists all client engagements inside the workspace root plus any direct root books.sqlite. */
+/** Lists all discovered client books inside the workspace root (plus a direct root books.sqlite if present). */
 export function listWorkspaceClients(rootDir: string): readonly EngagementSummary[] {
-  const found = [...discoverPracticePortfolio(rootDir)];
-  const directPath = join(rootDir, 'books.sqlite');
-  if (existsSync(directPath) && !lstatSync(directPath).isSymbolicLink()) {
-    const books = Books.open(directPath);
+  const clients: EngagementSummary[] = [...discoverPracticePortfolio(rootDir)];
+  const direct = join(rootDir, 'books.sqlite');
+  if (existsSync(direct) && !lstatSync(direct).isSymbolicLink()) {
+    const b = Books.open(direct);
     try {
-      const s = books.status();
-      found.unshift({
+      const s = b.status();
+      clients.unshift({
         client: 'default',
         engagement: 'current',
-        booksPath: directPath,
+        booksPath: direct,
         name: s.name,
         headHash: s.head.hash,
-        openProposals: s.openProposals,
         entries: s.entries,
+        openProposals: s.openProposals,
         sources: s.sources,
       });
     } finally {
-      books.close();
+      b.close();
     }
   }
-  return found;
+  return clients;
 }
 
-/** Initializes a UiWorkspaceSession from a root directory and optional initial books path. */
-export function createWorkspaceSession(rootDir: string, initialBooksPath?: string): UiWorkspaceSession {
-  const realRoot = ensureWorkspaceRoot(rootDir);
-  let activeBooksPath: string | null;
-  if (initialBooksPath !== undefined && existsSync(resolve(initialBooksPath))) {
-    const abs = resolve(initialBooksPath);
-    if (lstatSync(abs).isSymbolicLink()) fail('NOT_ALLOWED', 'refusing symlinked books file');
-    activeBooksPath = abs;
-  } else {
+/** Creates an initial UI workspace session for the given root folder and optional direct books path. */
+export function createWorkspaceSession(rootDir: string, booksPath?: string): UiWorkspaceSession {
+  const realRoot = assertSafeRootDir(rootDir);
+  let activeBooksPath: string | null = null;
+  if (booksPath !== undefined) {
+    const abs = resolve(booksPath);
+    if (existsSync(abs) && lstatSync(abs).isSymbolicLink()) fail('NOT_ALLOWED', `refusing symlink books path: ${abs}`);
+    if (existsSync(abs)) activeBooksPath = realpathSync(abs);
+  }
+  if (activeBooksPath === null) {
     const clients = listWorkspaceClients(realRoot);
     activeBooksPath = clients[0]?.booksPath ?? null;
   }
-  return { rootDir: realRoot, activeBooksPath, activeTier: 'business', theme: 'dark' };
+  return {
+    rootDir: realRoot,
+    activeBooksPath,
+    activeTier: 'business',
+    viewDensity: 'standard',
+    theme: 'dark',
+    lastImportBatchId: null,
+    lastImportProposalIds: [],
+    statementEndingCents: 0n,
+    clearedEntryIds: new Set<string>(),
+    arDocs: [],
+    apDocs: [],
+    vendors: [],
+    checklistEntity: 'sole-prop-schedule-c',
+    checklistSignoffs: new Map<string, UiChecklistSignoffRecord>(),
+    lastBundleDir: null,
+  };
 }
 
 function sanitizeClientSlug(name: string): string {
@@ -102,29 +155,25 @@ export function runGuidedSetup(
   if (existsSync(booksPath)) fail('DUPLICATE', `books already exist for "${trimmedName}"`);
 
   const handle = input.ownerHandle.trim() || 'owner';
-  const displayName = input.ownerName.trim() || handle;
+  const displayName = input.ownerName.trim() || 'Owner';
   const books = Books.create(booksPath, { name: trimmedName });
   try {
-    books.addActor({ handle, kind: 'human', displayName });
+    books.addActor({ handle, kind: 'human', displayName }, 'system');
     const applied = applyCoaTemplate(books, input.templateId as CoaTemplateId, handle);
     session.activeBooksPath = booksPath;
     session.activeTier = input.tier as WorkspaceTier;
+    session.viewDensity = defaultDensityForTier(session.activeTier);
     return { booksPath, booksName: trimmedName, addedAccounts: applied.added.length };
   } finally {
     books.close();
   }
 }
 
-/** Switches the active client books path after verifying containment inside the workspace. */
+/** Switches the active client books in the workspace session by client slug or books path. */
 export function switchActiveClient(session: UiWorkspaceSession, clientId: string): EngagementSummary {
   const clients = listWorkspaceClients(session.rootDir);
-  const match = clients.find((c) => c.client === clientId);
-  if (match === undefined) fail('NOT_FOUND', `client not found in workspace: "${clientId}"`);
-  const realDir = realpathSync(dirname(match.booksPath));
-  const prefix = session.rootDir.endsWith(sep) ? session.rootDir : session.rootDir + sep;
-  if (realDir !== session.rootDir && !realDir.startsWith(prefix)) {
-    fail('NOT_ALLOWED', 'client path escapes workspace root');
-  }
-  session.activeBooksPath = match.booksPath;
-  return match;
+  const found = clients.find((c) => c.client === clientId || c.booksPath === clientId);
+  if (found === undefined) fail('NOT_FOUND', `client workspace not found: "${clientId}"`);
+  session.activeBooksPath = found.booksPath;
+  return found;
 }
