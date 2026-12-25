@@ -57,6 +57,7 @@ const OPTIONS = {
   'intake-dir': { type: 'string' },
   'staging-dir': { type: 'string' },
   instructions: { type: 'string' },
+  port: { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -126,6 +127,7 @@ Reports and checks
   backup --out DIR | verify-backup DIR | restore DIR --out TARGET
   proforma export|import|rollforward     sovereign.proforma.v1 SALY rollforward & CSV import
   mcp-serve [--intake-dir D] [--staging-dir D]  airgapped stdio JSON-RPC 2.0 MCP server
+  view [--port N] [--as-of DATE] [--out FILE]   loopback read-only HTML viewer or static HTML export
 `;
 
 /**
