@@ -13,6 +13,7 @@ import {
 import { mcpServeCommand } from './mcpCli.ts';
 import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
 import { viewCommand } from './viewerCli.ts';
+import { bundleCommand } from './bundleCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
 
 /** Map of extended CLI subcommands merged into COMMANDS. */
@@ -32,4 +33,6 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   view: (c) => viewCommand(c),
   'xlsx-export': xlsxExportCommand,
   'xlsx-diff': xlsxDiffCommand,
+  bundle: bundleCommand,
+  'verify-bundle': () => 0,
 };

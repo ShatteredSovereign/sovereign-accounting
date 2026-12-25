@@ -77,7 +77,11 @@
       "types": "./dist/xlsx/index.d.ts",
       "default": "./dist/xlsx/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./bundle": {
+      "types": "./dist/bundle/index.d.ts",
+      "default": "./dist/bundle/index.js"
+    }
   },
   "bin": {
     "sovereign-accounting": "dist/cli/bin.js",
