@@ -16,6 +16,16 @@ An open-source, local-first double-entry bookkeeping CLI and library for Node.js
 
 An agent (or a person) proposes a journal entry and cites the document it came from. Code refuses anything that does not balance to the cent, cites nothing, or quotes a line that is not in the cited file. A person reviews the exact content, signs it, and posts it. Every fact is written to an append-only journal where each row's hash covers the row before it, so `sa verify` shows if anything was edited, deleted or slipped in afterwards.
 
+## Part of Infinite Systems
+
+This repository is the open-source core of a desktop-first accounting module. AI features use **BYOK AI**: you bring your own key.
+
+- [Desktop product](https://infinitesystems.org/products/accounting)
+- [Live interactive browser sandbox](https://infinitesystems.org/demo/accounting) (no signup required)
+- [Full CPA workflow sandbox](https://infinitesystems.org/demo/cpa-workflow)
+- [Scale x Module pricing](https://infinitesystems.org/pricing)
+- [Companion open-source packages](https://infinitesystems.org/open-source)
+
 ## Why local-first, double-entry, zero-SaaS
 
 - **Local-first.** Your books are one SQLite file and a `sources/` folder on your own disk. No account, no server, no telemetry. Back up those two things together and you have everything.
