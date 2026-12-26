@@ -46,7 +46,7 @@ describe('Isolated Offline Help Wiki + Round 5 CLI & HTTP UI Integration', () =>
 
     // Empty & isolation check (cannot leak client secrets)
     assert.equal(searchHelpWiki('').hits.length, 0);
-    assert.equal(searchHelpWiki('xyzzy-client-ssn-999-88-7777').hits.length, 0);
+    assert.equal(searchHelpWiki('xyzzy-client-private-memo-token').hits.length, 0);
   });
 
   it('runs Round 5 CLI subcommands (sa sign, sa onboarding, sa help-wiki)', async () => {
