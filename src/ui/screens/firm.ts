@@ -21,7 +21,7 @@ import { renderCostingCard } from './costing-card.ts';
 import { renderMigrationsCard } from './migrations-card.ts';
 import { renderPayrollCard } from './payroll-card.ts';
 import { loadModuleRegistryState } from '../../modules/index.ts';
-import { renderKnowledgeGraphCard } from './kg-card.ts';
+import { renderStorageGraphCards } from './storage-graph-cards.ts';
 
 function buildLiveChecklistBinder(session: UiWorkspaceSession, books: Books): ChecklistBinder {
   let binder = evaluateEntityChecklist(books, session.checklistEntity, {
@@ -229,7 +229,7 @@ export function renderFirmScreen(session: UiWorkspaceSession, books: Books): str
     renderGlBatchImportCard(),
     renderBundleCard(),
     renderBinderSearchCard(),
-    renderKnowledgeGraphCard(session, books),
+    ...renderStorageGraphCards(session, books),
     ...renderOptionalFirmCards(session, books, modState, year),
     checklistCard,
     renderSalyCard(proforma, books, year),
