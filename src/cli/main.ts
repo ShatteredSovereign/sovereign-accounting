@@ -80,6 +80,10 @@ const OPTIONS = {
   notes: { type: 'string' },
   approve: { type: 'string' },
   reject: { type: 'string' },
+  lenses: { type: 'string' },
+  overall: { type: 'string' },
+  performance: { type: 'string' },
+  trivial: { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -148,6 +152,10 @@ Reports and checks
   review-queue [--high-value CENTS]      risk-triaged proposals waiting for human review
   backup --out DIR | verify-backup DIR | restore DIR --out TARGET
   proforma export|import|rollforward     sovereign.proforma.v1 SALY rollforward & CSV import
+  lens-compare [--as-of D] [--lenses L]  multi-book Book/Tax/Bank-Covenant comparison & M-1/M-3 bridge
+  covenant-sim <scenarios.json>          FP&A election & loan covenant DSCR/Leverage simulator
+  assurance-init --profile P [--overall] initialize AR-C 80 / AR-C 90 / AU-C assurance profile
+  sum-report [--tax-year YYYY]           AU-C 450 Summary of Uncorrected Misstatements (SUM)
   mcp-serve [--intake-dir D] [--staging-dir D]  airgapped stdio JSON-RPC 2.0 MCP server
   view [--port N] [--as-of DATE] [--out FILE]   loopback read-only HTML viewer or static HTML export
   xlsx-export --out FILE | xlsx-diff FILE [--as H]  OOXML .xlsx edit round-trip (generates proposals)

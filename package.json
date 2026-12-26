@@ -97,6 +97,14 @@
     "./kg": {
       "types": "./dist/kg/index.d.ts",
       "default": "./dist/kg/index.js"
+    },
+    "./multibook": {
+      "types": "./dist/multibook/index.d.ts",
+      "default": "./dist/multibook/index.js"
+    },
+    "./assurance": {
+      "types": "./dist/assurance/index.d.ts",
+      "default": "./dist/assurance/index.js"
     }
   },
   "bin": {

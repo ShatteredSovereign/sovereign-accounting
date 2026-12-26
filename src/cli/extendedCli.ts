@@ -1,8 +1,10 @@
 /**
  * Extended CLI subcommands (templates, statements, reconcile, review-queue,
- * backup/restore, proforma/SALY, and airgapped stdio MCP server).
+ * backup/restore, proforma/SALY, airgapped stdio MCP server, KG, Multi-Book & Assurance).
  */
 import type { Ctx } from './context.ts';
+import { ADVANCED_COMMANDS } from './advancedCli.ts';
+import { bundleCommand } from './bundleCli.ts';
 import {
   backupCommand,
   proformaExportCommand,
@@ -11,14 +13,12 @@ import {
   templatesListCommand,
 } from './firmCli.ts';
 import { mcpServeCommand } from './mcpCli.ts';
-import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
-import { viewCommand } from './viewerCli.ts';
-import { bundleCommand } from './bundleCli.ts';
 import { checklistsEvaluateCommand } from './organizerCli.ts';
-import { kgNeighborsCommand, kgPromoteCommand, kgRebuildCommand, kgSearchCommand, kgVerifyCommand } from './kgCli.ts';
+import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
 import { ingestNoBooksCommand, searchBinderCommand, suiteStatusNoBooksCommand } from './suiteCli.ts';
-export { ingestNoBooksCommand, suiteStatusNoBooksCommand };
+import { viewCommand } from './viewerCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
+export { ingestNoBooksCommand, suiteStatusNoBooksCommand };
 
 /** Map of extended CLI subcommands merged into COMMANDS. */
 export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
@@ -48,9 +48,5 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   ingest: () => 0,
   'suite-status': () => 0,
   search: searchBinderCommand,
-  'kg-search': kgSearchCommand,
-  'kg-neighbors': kgNeighborsCommand,
-  'kg-verify': kgVerifyCommand,
-  'kg-rebuild': kgRebuildCommand,
-  'kg-promote': kgPromoteCommand,
+  ...ADVANCED_COMMANDS,
 };
