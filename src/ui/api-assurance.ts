@@ -23,6 +23,7 @@ import {
 import { Books } from '../core/books.ts';
 import { ClientKnowledgeGraph } from '../kg/workspace.ts';
 import { parseStrictCents } from '../multibook/validate.ts';
+import { handleSchedulesCostingApiRoute } from './api-schedules-costing.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
 
@@ -266,5 +267,5 @@ export async function handleAssuranceApiRoute(
   if (key === 'POST /api/assurance/profile') { await handlePostProfile(session, req, res); return true; }
   if (key === 'POST /api/assurance/proposed-je') { await handlePostProposedJe(session, req, res); return true; }
   if (key === 'POST /api/assurance/proposed-je/decide') { await handleDecideProposedJe(session, req, res); return true; }
-  return false;
+  return handleSchedulesCostingApiRoute(session, req, res, ctx);
 }
