@@ -3,6 +3,7 @@
  * (JSON/CSV pass-through export), and Printer Profiles / Plain-Paper Alignment Calibration.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { handleHubAndLicenseApiRoute } from './api-hub-license.ts';
 import {
   deletePrinterProfile,
   getPrinterProfile,
@@ -215,7 +216,10 @@ export async function handleByokPrinterApiRoute(
 ): Promise<boolean> {
   const key = `${(req.method ?? 'GET').toUpperCase()} ${ctx.pathname}`;
   const handler = BYOK_PRINTER_ROUTES.get(key);
-  if (handler === undefined) return handleStorageGraphApiRoute(session, req, res, ctx);
+  if (handler === undefined) {
+    if (await handleHubAndLicenseApiRoute(session, req, res, ctx)) return true;
+    return handleStorageGraphApiRoute(session, req, res, ctx);
+  }
   await handler(session, req, res, ctx.searchParams);
   return true;
 }

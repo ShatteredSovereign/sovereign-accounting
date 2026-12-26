@@ -35,3 +35,29 @@ export {
   type SuiteContextPatch,
   type SuiteContextState,
 } from './types.ts';
+
+export {
+  SIBLING_UI_CATALOG,
+  getSiblingAppDescriptor,
+  isSiblingAppSlug,
+  listSiblingHubEntries,
+  loadSiblingEndpoints,
+  probeSiblingEndpoint,
+  removeSiblingEndpoint,
+  saveSiblingEndpoint,
+  validateLoopbackEndpointUrl,
+  type SiblingAppDescriptor,
+  type SiblingAppSlug,
+  type SiblingEndpointRecord,
+  type SiblingEndpointStoreState,
+  type SiblingHubEntry,
+  type SiblingProbeResult,
+} from './sibling-hub.ts';
+export {
+  parseHubProxyPath,
+  proxySiblingHttpRequest,
+  renderSiblingOfflinePage,
+  rewriteSiblingHtml,
+  type SiblingProxyOptions,
+  type SiblingProxyRoute,
+} from './sibling-proxy.ts';

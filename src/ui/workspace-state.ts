@@ -50,6 +50,7 @@ export interface UiWorkspaceSession {
   checklistSignoffs: Map<string, UiChecklistSignoffRecord>;
   lastBundleDir: string | null;
   binderDocs: BinderDocumentInput[];
+  licensePublicKey: string | null;
 }
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['personal', 'business', 'firm']);
@@ -155,6 +156,7 @@ export function createWorkspaceSession(
     checklistSignoffs: new Map<string, UiChecklistSignoffRecord>(),
     lastBundleDir: null,
     binderDocs: hydrateBinderDocsFromKg(activeBooksPath),
+    licensePublicKey: null,
   };
 }
 

@@ -15,6 +15,7 @@ import {
   sendJson,
   sendText,
 } from './security.ts';
+import { proxySiblingHttpRequest } from '../modules/index.ts';
 import { parsePopoutParams } from '../workspace/index.ts';
 import { buildClientAppJs, renderWorkspaceShellPage, type UiRouteId } from './shell.ts';
 import type { ByokProviderAdapter } from '../suite/byok/index.ts';
@@ -37,6 +38,7 @@ export interface SaUiServerOptions {
   readonly booksPath?: string;
   readonly debugLogPath?: string;
   readonly byokAdapter?: ByokProviderAdapter;
+  readonly licensePublicKey?: string;
 }
 
 /** Running server handle returned by `startSaUiServer`. */
@@ -61,6 +63,8 @@ const ROUTE_MAP = new Map<string, UiRouteId>([
   ['/setup', 'setup'],
   ['/settings', 'settings'],
   ['/modules', 'modules'],
+  ['/hub', 'hub'],
+  ['/license', 'license'],
   ['/firm-server', 'firm-server'],
   ['/ingestion', 'ingestion'],
   ['/onboarding', 'onboarding'],
@@ -130,6 +134,7 @@ async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: R
     await dispatchApiRoute(req, res, url, ctx);
     return;
   }
+  if (await proxySiblingHttpRequest(req, res, url, { dataDir: ctx.session.dataDir })) return;
   const routeId = ROUTE_MAP.get(pathname);
   if (routeId) {
     const html = renderWorkspaceShellPage(ctx.session, routeId, ctx.csrfToken, {
@@ -173,6 +178,7 @@ export async function startSaUiServer(options: SaUiServerOptions = {}): Promise<
   assertLoopbackBindHost(host);
   const requestedPort = options.port ?? 0;
   const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath, options.dataDir, options.byokAdapter);
+  if (options.licensePublicKey !== undefined) session.licensePublicKey = options.licensePublicKey;
   const csrfToken = generateCsrfToken();
   const debugLogger = createUiDebugLogger(options.debugLogPath);
 

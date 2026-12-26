@@ -181,6 +181,10 @@
     "./acl": {
       "types": "./dist/acl/index.d.ts",
       "default": "./dist/acl/index.js"
+    },
+    "./installer": {
+      "types": "./dist/installer/index.d.ts",
+      "default": "./dist/installer/index.js"
     }
   },
   "bin": {
@@ -206,7 +210,8 @@
     "stress:intake": "node --expose-gc scripts/stress-intake.mjs",
     "verify": "npm run typecheck && npm run lint && npm run data-guard && npm run test:coverage && npm run build && npm run smoke",
     "prepack": "npm run build",
-    "benchmark": "node scripts/benchmark.mjs"
+    "benchmark": "node scripts/benchmark.mjs",
+    "package:installer": "node scripts/package-installer.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

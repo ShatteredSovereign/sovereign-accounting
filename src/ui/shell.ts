@@ -28,6 +28,8 @@ import {
   renderFirmScreen,
   renderFirmServerScreen,
   renderHelpWikiScreen,
+  renderHubScreen,
+  renderLicenseScreen,
   renderHomeScreen,
   renderIngestionScreen,
   renderModulesScreen,
@@ -47,7 +49,7 @@ import { listWorkspaceClients, type UiViewDensity, type UiWorkspaceSession } fro
 
 
 /** Supported UI workspace routes. */
-export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
+export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'hub' | 'license' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
 
 function buildNavItems(
   active: UiRouteId,
@@ -84,6 +86,8 @@ function buildNavItems(
   }
   items.push(
     { id: 'modules', label: 'Modules & Add-Ons', href: '/modules', active: active === 'modules', group: 'System' },
+    { id: 'hub', label: 'Sibling UI Hub', href: '/hub', active: active === 'hub', group: 'System' },
+    { id: 'license', label: 'License & Checkout', href: '/license', active: active === 'license', group: 'System' },
     { id: 'firm-server', label: 'Firm Server & Access', href: '/firm-server', active: active === 'firm-server', group: 'System' },
     { id: 'ingestion', label: 'Legacy Ingestion', href: '/ingestion', active: active === 'ingestion', group: 'System' },
     { id: 'onboarding', label: 'Guided Onboarding', href: '/onboarding', active: active === 'onboarding', group: 'System' },
@@ -167,14 +171,20 @@ function renderScreenForRoute(session: UiWorkspaceSession, route: UiRouteId, boo
   }
 }
 
+const SYSTEM_ROUTE_RENDERERS: ReadonlyMap<UiRouteId, (session: UiWorkspaceSession) => string> = new Map([
+  ['modules', renderModulesScreen],
+  ['hub', renderHubScreen],
+  ['license', renderLicenseScreen],
+  ['firm-server', renderFirmServerScreen],
+  ['ingestion', renderIngestionScreen],
+  ['onboarding', renderOnboardingScreen],
+  ['practice', renderPracticeScreen],
+  ['help', () => renderHelpWikiScreen()],
+]);
+
 function renderSystemRouteHtml(session: UiWorkspaceSession, route: UiRouteId): string | null {
-  if (route === 'modules') return renderModulesScreen(session);
-  if (route === 'firm-server') return renderFirmServerScreen(session);
-  if (route === 'ingestion') return renderIngestionScreen(session);
-  if (route === 'onboarding') return renderOnboardingScreen(session);
-  if (route === 'practice') return renderPracticeScreen(session);
-  if (route === 'help') return renderHelpWikiScreen();
-  return null;
+  const renderer = SYSTEM_ROUTE_RENDERERS.get(route);
+  return renderer === undefined ? null : renderer(session);
 }
 
 function renderDefaultMainHtml(session: UiWorkspaceSession, route: UiRouteId): { readonly mainHtml: string; readonly openProposals: number } {
