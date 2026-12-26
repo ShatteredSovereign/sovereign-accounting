@@ -77,7 +77,7 @@ export function assertNotSymlinkFile(filePath: string): void {
   if (lstatSync(filePath).isSymbolicLink()) {
     fail('NOT_ALLOWED', `Refusing to open symlinked costing database: ${filePath}`);
   }
-  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW | 0);
   const fd = openSync(filePath, flags);
   try {
     if (!fstatSync(fd).isFile()) {
@@ -131,9 +131,9 @@ function validateJobInput(input: CostJobInput): {
   const jobId = assertNonEmptyStr(input.jobId, 'jobId');
   const name = assertNonEmptyStr(input.name, 'name');
   const kind = input.kind ?? 'job';
-  if (!VALID_JOB_KINDS.has(kind)) fail('INVALID_INPUT', `Invalid job kind: ${String(kind)}`);
+  if (!VALID_JOB_KINDS.has(kind)) fail('INVALID_INPUT', `Invalid job kind: ${kind}`);
   const status = input.status ?? 'active';
-  if (!VALID_JOB_STATUS.has(status)) fail('INVALID_INPUT', `Invalid job status: ${String(status)}`);
+  if (!VALID_JOB_STATUS.has(status)) fail('INVALID_INPUT', `Invalid job status: ${status}`);
   const budgetHours = assertFiniteInt(input.budgetHoursHundredths ?? 0, 'budgetHoursHundredths', 0, MAX_BUDGET_HOURS_HUNDREDTHS);
   const budgetCost = assertNonNegCents(input.budgetCostCents ?? 0n, 'budgetCostCents');
   const burdenBps = assertFiniteInt(input.laborBurdenBps ?? 0, 'laborBurdenBps', 0, MAX_BURDEN_BPS);
@@ -239,7 +239,7 @@ export class CostingStore {
     const jobId = assertNonEmptyStr(input.jobId, 'jobId');
     if (this.getJob(jobId) === null) fail('NOT_FOUND', `Unknown jobId: ${jobId}`);
     const entryDate = assertIsoDate(input.entryDate, 'entryDate');
-    if (!VALID_ENTRY_KINDS.has(input.kind)) fail('INVALID_INPUT', `Invalid cost entry kind: ${String(input.kind)}`);
+    if (!VALID_ENTRY_KINDS.has(input.kind)) fail('INVALID_INPUT', `Invalid cost entry kind: ${input.kind}`);
     const hours = assertFiniteInt(input.hoursHundredths ?? 0, 'hoursHundredths', 0, MAX_ENTRY_HOURS_HUNDREDTHS);
     const amount = assertNonNegCents(input.amountCents, 'amountCents');
     const memo = assertNonEmptyStr(input.memo, 'memo');

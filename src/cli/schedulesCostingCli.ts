@@ -21,7 +21,7 @@ function readSafeUtf8File(filePath: string): string {
   if (lstatSync(filePath).isSymbolicLink()) {
     throw new UsageError(`Refusing to read symlinked file: ${filePath}`);
   }
-  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW | 0);
   const fd = openSync(filePath, flags);
   try {
     const st = fstatSync(fd);

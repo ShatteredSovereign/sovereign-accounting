@@ -78,7 +78,7 @@ function validateAndBuildRowJe(
 /** Validates merchant payout rows and generates balanced gross-up JE proposals. */
 export function computeMerchantGrossUp(input: MerchantGrossUpInput): MerchantGrossUpResult {
   if (!VALID_PROVIDERS.has(input.provider)) {
-    fail('INVALID_INPUT', `Unsupported merchant provider: ${String(input.provider)}`);
+    fail('INVALID_INPUT', `Unsupported merchant provider: ${input.provider}`);
   }
   if (input.rows.length === 0) {
     fail('INVALID_INPUT', 'Merchant gross-up requires at least one payout row');
