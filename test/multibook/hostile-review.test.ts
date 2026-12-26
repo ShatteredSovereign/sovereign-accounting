@@ -365,4 +365,142 @@ describe('Tranche 3 Hostile-Reviewer & Edge-Case Suite', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('covers uninitialized workspace, malformed JSON, full covenant/adjustment options, and CLI flags for >=90% branch coverage', async () => {
+    const emptyDir = mkdtempSync(join(tmpdir(), 'sa-empty-ui-'));
+    const booksDir = mkdtempSync(join(tmpdir(), 'sa-full-ui-'));
+    const booksPath = makeBooks(booksDir, 'Branch Coverage LLC');
+    const emptySrv = await startSaUiServer({ dir: emptyDir });
+    const fullSrv = await startSaUiServer({ dir: booksDir, booksPath });
+    try {
+      const emptyHdrs = { 'Content-Type': 'application/json', 'X-Sovereign-CSRF': emptySrv.csrfToken };
+      assert.equal((await fetch(`${emptySrv.url}/api/multibook/compare`)).status, 400);
+      assert.equal((await fetch(`${emptySrv.url}/api/multibook/adjustment`, { method: 'POST', headers: emptyHdrs, body: '{}' })).status, 400);
+      assert.equal((await fetch(`${emptySrv.url}/api/multibook/covenant`, { method: 'POST', headers: emptyHdrs, body: '{}' })).status, 400);
+      assert.equal((await fetch(`${emptySrv.url}/api/assurance/summary`)).status, 400);
+      assert.equal((await fetch(`${emptySrv.url}/api/assurance/profile`, { method: 'POST', headers: emptyHdrs, body: '{}' })).status, 400);
+      assert.equal((await fetch(`${emptySrv.url}/api/assurance/proposed-je`, { method: 'POST', headers: emptyHdrs, body: '{}' })).status, 400);
+      assert.equal((await fetch(`${emptySrv.url}/api/assurance/proposed-je/decide`, { method: 'POST', headers: emptyHdrs, body: '{}' })).status, 400);
+
+      const hdrs = { 'Content-Type': 'application/json', 'X-Sovereign-CSRF': fullSrv.csrfToken };
+      // Malformed JSON -> 400
+      assert.equal((await fetch(`${fullSrv.url}/api/multibook/adjustment`, { method: 'POST', headers: hdrs, body: '{bad' })).status, 400);
+      assert.equal((await fetch(`${fullSrv.url}/api/multibook/covenant`, { method: 'POST', headers: hdrs, body: '{bad' })).status, 400);
+      assert.equal((await fetch(`${fullSrv.url}/api/assurance/profile`, { method: 'POST', headers: hdrs, body: '{bad' })).status, 400);
+      assert.equal((await fetch(`${fullSrv.url}/api/assurance/proposed-je`, { method: 'POST', headers: hdrs, body: '{bad' })).status, 400);
+      assert.equal((await fetch(`${fullSrv.url}/api/assurance/proposed-je/decide`, { method: 'POST', headers: hdrs, body: '{bad' })).status, 400);
+
+      // Summary before profile exists
+      const preSum = await fetch(`${fullSrv.url}/api/assurance/summary`);
+      assert.equal(preSum.status, 200);
+      assert.equal(((await preSum.json()) as { profile: unknown }).profile, null);
+
+      // Render /firm in CPA mode before profile exists
+      fullSrv.session.viewDensity = 'cpa';
+      const unconfFirm = await (await fetch(`${fullSrv.url}/firm`)).text();
+      assert.equal(unconfFirm.includes('Not Configured'), true);
+
+      // Full multibook options + compare with query params + unknown lens error
+      assert.equal(
+        (await fetch(`${fullSrv.url}/api/multibook/adjustment`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({
+            lensId: 'tax',
+            kind: 'depreciation',
+            debitAccount: '5000',
+            creditAccount: '1500',
+            amountCents: '15000',
+            rationale: 'Temp diff',
+            effectiveDate: '2026-06-15',
+            authorityRef: 'IRC-168k',
+            reversible: false,
+            taxDiffKind: 'temporary',
+          }),
+        })).status,
+        201,
+      );
+      assert.equal((await fetch(`${fullSrv.url}/api/multibook/compare?asOf=2026-12-31&lenses=book,tax`)).status, 200);
+      assert.equal((await fetch(`${fullSrv.url}/api/multibook/compare?lenses=unknown_lens`)).status, 400);
+
+      // Full covenant options + error path
+      assert.equal(
+        (await fetch(`${fullSrv.url}/api/multibook/covenant`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({
+            id: 'full-cov',
+            name: 'Full Cov',
+            electionKind: 'section_179',
+            annualDebtServiceCents: '100000',
+            totalDebtCents: '200000',
+            ebitdaAddbacksCents: '50000',
+            covenants: { minDscrBps: 12500, maxLeverageBps: 30000, minCurrentRatioBps: 15000, minNetWorthCents: '1000' },
+          }),
+        })).status,
+        200,
+      );
+      assert.equal(
+        (await fetch(`${fullSrv.url}/api/multibook/covenant`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({ annualDebtServiceCents: 'not-a-number' }),
+        })).status,
+        400,
+      );
+
+      // Assurance error paths + note on decide
+      assert.equal(
+        (await fetch(`${fullSrv.url}/api/assurance/profile`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({ kind: 'audit', overallMaterialityCents: '0', performanceMaterialityCents: '0' }),
+        })).status,
+        400,
+      );
+      assert.equal(
+        (await fetch(`${fullSrv.url}/api/assurance/proposed-je`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({ memo: 'bad', rationale: 'bad', lines: 'not-array' }),
+        })).status,
+        400,
+      );
+
+      // CLI with explicit --lenses, --as-of, and full scenario JSON with adjustments
+      assert.equal((await runCli(['lens-compare', '--books', booksPath, '--lenses', 'book,tax', '--as-of', '2026-12-31'])).code, 0);
+      const richScen = join(booksDir, 'rich.json');
+      writeFileSync(
+        richScen,
+        JSON.stringify({
+          id: 'rich',
+          name: 'Rich Scenario',
+          electionKind: 'rd_capitalization',
+          annualDebtServiceCents: '100000',
+          totalDebtCents: '300000',
+          ebitdaAddbacksCents: '50000',
+          covenants: { minDscrBps: 12500, maxLeverageBps: 30000, minCurrentRatioBps: 15000, minNetWorthCents: '1000' },
+          adjustments: [
+            {
+              kind: 'capitalization',
+              debitAccount: '1500',
+              creditAccount: '5000',
+              amountCents: '50000',
+              rationale: 'IRC 174 R&D cap',
+              effectiveDate: '2026-06-01',
+              authorityRef: 'IRC-174',
+              reversible: true,
+            },
+          ],
+        }),
+        'utf8',
+      );
+      assert.equal((await runCli(['covenant-sim', richScen, '--books', booksPath, '--as-of', '2026-12-31'])).code, 0);
+    } finally {
+      await emptySrv.close();
+      await fullSrv.close();
+      rmSync(emptyDir, { recursive: true, force: true });
+      rmSync(booksDir, { recursive: true, force: true });
+    }
+  });
 });
