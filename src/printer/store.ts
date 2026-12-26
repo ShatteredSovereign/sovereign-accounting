@@ -43,8 +43,9 @@ function assertSafeString(value: string, label: string): string {
 function slugifyId(name: string, docType: PrintDocumentType): string {
   const slug = name
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((part) => part.length > 0)
+    .join('-')
     .slice(0, MAX_SLUG_LEN);
   return `${docType}-${slug || 'profile'}`;
 }
