@@ -2,6 +2,8 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Zero-PII Support Info: `support-info [--json] [--license-file <path> --public-key-file <path>]` prints app, exact package version, short build SHA, tax/rules pack version, entitlement tier, license type, entitled-through date, and OS/arch/Node only. The local Web UI gains a collapsed **Support Info** panel with **Copy Support Info** and an `mailto:support@infinitesystems.org` link carrying only that header. No telemetry, no network calls.
+- Offline Ed25519 license entitlement support (`src/support/licensing.ts`): verifies `SOV1.<payload>.<signature>` keys and reads `license_type`, `entitled_through`, and `snapshot_branch`; `isVersionEntitled(releaseDate, releaseSemver, entitlement)` allows releases dated on or before `entitled_through` plus critical patches on the same `major.minor` branch. The account email inside a signed key is never copied into Support Info.
 ### Added
 
 - Zero-telemetry offline build-age hint (`src/cli/update-notice.ts`): bakes `TOOL_RELEASE_DATE` (`2026-12-24`) and prints one stderr line pointing to `check-update` on interactive TTYs once a build is >90 days old (silent in CI, pipes, `--json`, `--format=json`, `--quiet`, or with `NO_UPDATE_NOTIFIER`; zero network calls, watchers, or state files).

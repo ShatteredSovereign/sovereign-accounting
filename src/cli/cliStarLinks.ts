@@ -84,3 +84,5 @@ export function processTerminalFacts(argv: readonly string[]): TerminalFacts {
     argv,
   };
 }
+
+export { SUPPORT_INFO_HELP } from './support-info-cli.ts';

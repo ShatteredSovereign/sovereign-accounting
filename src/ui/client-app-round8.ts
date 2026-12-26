@@ -135,3 +135,5 @@ export const JS_PART_ROUND8 = [
   "    }",
   "  });",
 ].join('\n') + '\n';
+
+export { SUPPORT_INFO_EXTERNAL_SCRIPT as JS_SUPPORT_INFO } from './support-info-panel.ts';
