@@ -141,6 +141,18 @@
     "./printer": {
       "types": "./dist/printer/index.d.ts",
       "default": "./dist/printer/index.js"
+    },
+    "./backup": {
+      "types": "./dist/backup/index.d.ts",
+      "import": "./dist/backup/index.js"
+    },
+    "./workpapers": {
+      "types": "./dist/workpapers/index.d.ts",
+      "import": "./dist/workpapers/index.js"
+    },
+    "./client-graph": {
+      "types": "./dist/client-graph/index.d.ts",
+      "import": "./dist/client-graph/index.js"
     }
   },
   "bin": {

@@ -23,6 +23,7 @@ import {
   type ByokRuntimeProvider,
   type ByokTaskIntent,
 } from '../suite/byok/index.ts';
+import { handleStorageGraphApiRoute } from './api-storage-graph.ts';
 import { readJsonBody, sendJson, sendText } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
 
@@ -214,7 +215,7 @@ export async function handleByokPrinterApiRoute(
 ): Promise<boolean> {
   const key = `${(req.method ?? 'GET').toUpperCase()} ${ctx.pathname}`;
   const handler = BYOK_PRINTER_ROUTES.get(key);
-  if (handler === undefined) return false;
+  if (handler === undefined) return handleStorageGraphApiRoute(session, req, res, ctx);
   await handler(session, req, res, ctx.searchParams);
   return true;
 }

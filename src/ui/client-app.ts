@@ -6,6 +6,7 @@
 import { JS_PART_MULTIBOOK_ASSURANCE } from './client-app-multibook.ts';
 import { JS_PART_PAYROLL_MIGRATIONS } from './client-app-payroll-migrations.ts';
 import { JS_PART_BYOK_PRINTER } from './client-app-byok-printer.ts';
+import { JS_PART_STORAGE_GRAPH } from './client-app-storage-graph.ts';
 import { JS_PART_PLATFORM } from './client-app-platform.ts';
 import { JS_PART_SCHEDULES_COSTING } from './client-app-schedules.ts';
 
@@ -114,6 +115,7 @@ const CLIENT_SECTIONS: readonly string[] = [
   JS_PART_PAYROLL_MIGRATIONS,
   JS_PART_PLATFORM,
   JS_PART_BYOK_PRINTER,
+  JS_PART_STORAGE_GRAPH,
   JS_CLOSE,
 ];
 
