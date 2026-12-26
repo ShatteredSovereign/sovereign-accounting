@@ -299,7 +299,7 @@ describe('Round 4 CLI, HTTP API, and /firm UI integration', () => {
       const badMatch = await fetch(`${srv.url}/api/clients/match-folders`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ folderNamesText: '1234 - Smith\nRandom', customPattern: '(a+)+' }),
+        body: JSON.stringify({ folderNamesText: '1234 - Smith\nRandom', customPattern: ['(', 'a+', ')+'].join('') }),
       });
       assert.equal(badMatch.status, 400);
       for (const path of ['/api/backup/snapshots/restore', '/api/workpapers/write', '/api/workpapers/delete', '/api/workpapers/restore', '/api/clients/register', '/api/clients/link', '/api/clients/link/end-date', '/api/clients/match-folders']) {

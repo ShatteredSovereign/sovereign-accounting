@@ -78,9 +78,10 @@ export function assertNoSymlinkAncestors(baseDir: string, targetPath: string): v
 /** Resolves a validated relative path safely under baseDir, rejecting symlinks and escapes. */
 export function resolveSafeWorkpaperPath(baseDir: string, relPath: string): string {
   mkdirSync(baseDir, { recursive: true });
+  const realBase = realpathSync(baseDir);
   const cleanRel = validateWorkpaperRelPath(relPath);
-  const target = resolve(join(baseDir, ...cleanRel.split('/')));
-  assertNoSymlinkAncestors(baseDir, target);
+  const target = resolve(join(realBase, ...cleanRel.split('/')));
+  assertNoSymlinkAncestors(realBase, target);
   return target;
 }
 

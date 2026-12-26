@@ -43,13 +43,27 @@ function splitTokens(folderName: string): ReadonlySet<string> {
   return out;
 }
 
+const QUANT_CHARS = new Set<string>(['+', '*', '{']);
+
+function segmentHasNestedQuant(seg: string): boolean {
+  const closeIdx = seg.indexOf(')');
+  if (closeIdx < 0) return false;
+  const inside = seg.slice(0, closeIdx);
+  const after = seg[closeIdx + 1] ?? '';
+  return (inside.includes('+') || inside.includes('*')) && QUANT_CHARS.has(after);
+}
+
+function hasNestedQuantifier(pattern: string): boolean {
+  return pattern.split('(').slice(1).some(segmentHasNestedQuant);
+}
+
 function buildCustomRegex(pattern?: string): RegExp | null {
   if (!pattern || pattern.trim().length === 0) return null;
   const trimmed = pattern.trim();
   if (trimmed.length > MAX_PATTERN_LENGTH) {
     fail('INVALID_INPUT', `customPattern exceeds max length of ${MAX_PATTERN_LENGTH} chars`);
   }
-  if (/\([^)]*[+*][^)]*\)[+*]/.test(trimmed)) {
+  if (hasNestedQuantifier(trimmed)) {
     fail('INVALID_INPUT', 'customPattern rejected due to nested quantifier risk (FM-013)');
   }
   return new RegExp(trimmed, 'i');

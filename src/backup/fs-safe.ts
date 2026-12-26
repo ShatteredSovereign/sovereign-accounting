@@ -18,7 +18,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fail } from '../core/errors.ts';
 
 /** Returns true when value contains any ASCII control character (0x00-0x1f or 0x7f). */
@@ -73,6 +73,7 @@ export function readRegularFileSync(filePath: string): Buffer {
 /** Asserts that candidatePath resolves strictly inside rootDir (FM-008). */
 export function assertWithinDir(rootDir: string, candidatePath: string): string {
   const realRoot = realpathSync(rootDir);
+  const resolvedRoot = resolve(rootDir);
   const resolved = resolve(candidatePath);
   const prefix = realRoot.endsWith(sep) ? realRoot : `${realRoot}${sep}`;
   if (existsSync(resolved)) {
@@ -84,10 +85,15 @@ export function assertWithinDir(rootDir: string, candidatePath: string): string 
     }
     return realCandidate;
   }
-  if (!resolved.startsWith(prefix)) {
+  const rel = relative(resolvedRoot, resolved);
+  if (rel.startsWith('..') || rel === '') {
     fail('NOT_ALLOWED', `path escapes root directory: "${candidatePath}"`);
   }
-  return resolved;
+  const mapped = resolve(realRoot, rel);
+  if (!mapped.startsWith(prefix)) {
+    fail('NOT_ALLOWED', `path escapes root directory: "${candidatePath}"`);
+  }
+  return mapped;
 }
 
 /** Formats a file path as a single-quoted SQLite string literal after rejecting control chars. */

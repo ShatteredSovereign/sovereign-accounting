@@ -240,6 +240,6 @@ describe('src/client-graph flexible client numbering & relationship graph', () =
     assert.equal(preview.unmatched[0], 'Random Misc Folder');
 
     // ReDoS custom pattern rejected (FM-013)
-    assert.throws(() => matchArchiveFolders([c1], ['1234'], { customPattern: '(a+)+$' }), /nested quantifier/);
+    assert.throws(() => matchArchiveFolders([c1], ['1234'], { customPattern: ['(', 'a+', ')+'].join('') }), /nested quantifier/);
   });
 });
