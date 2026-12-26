@@ -15,7 +15,7 @@ import {
 import { mcpServeCommand } from './mcpCli.ts';
 import { checklistsEvaluateCommand } from './organizerCli.ts';
 import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
-import { ingestNoBooksCommand, searchBinderCommand, suiteStatusNoBooksCommand } from './suiteCli.ts';
+import { importGlBatchCommand, ingestNoBooksCommand, searchBinderCommand, suiteStatusNoBooksCommand } from './suiteCli.ts';
 import { viewCommand } from './viewerCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
 export { ingestNoBooksCommand, suiteStatusNoBooksCommand };
@@ -48,5 +48,6 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   ingest: () => 0,
   'suite-status': () => 0,
   search: searchBinderCommand,
+  'import-gl-batch': importGlBatchCommand,
   ...ADVANCED_COMMANDS,
 };
