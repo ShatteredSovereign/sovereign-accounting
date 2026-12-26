@@ -31,3 +31,19 @@ export {
   ingestUniversalFile,
   type UniversalIngestOptions,
 } from './universal.ts';
+export {
+  INTAKE_TRAY_SCHEMA_VERSION,
+  MAX_INTAKE_TEXT_BYTES,
+  isIntakeFilingSource,
+  loadIntakeTrayState,
+  listPermittedIntakeClients,
+  listPermittedIntakeItems,
+  fileIntakeDocument,
+  type IntakeFilingSource,
+  type IntakeSanitizeFindingSummary,
+  type IntakeTrayItem,
+  type IntakeTrayState,
+  type FileIntakeDocumentInput,
+  type FileIntakeDocumentResult,
+  type IntakeClientDescriptor,
+} from './tray.ts';

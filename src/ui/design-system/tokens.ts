@@ -188,6 +188,16 @@ html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var
 .sov-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
 .sov-check-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--sov-border); }
 @media (max-width: 900px) { .sov-shell { grid-template-columns: 1fr; } .sov-nav { flex-direction: row; overflow-x: auto; } .sov-split { grid-template-columns: 1fr; } }
+
+/* Flagship Round 7: tabular-nums on all numeric/date cells, dropzones, and interactive spotlight tutorial */
+.sov-num, .sov-metric-val, .sov-date, time, .sov-mono { font-variant-numeric: tabular-nums; }
+.sov-mono { font-family: var(--sov-font-mono); font-size: 12px; }
+.sov-dropzone { border: 2px dashed var(--sov-border-strong); border-radius: 10px; padding: 16px; text-align: center; background: var(--sov-bg-subtle); color: var(--sov-ink-2); transition: border-color 140ms ease, background 140ms ease; }
+.sov-dropzone:hover, .sov-dropzone-active { border-color: var(--sov-gold); background: var(--sov-accent-soft); }
+.sov-tutorial-backdrop { position: fixed; inset: 0; background: rgba(9, 9, 13, 0.72); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.sov-tutorial-backdrop[hidden] { display: none !important; }
+.sov-tutorial-card { max-width: 520px; width: 100%; border-color: var(--sov-gold); box-shadow: var(--sov-shadow-md); }
+.sov-tutorial-highlight { outline: 2px solid var(--sov-gold) !important; outline-offset: 3px; position: relative; z-index: 10001; }
 @media print { .sov-topbar, .sov-nav, .sov-shortcut-bar, .sov-drawer { display: none !important; } .sov-shell { display: block; } .sov-card { box-shadow: none; break-inside: avoid; } }
 `;
 

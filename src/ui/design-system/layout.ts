@@ -111,6 +111,7 @@ export function renderAppShell(input: {
   readonly drawerHtml?: string;
   readonly shortcutBarHtml?: string;
   readonly csrfToken?: string;
+  readonly themeInitHref?: string;
 }): string {
   const themeAttr = input.theme === 'dark' ? ' data-theme="dark"' : '';
   const csrfMeta = input.csrfToken === undefined ? '' : `<meta name="sov-csrf" content="${escapeHtml(input.csrfToken)}"/>`;
@@ -121,6 +122,7 @@ export function renderAppShell(input: {
     csrfMeta,
     `<title>${escapeHtml(input.title)}</title>`,
     `<link rel="stylesheet" href="${sanitizeHref(input.cssHref)}"/>`,
+    input.themeInitHref === undefined ? '' : `<script src="${sanitizeHref(input.themeInitHref)}"></script>`,
     '</head><body>',
     `<div class="sov-shell">${input.topBarHtml}${input.leftNavHtml}<main class="sov-main">${input.mainHtml}</main>${input.shortcutBarHtml ?? ''}</div>`,
     input.drawerHtml ?? '',
