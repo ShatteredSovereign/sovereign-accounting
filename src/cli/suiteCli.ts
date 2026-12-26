@@ -8,6 +8,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { fail } from '../core/errors.ts';
 import { basename, resolve } from 'node:path';
 import { ingestUniversalFile } from '../intake/universal.ts';
+import { importGlBatch } from '../modules/index.ts';
 import { buildBooksBinderIndex, probeSuiteStatus } from '../suite/index.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
 
@@ -85,6 +86,36 @@ export function searchBinderCommand(c: Ctx): number {
       (h) => `  [${h.score}] ${h.docId} (${h.sourceFile}, ${h.pageOrSheet}) — ${h.snippet}`,
     );
     c.io.out(`Binder search hits for "${query}" (${hits.length}):\n${lines.join('\n')}`);
+  }
+  return 0;
+}
+
+/** Runs `sa import-gl-batch <file> --as <handle>` to idempotently post a GL batch into Books. */
+export function importGlBatchCommand(c: Ctx): number {
+  const filePath = c.args[0];
+  if (filePath === undefined || filePath.trim() === '') {
+    throw new UsageError('import-gl-batch needs a file path: sa import-gl-batch <file> --as <handle>');
+  }
+  const actor = c.opts.as;
+  if (typeof actor !== 'string' || actor.trim() === '') {
+    throw new UsageError('import-gl-batch needs --as <human-handle>');
+  }
+  const abs = resolve(filePath);
+  if (lstatSync(abs).isSymbolicLink()) fail('NOT_ALLOWED', `refusing symlink input: ${abs}`);
+  const raw = readFileSync(abs, 'utf8');
+  const result = importGlBatch(c.books, raw, { actor: actor.trim() });
+  const serialized = {
+    ...result,
+    totalDebitsCents: result.totalDebitsCents.toString(),
+    totalCreditsCents: result.totalCreditsCents.toString(),
+  };
+  if (c.opts.json) {
+    c.io.out(json(serialized));
+  } else if (result.skipped) {
+    c.io.out(`Skipped duplicate GL batch ${result.batchId} (${result.sourceModule}); 0 entries posted.`);
+  } else {
+    const entries = result.postedEntryNumbers.map((n) => `je:${n}`).join(', ');
+    c.io.out(`Imported GL batch ${result.batchId} (${result.sourceModule}): posted ${entries} (seal ${result.sealSha256.slice(0, 12)})`);
   }
   return 0;
 }

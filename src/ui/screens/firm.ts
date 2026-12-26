@@ -148,6 +148,20 @@ function renderTaxBridgeCard(): string {
   });
 }
 
+function renderGlBatchImportCard(): string {
+  return renderCard({
+    title: 'Import Module GL Batch (sovereign.gl-batch.v1)',
+    bodyHtml: [
+      '<p class="sov-metric-sub">Import balanced double-entry GL packets from Sovereign Payroll or Fixed Assets with automatic duplicate-batch protection.</p>',
+      '<textarea id="sov-gl-batch-json" data-testid="gl-batch-json-input" class="sov-input" rows="4" placeholder="Paste sovereign.gl-batch.v1 or sovereign.gl-journal.v1 JSON..."></textarea>',
+      '<div class="sov-row sov-mt-sm">',
+      '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-import-gl-batch" data-action="import-gl-batch">Import GL Batch</button>',
+      '</div>',
+      '<div id="sov-gl-batch-status" data-testid="gl-batch-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
+    ].join(''),
+  });
+}
+
 function renderBundleCard(): string {
   return renderCard({
     title: 'Tamper-Evident Accountant Audit Bundle',
@@ -212,6 +226,7 @@ export function renderFirmScreen(session: UiWorkspaceSession, books: Books): str
 
   return [
     '<div><h1 class="sov-h1">Firm Binder</h1><p class="sov-metric-sub">Proforma SALY, Annual Client Organizer, Entity Checklists, and Tamper-Evident Audit Bundles.</p></div>',
+    renderGlBatchImportCard(),
     renderBundleCard(),
     renderBinderSearchCard(),
     renderKnowledgeGraphCard(session, books),

@@ -3,6 +3,18 @@
  */
 export { assertInsideRoot, ensureSafeDir, readBoundedUtf8, readJsonFileOrNull, writeJsonAtomic, writeTextAtomic } from './fs-atomic.ts';
 export {
+  GL_BATCH_CONTRACT,
+  GL_JOURNAL_CONTRACT,
+  importGlBatch,
+  parseGlBatchPayload,
+  type GlBatchAccountDiagnostic,
+  type GlBatchImportOptions,
+  type GlBatchImportResult,
+  type NormalizedGlBatch,
+  type NormalizedGlEntry,
+  type NormalizedGlLine,
+} from './gl-batch-importer.ts';
+export {
   BUILTIN_MODULES,
   SuiteContextBus,
   buildDefaultEnabledMap,

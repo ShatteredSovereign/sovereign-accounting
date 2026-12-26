@@ -12,7 +12,8 @@ import {
   createPreFilingAttestation,
   recordTermsAcceptance,
 } from '../compliance/index.ts';
-import { isModuleId, listModulesWithState, setModuleEnabled } from '../modules/index.ts';
+import { Books } from '../core/index.ts';
+import { importGlBatch, isModuleId, listModulesWithState, setModuleEnabled } from '../modules/index.ts';
 import { loadAiSettings, runDeterministicToolChat, saveAiSettings, type AiProviderMode } from '../suite/ai-settings.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
@@ -146,6 +147,43 @@ async function handleExportAttest(session: UiWorkspaceSession, req: IncomingMess
   }
 }
 
+
+function resolveHumanActor(books: Books, preferred: string): string {
+  const match = books.actors().find((a) => a.handle === preferred && a.kind === 'human');
+  if (match !== undefined) return match.handle;
+  const firstHuman = books.actors().find((a) => a.kind === 'human');
+  if (firstHuman !== undefined) return firstHuman.handle;
+  books.addActor({ handle: 'owner', kind: 'human', displayName: 'Owner' }, 'system');
+  return 'owner';
+}
+
+async function handleImportGlBatch(session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (session.activeBooksPath === null) {
+    sendJson(res, HTTP_BAD_REQUEST, { error: 'No active books initialized' });
+    return;
+  }
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
+  const rawPayload = parsed.data['batch'] ?? parsed.data['payload'] ?? parsed.data;
+  const books = Books.open(session.activeBooksPath);
+  try {
+    const actor = resolveHumanActor(books, session.contextBus.getState().activeSeatName);
+    const result = importGlBatch(books, rawPayload, { actor });
+    sendJson(res, HTTP_OK, {
+      ok: true,
+      result: {
+        ...result,
+        totalDebitsCents: result.totalDebitsCents.toString(),
+        totalCreditsCents: result.totalCreditsCents.toString(),
+      },
+    });
+  } catch (err) {
+    sendJson(res, HTTP_BAD_REQUEST, { error: (err as Error).message });
+  } finally {
+    books.close();
+  }
+}
+
 type RouteFn = (session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse) => void | Promise<void>;
 
 const PLATFORM_ROUTES: ReadonlyMap<string, RouteFn> = new Map<string, RouteFn>([
@@ -153,6 +191,7 @@ const PLATFORM_ROUTES: ReadonlyMap<string, RouteFn> = new Map<string, RouteFn>([
   ['POST /api/context', handleUpdateContext],
   ['GET /api/modules', (s, _q, r) => { sendJson(r, HTTP_OK, { modules: listModulesWithState(s.dataDir) }); }],
   ['POST /api/modules/toggle', handleToggleModule],
+  ['POST /api/modules/import-gl-batch', handleImportGlBatch],
   ['GET /api/terms', (s, _q, r) => { sendJson(r, HTTP_OK, { termsVersion: TERMS_VERSION, text: BUNDLED_TERMS_TEXT, status: checkTermsStatus(s.dataDir) }); }],
   ['POST /api/terms/accept', handleAcceptTerms],
   ['GET /api/ai/settings', (s, _q, r) => { sendJson(r, HTTP_OK, { settings: loadAiSettings(s.dataDir) }); }],
