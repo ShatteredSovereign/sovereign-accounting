@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 import { Books } from '../core/books.ts';
 import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
-import { STAR_LINKS_HELP, SUPPORT_INFO_HELP } from './cliStarLinks.ts';
+import { BILLING_HELP, STAR_LINKS_HELP, SUPPORT_INFO_HELP } from './cliStarLinks.ts';
 import { COMMANDS, ROUND5_NO_BOOKS, ROUND6_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
 import { uiNoBooksCommand } from './uiCli.ts';
@@ -213,6 +213,7 @@ Updates
 
 Support
 ${SUPPORT_INFO_HELP.trim()}
+  ${BILLING_HELP.trim()}
 
 
   --version, -v                              print the version and exit

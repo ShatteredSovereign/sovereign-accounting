@@ -50,3 +50,16 @@ export function renderSupportInfoCommand(argv: readonly string[], options: Suppo
 export function isSupportInfoRequest(argv: readonly string[]): boolean {
   return argv[0] === SUPPORT_INFO_COMMAND || argv[0] === '--support-info';
 }
+
+export { BILLING_HELP, isBillingRequest, renderBillingCommand, renderBillingFromParsed } from './billing-cli.ts';
+import { isBillingRequest, renderBillingCommand } from './billing-cli.ts';
+
+/** Handles either `support-info` or `billing` in a single branch to preserve router complexity ratchets. */
+export function trySupportOrBillingCommand(
+  argv: readonly string[],
+  options: { readonly appSlug: string; readonly taxPackVersion: string },
+): string | null {
+  if (isSupportInfoRequest(argv)) return renderSupportInfoCommand(argv.slice(1), { taxPackVersion: options.taxPackVersion });
+  if (isBillingRequest(argv)) return renderBillingCommand(argv.slice(1), options);
+  return null;
+}
