@@ -185,25 +185,29 @@ function attachCanonicalSource(books: Books, batch: NormalizedGlBatch, actor: st
   }
 }
 
+interface PostEntryContext {
+  readonly resolvedCodes: ReadonlyMap<string, string>;
+  readonly sourceNo: string;
+  readonly actor: string;
+}
+
 function postSingleEntry(
   books: Books,
   entry: NormalizedGlEntry,
-  resolvedCodes: ReadonlyMap<string, string>,
-  sourceNo: string,
-  actor: string,
+  ctx: PostEntryContext,
 ): { readonly entryNumber: number; readonly proposalId: number } {
   const proposal = books.propose(
     {
       date: entry.date,
       memo: entry.memo,
       lines: entry.lines.map((l) => {
-        const account = resolvedCodes.get(l.accountCode) ?? l.accountCode;
+        const account = ctx.resolvedCodes.get(l.accountCode) ?? l.accountCode;
         const amountCents = l.debitCents > 0n ? l.debitCents : -l.creditCents;
         return l.memo !== undefined ? { account, amountCents, memo: l.memo } : { account, amountCents };
       }),
-      cites: [{ source: sourceNo, quote: entry.idempotencyKey }],
+      cites: [{ source: ctx.sourceNo, quote: entry.idempotencyKey }],
     },
-    actor,
+    ctx.actor,
   );
   const subj = books.subject(`proposal:${String(proposal.id)}`);
   books.sign(
@@ -213,9 +217,9 @@ function postSingleEntry(
       statement: `Approved GL batch entry ${entry.idempotencyKey}`,
       contentHash: subj.contentHash,
     },
-    actor,
+    ctx.actor,
   );
-  const posted = books.post(proposal.id, actor);
+  const posted = books.post(proposal.id, ctx.actor);
   return { entryNumber: posted.number, proposalId: proposal.id };
 }
 
@@ -264,7 +268,7 @@ export function importGlBatch(
   const postedEntryNumbers: number[] = [];
 
   for (const entry of pending) {
-    const posted = postSingleEntry(books, entry, resolvedCodes, sourceNo, options.actor);
+    const posted = postSingleEntry(books, entry, { resolvedCodes, sourceNo, actor: options.actor });
     postedEntryNumbers.push(posted.entryNumber);
     ledger.entries[entry.idempotencyKey] = {
       entryNumber: posted.entryNumber,

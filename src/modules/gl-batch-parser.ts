@@ -16,6 +16,7 @@ export const GL_JOURNAL_CONTRACT = 'sovereign.gl-journal.v1' as const;
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NON_NEG_INT_RE = /^\d+$/;
+const MAX_NESTING_DEPTH = 32;
 
 /** Validated single debit or credit line in integer cents. */
 export interface NormalizedGlLine {
@@ -48,18 +49,21 @@ export interface NormalizedGlBatch {
   readonly totalCreditsCents: bigint;
 }
 
+function assertSafeRecord(obj: Record<string, unknown>, depth: number): void {
+  for (const key of Object.keys(obj)) {
+    if (FORBIDDEN_KEYS.has(key)) fail('INVALID_INPUT', `Forbidden key in GL batch payload: ${key}`);
+    assertSafeObjectTree(obj[key], depth + 1);
+  }
+}
+
 function assertSafeObjectTree(value: unknown, depth = 0): void {
-  if (depth > 32) fail('INVALID_INPUT', 'GL batch JSON exceeds maximum nesting depth');
+  if (depth > MAX_NESTING_DEPTH) fail('INVALID_INPUT', 'GL batch JSON exceeds maximum nesting depth');
   if (value === null || typeof value !== 'object') return;
   if (Array.isArray(value)) {
     for (const item of value) assertSafeObjectTree(item, depth + 1);
     return;
   }
-  const obj = value as Record<string, unknown>;
-  for (const key of Object.keys(obj)) {
-    if (FORBIDDEN_KEYS.has(key)) fail('INVALID_INPUT', `Forbidden key in GL batch payload: ${key}`);
-    assertSafeObjectTree(obj[key], depth + 1);
-  }
+  assertSafeRecord(value as Record<string, unknown>, depth);
 }
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
@@ -85,20 +89,20 @@ function optString(obj: Record<string, unknown>, key: string): string | undefine
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function parseNumberCents(value: number, label: string): bigint {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    fail('INVALID_INPUT', `${label} must be a non-negative safe integer`);
+  }
+  return BigInt(value);
+}
+
 function parseNonNegativeCents(value: unknown, label: string): bigint {
   if (typeof value === 'bigint') {
     if (value < 0n) fail('INVALID_INPUT', `${label} must be non-negative`);
     return value;
   }
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value) || !Number.isSafeInteger(value) || value < 0) {
-      fail('INVALID_INPUT', `${label} must be a non-negative safe integer`);
-    }
-    return BigInt(value);
-  }
-  if (typeof value === 'string' && NON_NEG_INT_RE.test(value.trim())) {
-    return BigInt(value.trim());
-  }
+  if (typeof value === 'number') return parseNumberCents(value, label);
+  if (typeof value === 'string' && NON_NEG_INT_RE.test(value.trim())) return BigInt(value.trim());
   fail('INVALID_INPUT', `${label} must be a non-negative integer cent amount`);
 }
 
