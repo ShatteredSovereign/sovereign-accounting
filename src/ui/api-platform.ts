@@ -3,6 +3,7 @@
  * Pre-Filing Attestation, AI Settings/Chat, Manual Update Check, and Redacted Feedback.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { handleByokPrinterApiRoute } from './api-byok-printer.ts';
 import { handleFirmIngestionApiRoute } from './api-firm-ingestion.ts';
 import { handleSuiteApiRoute } from './api-suite.ts';
 import {
@@ -215,6 +216,7 @@ export async function handlePlatformApiRoute(
     await handler(session, req, res);
     return true;
   }
+  if (await handleByokPrinterApiRoute(session, req, res, ctx)) return true;
   if (await handleFirmIngestionApiRoute(session, req, res, ctx.pathname)) return true;
   return handleSuiteApiRoute(session, req, res, ctx);
 }

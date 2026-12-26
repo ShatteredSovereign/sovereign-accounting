@@ -6,6 +6,8 @@ import { BUNDLED_TERMS_TEXT, TERMS_ENTITY, TERMS_VERSION, checkTermsStatus } fro
 import { loadAiSettings } from '../../suite/ai-settings.ts';
 import { escapeHtml, renderBadge, renderBanner, renderCard, renderModalDrawer } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+import { renderByokChatAndCostCard } from './byok-chat-card.ts';
+import { renderPrinterCalibrationCard } from './printer-calibration-card.ts';
 
 const REPO_URL = 'https://github.com/ShatteredSovereign/sovereign-accounting';
 
@@ -115,5 +117,12 @@ export function renderSettingsScreen(session: UiWorkspaceSession): string {
       '<div id="sov-bundle-status" data-testid="bundle-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
     ].join(''),
   });
-  return ['<div><h1 class="sov-h1">Backup &amp; Settings</h1></div>', densityCard, renderAiSettingsCard(session), renderUpdatesAndFeedbackCard(session)].join('\n');
+  return [
+    '<div><h1 class="sov-h1">Backup &amp; Settings</h1></div>',
+    densityCard,
+    renderByokChatAndCostCard(session),
+    renderPrinterCalibrationCard(session),
+    renderAiSettingsCard(session),
+    renderUpdatesAndFeedbackCard(session),
+  ].join('\n');
 }

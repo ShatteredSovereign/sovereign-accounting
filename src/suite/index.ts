@@ -72,3 +72,4 @@ export {
   ingestUniversalFile,
   type UniversalIngestOptions,
 } from '../intake/universal.ts';
+export * from './byok/index.ts';

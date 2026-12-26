@@ -16,6 +16,7 @@ import {
   sendText,
 } from './security.ts';
 import { buildClientAppJs, renderWorkspaceShellPage, type UiRouteId } from './shell.ts';
+import type { ByokProviderAdapter } from '../suite/byok/index.ts';
 import { createWorkspaceSession, type UiWorkspaceSession } from './workspace-state.ts';
 
 const HTTP_OK = 200;
@@ -31,6 +32,7 @@ export interface SaUiServerOptions {
   readonly dataDir?: string;
   readonly booksPath?: string;
   readonly debugLogPath?: string;
+  readonly byokAdapter?: ByokProviderAdapter;
 }
 
 /** Running server handle returned by `startSaUiServer`. */
@@ -158,7 +160,7 @@ export async function startSaUiServer(options: SaUiServerOptions = {}): Promise<
   const host = options.host ?? '127.0.0.1';
   assertLoopbackBindHost(host);
   const requestedPort = options.port ?? 0;
-  const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath, options.dataDir);
+  const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath, options.dataDir, options.byokAdapter);
   const csrfToken = generateCsrfToken();
   const debugLogger = createUiDebugLogger(options.debugLogPath);
 
