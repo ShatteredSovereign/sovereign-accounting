@@ -32,12 +32,13 @@ const MAX_TRAY_FILE_BYTES = 8 * 1024 * 1024;
 const TRAY_FILE = 'intake-tray.json';
 
 /** Source channel where an intake document was dropped or filed. */
-export type IntakeFilingSource = 'chat_drop' | 'tray_drop' | 'manual';
+export type IntakeFilingSource = 'chat_drop' | 'tray_drop' | 'manual' | 'client_drop';
 
 const VALID_SOURCES: ReadonlySet<string> = new Set<IntakeFilingSource>([
   'chat_drop',
   'tray_drop',
   'manual',
+  'client_drop',
 ]);
 
 /** Compact sanitizer finding summary stored on an intake tray item. */

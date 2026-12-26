@@ -9,6 +9,7 @@ import { JS_PART_BYOK_PRINTER } from './client-app-byok-printer.ts';
 import { JS_PART_ROUND5 } from './client-app-round5.ts';
 import { JS_PART_ROUND6 } from './client-app-round6.ts';
 import { JS_PART_ROUND7 } from './client-app-round7.ts';
+import { JS_PART_ROUND8 } from './client-app-round8.ts';
 import { JS_PART_STORAGE_GRAPH } from './client-app-storage-graph.ts';
 import { JS_PART_PLATFORM } from './client-app-platform.ts';
 import { JS_PART_SCHEDULES_COSTING } from './client-app-schedules.ts';
@@ -122,6 +123,7 @@ const CLIENT_SECTIONS: readonly string[] = [
   JS_PART_ROUND5,
   JS_PART_ROUND6,
   JS_PART_ROUND7,
+  JS_PART_ROUND8,
   JS_CLOSE,
 ];
 

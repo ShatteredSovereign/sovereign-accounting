@@ -109,6 +109,31 @@ const QUICK_ACTIONS: readonly CommandPaletteItem[] = [
   },
 ];
 
+
+const PRACTICE_ACTIONS: readonly CommandPaletteItem[] = [
+  {
+    kind: 'action',
+    id: 'act-practice-deadlines',
+    title: 'Busy-Season Deadlines & Extensions',
+    subtitle: 'Track Form 1040/1120/1120-S/1065 due dates, 4868/7004 extensions & missing docs',
+    href: '/practice#sov-practice-deadlines',
+  },
+  {
+    kind: 'action',
+    id: 'act-practice-esign',
+    title: 'Form 8879 & Engagement Letter E-Sign',
+    subtitle: 'Portable Ed25519 cryptographic client e-signature & verification',
+    href: '/practice#sov-practice-esign',
+  },
+  {
+    kind: 'action',
+    id: 'act-practice-drop',
+    title: 'Encrypted Client Document Drop',
+    subtitle: 'Issue SHA-256-hashed drop tokens & AES-256-GCM encrypted client intake',
+    href: '/practice#sov-practice-drop',
+  },
+];
+
 function matchesQuery(needle: string, haystack: string): boolean {
   if (needle.length === 0) return true;
   return haystack.toLowerCase().includes(needle);
@@ -198,7 +223,9 @@ export function searchCommandPalette(input: CommandPaletteSearchInput): readonly
     : 20;
 
   const matchedReports = BUILTIN_REPORTS.filter((r) => matchesQuery(needle, `${r.title} ${r.subtitle}`));
-  const matchedActions = QUICK_ACTIONS.filter((a) => matchesQuery(needle, `${a.title} ${a.subtitle}`));
+  const hasPermittedClient = input.clients.length === 0 || input.clients.some((c) => input.canViewClient(c.clientId));
+  const allActions = hasPermittedClient ? [...QUICK_ACTIONS, ...PRACTICE_ACTIONS] : QUICK_ACTIONS;
+  const matchedActions = allActions.filter((a) => matchesQuery(needle, `${a.title} ${a.subtitle}`));
   const items: CommandPaletteItem[] = [
     ...collectClientItems(input.clients, input.canViewClient, needle),
     ...collectAccountItems(input.accounts, needle),

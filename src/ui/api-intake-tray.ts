@@ -10,6 +10,7 @@ import {
   listPermittedIntakeClients,
   listPermittedIntakeItems,
   type IntakeClientDescriptor,
+  type IntakeFilingSource,
 } from '../intake/tray.ts';
 import { activeSeatFromSession } from './api-acl.ts';
 import { readJsonBody, sendJson } from './security.ts';
@@ -53,7 +54,7 @@ function handleGetIntakeTray(session: UiWorkspaceSession, res: ServerResponse): 
 function parseIntakeBody(
   session: UiWorkspaceSession,
   data: Record<string, unknown>,
-): { readonly targetClientId: string; readonly filename: string; readonly mimeType: string; readonly contentText: string; readonly note: string; readonly source: 'chat_drop' | 'tray_drop' | 'manual' } | null {
+): { readonly targetClientId: string; readonly filename: string; readonly mimeType: string; readonly contentText: string; readonly note: string; readonly source: IntakeFilingSource } | null {
   const filename = str(data, 'filename');
   if (!filename) return null;
   const activeClientId = session.contextBus.getState().activeCompanyId || 'default';
