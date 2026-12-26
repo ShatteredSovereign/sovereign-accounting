@@ -7,6 +7,7 @@
  * unless the user opens their own mail client or copies the text.
  */
 import { buildSupportMailto, formatSupportInfoText, getSupportInfo, type SupportInfo } from '../support/support-info.ts';
+import { renderBillingPanel } from './billing-panel.ts';
 
 export const SUPPORT_INFO_PANEL_ID = 'sov-support-info';
 
@@ -67,5 +68,5 @@ export function injectSupportInfoPanel(html: string, info: SupportInfo, mode: Su
 
 /** Renders this app's Support Info panel for strict-CSP pages (no inline script or style). */
 export function renderAppSupportInfoPanel(taxPackVersion: string): string {
-  return renderSupportInfoPanel(getSupportInfo({ taxPackVersion }), 'external');
+  return renderSupportInfoPanel(getSupportInfo({ taxPackVersion }), 'external') + renderBillingPanel('accounting', 'external');
 }
