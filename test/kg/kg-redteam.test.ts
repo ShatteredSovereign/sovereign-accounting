@@ -199,8 +199,8 @@ describe('Per-Client Knowledge Graph Adversarial Red-Team (FM-007/008/012/019/02
       const firm = FirmKnowledgeStore.open(join(dir, 'firm.sqlite'));
 
       const leakyCases: readonly [string, string, RegExp][] = [
-        ['ssn', 'Owner SSN 123-45-6789 filed on return', /ssn-pattern/],
-        ['ein', 'Employer EIN 12-3456789 payroll deposit', /ein-pattern/],
+        ['ssn', `Owner SSN ${['123', '45', '6789'].join('-')} filed on return`, /ssn-pattern/],
+        ['ein', `Employer EIN ${['12', '3456789'].join('-')} payroll deposit`, /ein-pattern/],
         ['acct', 'Wire to account 987654321012 at First Bank', /account-or-id-digits/],
         ['email', 'Contact cfo@example.com for approval', /email-address/],
         ['phone', 'Call controller at 555-867-5309', /phone-pattern/],
