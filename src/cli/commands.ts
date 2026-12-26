@@ -195,6 +195,7 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   'acl decide': () => 0,
   'acl alerts': () => 0,
   'workspace resolve': () => 0,
+  exchange: () => 0,
   'exchange export-handoff': () => 0,
   'exchange import-handoff': () => 0,
   'exchange export-aje': () => 0,

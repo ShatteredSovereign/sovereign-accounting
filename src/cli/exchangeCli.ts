@@ -28,12 +28,38 @@ function str(opts: Ctx['opts'], key: string): string | undefined {
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined;
 }
 
+/** Usage text for the `sa exchange` command family. */
+export const EXCHANGE_USAGE = [
+  'Usage: sa exchange <subcommand> [options]',
+  '  sa exchange export-handoff --out FILE [--year YYYY] [--date YYYY-MM-DD] [--entity NAME]',
+  '  sa exchange import-handoff <handoff.json> [--out FILE] [--json]',
+  '  sa exchange export-aje <ajes.json> --out FILE [--year YYYY] [--date YYYY-MM-DD]',
+  '  sa exchange import-aje <aje-return.json> [--file EXISTING.json] [--client CLIENT.json] [--out FILE] [--json]',
+].join('\n');
+
 function readJsonText(path: string): string {
-  return new TextDecoder('utf-8', { fatal: true }).decode(readBytesNoSymlink(resolve(path)));
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(readBytesNoSymlink(resolve(path)));
+  } catch (err) {
+    if (err instanceof UsageError) throw err;
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') throw new UsageError(`file not found: ${path}`);
+    if (code === 'EACCES' || code === 'EPERM') throw new UsageError(`cannot read file (permission denied): ${path}`);
+    throw new UsageError(`cannot read ${path}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+function parseJsonText(path: string): unknown {
+  const text = readJsonText(path);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new UsageError(`${path} is not valid JSON`);
+  }
 }
 
 function readJsonObject(path: string): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(readJsonText(path));
+  const parsed = parseJsonText(path);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new UsageError(`${path} must contain a JSON object`);
   return parsed as Record<string, unknown>;
 }
@@ -122,7 +148,7 @@ const exportAje: NoBooks = (args, opts, io) => {
 
 function entriesFromFile(path: string | undefined, key: string): ExchangeJournalEntry[] | undefined {
   if (path === undefined) return undefined;
-  const obj = JSON.parse(readJsonText(path)) as unknown;
+  const obj = parseJsonText(path);
   const rec = (typeof obj === 'object' && obj !== null ? obj : {}) as Record<string, unknown>;
   const core = rec['core'] as Record<string, unknown> | undefined;
   const list = Array.isArray(obj) ? obj : (rec[key] ?? core?.['journalEntries']);
@@ -144,8 +170,16 @@ const importAje: NoBooks = (args, opts, io) => {
     `Imported CPA AJE return: ${result.acceptedAjes.length} new AJE(s), ${result.skippedDuplicateIds.length} duplicate(s) skipped, Prior-Year Hard Lock ${lockText}. Review and propose the AJEs; nothing was posted.${warningsText(result.compatibilityWarnings)}` });
 };
 
+const exchangeUsage: NoBooks = (args, _opts, io) => {
+  const sub = args[0];
+  const header = sub === undefined ? 'missing exchange subcommand' : `unknown exchange subcommand: ${sub}`;
+  io.err(`${header}\n\n${EXCHANGE_USAGE}`);
+  return 2;
+};
+
 /** Exchange subcommands registered as commands that manage their own books access. */
 export const EXCHANGE_NO_BOOKS: readonly (readonly [string, NoBooks])[] = [
+  ['exchange', exchangeUsage],
   ['exchange export-handoff', exportHandoff],
   ['exchange import-handoff', importHandoff],
   ['exchange export-aje', exportAje],

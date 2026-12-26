@@ -13,6 +13,7 @@ import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP, SUPPORT_INFO_HELP } from './cliStarLinks.ts';
 import { COMMANDS, ROUND5_NO_BOOKS, ROUND6_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
+import { EXCHANGE_USAGE } from './exchangeCli.ts';
 import { uiNoBooksCommand } from './uiCli.ts';
 import {
   checklistsListNoBooks,
@@ -212,7 +213,7 @@ Updates
   update [--dry-run] [--json]                opt-in upgrade for global installs (never mutates local)
 
 Support
-${SUPPORT_INFO_HELP.trim()}
+  ${SUPPORT_INFO_HELP.trim()}
 
 
   --version, -v                              print the version and exit
@@ -243,6 +244,12 @@ Reports and checks
   payroll add-worker|list-workers|run|post|stub|worksheet         local W-2/1099 payroll, stubs & 941/940/W-2/1099 worksheets
   migrate preview|import <file> --source qbo-iif|qbo-csv|xero-csv|wave-csv|trial-balance
                                          zero-re-key accounting migration importers (idempotent)
+
+Portable Exchange (v1.0 client-to-CPA handoff & AJE return)
+  exchange export-handoff --out FILE [--year YYYY] [--date YYYY-MM-DD] [--entity NAME]
+  exchange import-handoff <handoff.json> [--out FILE] [--json]
+  exchange export-aje <ajes.json> --out FILE [--year YYYY] [--date YYYY-MM-DD]
+  exchange import-aje <aje-return.json> [--file EXISTING.json] [--client CLIENT.json] [--out FILE] [--json]
 `;
 
 /**
@@ -287,7 +294,8 @@ function parseCliArgs(argv: readonly string[], io: Io): { values: Ctx['opts']; p
     const parsed = parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: true, strict: true });
     return { values: parsed.values, positionals: parsed.positionals };
   } catch (err) {
-    io.err(`${(err as Error).message}\n\n${USAGE}`);
+    const usage = argv[0] === 'exchange' ? EXCHANGE_USAGE : USAGE;
+    io.err(`${(err as Error).message}\n\n${usage}`);
     return null;
   }
 }

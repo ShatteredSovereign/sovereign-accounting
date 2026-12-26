@@ -7,8 +7,10 @@ import { processTerminalFacts, showStarLinks } from './cliStarLinks.ts';
 import { runUpdateCli } from './update-command.ts';
 import { buildAgeHintLine, TOOL_RELEASE_DATE } from './update-notice.ts';
 import { main } from './main.ts';
-import { isVersionRequest, packageVersion } from './context.ts';
+import { installBrokenPipeHandler, isVersionRequest, packageVersion } from './context.ts';
 import { isSupportInfoRequest, renderSupportInfoCommand } from './support-info-cli.ts';
+
+installBrokenPipeHandler();
 
 const args = process.argv.slice(2);
 
