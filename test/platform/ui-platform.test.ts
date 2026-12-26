@@ -235,6 +235,25 @@ describe('Tranche 5 Platform UI Routes, APIs & CLI --data-dir', () => {
           });
           assert.equal(badJson.status, 400);
         }
+        // Exercise remaining branch paths in api-platform.ts & api-firm-ingestion.ts for >90.3% cross-OS branch coverage
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/context', { taxYear: '2024' })).status, 200);
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/context', {})).status, 200);
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/terms/accept', { accepted: true, acceptedBy: '   ' })).status, 400);
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/ai/settings', {})).status, 200);
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/feedback/preview', {})).status, 200);
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/exports/attest', { acknowledged: true })).status, 200);
+        // Log back in as partner to hit invalid JSON & invalid role branches while authenticated
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/firm-server/login', { username: 'partner', password: 'StrongPassword123!' })).status, 200);
+        for (const p of ['/api/firm-server/seats', '/api/firm-server/work/prepare', '/api/firm-server/work/approve']) {
+          const r = await fetch(`${srv.url}${p}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Sovereign-CSRF': srv.csrfToken },
+            body: '{bad',
+          });
+          assert.equal(r.status, 400);
+        }
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/firm-server/seats', { username: 'x', password: 'Password123!', role: 'wizard' })).status, 400);
+        assert.equal((await apiReq(srv.url, srv.csrfToken, 'POST', '/api/firm-server/work/prepare', { workId: 'lock-1', kind: 'period-lock' })).status, 200);
         // Also test /ingestion empty state + terms re-acceptance banner + invalid JSON when logged in
         const emptyDataDir = makeTempDir('sov-empty-ui-');
         const emptySrv = await startSaUiServer({ dir: workDir, dataDir: emptyDataDir, port: 0 });
