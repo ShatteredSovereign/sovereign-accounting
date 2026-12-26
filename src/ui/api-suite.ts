@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { Books, type EntryDraft } from '../core/index.ts';
+import { ClientKnowledgeGraph } from '../kg/index.ts';
 import { ingestUniversalFile } from '../intake/universal.ts';
 import {
   buildBooksBinderIndex,
@@ -93,6 +94,20 @@ function formatIngestResponse(
   };
 }
 
+function recordSessionBinderDoc(
+  session: UiWorkspaceSession,
+  doc: UiWorkspaceSession['binderDocs'][number],
+  by: string,
+): void {
+  session.binderDocs.push(doc);
+  const kg = ClientKnowledgeGraph.open(session.activeBooksPath as string);
+  try {
+    kg.recordBinderDocument(doc, by);
+  } finally {
+    kg.close();
+  }
+}
+
 async function persistUniversalIngest(
   session: UiWorkspaceSession,
   input: { readonly filename: string; readonly bytes: Uint8Array; readonly bankAcct: string },
@@ -120,14 +135,14 @@ async function persistUniversalIngest(
       session.lastImportBatchId = `suite-${Date.now()}`;
       session.lastImportProposalIds = proposalIds;
     }
-    session.binderDocs.push({
+    recordSessionBinderDoc(session, {
       docId: `source:${src.displayNo}`,
       sourceFile: result.sniff.filename,
       sha256: result.sniff.sha256,
       pageOrSheet: result.kind,
       kind: result.kind,
       text: result.sanitizedText,
-    });
+    }, by);
     debugLogger?.record('file_import', {
       filename: result.sniff.filename,
       kind: result.kind,

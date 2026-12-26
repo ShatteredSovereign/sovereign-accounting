@@ -52,6 +52,46 @@ const JS_PART_5 = "  document.addEventListener('click', function (ev) {\n" +
   "        if (!r.ok) { sEl.textContent = 'Status unavailable'; return; }\n" +
   "        sEl.textContent = (r.data.packages || []).map(function (p) { return p.name + ' [' + p.mode + ']'; }).join(' · ');\n" +
   "      });\n" +
+  "    } else if (act === 'kg-search') {\n" +
+  "      var kq = document.getElementById('sov-kg-search-input');\n" +
+  "      var kr = document.getElementById('sov-kg-search-results');\n" +
+  "      sendReq('GET', '/api/kg/search?q=' + encodeURIComponent(kq ? kq.value : '')).then(function (r) {\n" +
+  "        if (!kr) return;\n" +
+  "        if (!r.ok) { kr.textContent = 'KG search failed'; return; }\n" +
+  "        var hits = r.data.hits || [];\n" +
+  "        kr.textContent = hits.length === 0 ? 'No KG matches.' : hits.map(function (h) { return h.nodeId + ' [' + h.nodeType + '] ' + h.title; }).join(' | ');\n" +
+  "      });\n" +
+  "    } else if (act === 'kg-neighbors') {\n" +
+  "      var ni = document.getElementById('sov-kg-neighbors-input');\n" +
+  "      var nr = document.getElementById('sov-kg-neighbors-results');\n" +
+  "      sendReq('GET', '/api/kg/neighbors?nodeId=' + encodeURIComponent(ni ? ni.value : '') + '&maxHops=2').then(function (r) {\n" +
+  "        if (!nr) return;\n" +
+  "        if (!r.ok) { nr.textContent = (r.data && r.data.error) || 'Traversal failed'; return; }\n" +
+  "        var nb = r.data.neighbors || [];\n" +
+  "        nr.textContent = nb.length === 0 ? 'No neighbors found.' : nb.map(function (n) { return 'hop ' + n.hop + ' (' + n.viaEdgeType + ') ' + n.nodeId + ' ' + n.title; }).join(' | ');\n" +
+  "      });\n" +
+  "    } else if (act === 'kg-verify') {\n" +
+  "      var vr = document.getElementById('sov-kg-search-results');\n" +
+  "      sendReq('GET', '/api/kg/verify').then(function (r) {\n" +
+  "        if (!vr) return;\n" +
+  "        if (!r.ok) { vr.textContent = 'Verify failed'; return; }\n" +
+  "        vr.textContent = 'Client chain ok=' + Boolean(r.data.client && r.data.client.ok) + ' (' + (r.data.client ? r.data.client.count : 0) + ' entries)';\n" +
+  "      });\n" +
+  "    } else if (act === 'kg-promote') {\n" +
+  "      var pn = document.getElementById('sov-kg-promote-node');\n" +
+  "      var pr = document.getElementById('sov-kg-promote-rationale');\n" +
+  "      var ps = document.getElementById('sov-kg-promote-status');\n" +
+  "      postJson('/api/kg/promote', { clientNodeId: pn ? pn.value : '', rationale: pr ? pr.value : '' }).then(function (r) {\n" +
+  "        if (!ps) return;\n" +
+  "        ps.textContent = r.ok ? ('Proposed ' + r.data.proposal.proposalId) : ((r.data && r.data.error) || 'Promotion rejected');\n" +
+  "      });\n" +
+  "    } else if (act === 'kg-approve' || act === 'kg-reject') {\n" +
+  "      var pid = btn.getAttribute('data-proposal-id') || '';\n" +
+  "      var ps2 = document.getElementById('sov-kg-promote-status');\n" +
+  "      postJson('/api/kg/promote/decide', { proposalId: pid, decision: act === 'kg-approve' ? 'approve' : 'reject', reviewer: 'owner', notes: 'UI review' }).then(function (r) {\n" +
+  "        if (!ps2) return;\n" +
+  "        ps2.textContent = r.ok ? ('Decision recorded for ' + pid) : ((r.data && r.data.error) || 'Decision failed');\n" +
+  "      });\n" +
   "    }\n" +
   "  });\n";
 

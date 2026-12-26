@@ -38,6 +38,8 @@ export const ALLOWED_AIRGAP_TOOLS: ReadonlySet<string> = new Set([
   'verify_books',
   'intake_file',
   'propose_entry',
+  'search_workpapers',
+  'get_neighbors',
 ]);
 
 /** Configuration for a least-privilege airgap boundary. */

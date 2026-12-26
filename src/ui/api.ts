@@ -6,6 +6,7 @@ import { Books } from '../core/books.ts';
 import { listCoaTemplates } from '../templates/coa-templates.ts';
 import { handleExportRoute } from './api-exports.ts';
 import { handleScreenApiRoute } from './api-screens.ts';
+import { handleKgApiRoute } from './api-kg.ts';
 import { handleSuiteApiRoute } from './api-suite.ts';
 import { isValidDebugEventKind, type UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
@@ -127,6 +128,7 @@ async function dispatchExtendedApi(
   res: ServerResponse,
   ctx: { readonly pathname: string; readonly searchParams: URLSearchParams; readonly debugLogger: UiDebugLogger | null },
 ): Promise<boolean> {
+  if (await handleKgApiRoute(session, req, res, ctx)) return true;
   if (await handleSuiteApiRoute(session, req, res, ctx)) return true;
   return handleScreenApiRoute(session, req, res, ctx);
 }
