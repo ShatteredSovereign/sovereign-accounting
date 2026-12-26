@@ -105,6 +105,14 @@
     "./assurance": {
       "types": "./dist/assurance/index.d.ts",
       "default": "./dist/assurance/index.js"
+    },
+    "./schedules": {
+      "types": "./dist/schedules/index.d.ts",
+      "import": "./dist/schedules/index.js"
+    },
+    "./costing": {
+      "types": "./dist/costing/index.d.ts",
+      "import": "./dist/costing/index.js"
     }
   },
   "bin": {

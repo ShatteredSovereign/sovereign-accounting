@@ -13,6 +13,7 @@ import {
 import { escapeHtml, renderCard, renderDataTable, renderSplitPane } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderMultiBookCard } from './multibook-card.ts';
+import { renderSchedulesCard } from './schedules-card.ts';
 
 function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): string {
   if (lines.length === 0) return `<div class="sov-empty">${escapeHtml(emptyMsg)}</div>`;
@@ -101,6 +102,7 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
   if (session.viewDensity === 'cpa') {
     sections.push(renderSixColTbCard(books));
     sections.push(renderMultiBookCard(session, books));
+    sections.push(renderSchedulesCard());
   }
   return sections.join('\n');
 }

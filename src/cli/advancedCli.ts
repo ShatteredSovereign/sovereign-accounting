@@ -1,5 +1,5 @@
 /**
- * Grouped advanced CLI subcommands (Knowledge Graph + Multi-Book + Assurance)
+ * Grouped advanced CLI subcommands (Knowledge Graph + Multi-Book + Assurance + Schedules + Costing)
  * to keep extendedCli.ts module fan-out within the strict <= 10 coupling budget.
  */
 import type { Ctx } from './context.ts';
@@ -16,6 +16,14 @@ import {
   lensCompareCommand,
   sumReportCommand,
 } from './multibookCli.ts';
+import {
+  costingSummaryCommand,
+  importTimeBillingCommand,
+  scheduleLoanCommand,
+  scheduleMerchantCommand,
+  scheduleReCommand,
+  scheduleScorpCommand,
+} from './schedulesCostingCli.ts';
 
 type AdvancedCliHandler = (c: Ctx) => number | Promise<number>;
 
@@ -30,4 +38,10 @@ export const ADVANCED_COMMANDS: Record<string, AdvancedCliHandler> = {
   'covenant-sim': covenantSimCommand,
   'assurance-init': assuranceInitCommand,
   'sum-report': sumReportCommand,
+  'schedule-re': scheduleReCommand,
+  'schedule-merchant': scheduleMerchantCommand,
+  'schedule-loan': scheduleLoanCommand,
+  'schedule-scorp': scheduleScorpCommand,
+  'costing-summary': costingSummaryCommand,
+  'import-time-billing': importTimeBillingCommand,
 };
