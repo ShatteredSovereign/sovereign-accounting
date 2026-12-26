@@ -10,7 +10,7 @@ import { kgPathsForBooks, ClientKnowledgeGraph } from '../kg/index.ts';
 import type { PreFilingAttestation } from '../compliance/index.ts';
 import { resolveUserDataDir } from '../ingestion/index.ts';
 import { SuiteContextBus } from '../modules/index.ts';
-import type { BinderDocumentInput } from '../suite/binder-rag.ts';
+import { ByokChatService, type BinderDocumentInput, type ByokProviderAdapter } from '../suite/index.ts';
 import { fail } from '../core/errors.ts';
 import { discoverPracticePortfolio, type EngagementSummary } from '../firm/portfolio.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
@@ -32,6 +32,7 @@ export interface UiWorkspaceSession {
   readonly rootDir: string;
   readonly dataDir: string;
   readonly contextBus: SuiteContextBus;
+  readonly byokService: ByokChatService;
   activeFirmToken: string | null;
   lastAttestation: PreFilingAttestation | null;
   activeBooksPath: string | null;
@@ -113,7 +114,12 @@ function resolveInitialBooksPath(realRoot: string, booksPath?: string): string |
 }
 
 /** Creates an initial UI workspace session for the given root folder and optional direct books path. */
-export function createWorkspaceSession(rootDir: string, booksPath?: string, dataDir?: string): UiWorkspaceSession {
+export function createWorkspaceSession(
+  rootDir: string,
+  booksPath?: string,
+  dataDir?: string,
+  byokAdapter?: ByokProviderAdapter,
+): UiWorkspaceSession {
   const realRoot = assertSafeRootDir(rootDir);
   const activeBooksPath = resolveInitialBooksPath(realRoot, booksPath);
   const resolvedDataDir = resolveUserDataDir(dataDir, realRoot);
@@ -123,10 +129,15 @@ export function createWorkspaceSession(rootDir: string, booksPath?: string, data
     activeCompanyName: initialClient?.name ?? 'No Company Selected',
     activeBooksPath,
   });
+  const byokService = new ByokChatService({
+    dataDir: resolvedDataDir,
+    ...(byokAdapter === undefined ? {} : { adapter: byokAdapter }),
+  });
   return {
     rootDir: realRoot,
     dataDir: resolvedDataDir,
     contextBus,
+    byokService,
     activeFirmToken: null,
     lastAttestation: null,
     activeBooksPath,

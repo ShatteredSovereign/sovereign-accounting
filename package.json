@@ -137,6 +137,10 @@
     "./compliance": {
       "types": "./dist/compliance/index.d.ts",
       "default": "./dist/compliance/index.js"
+    },
+    "./printer": {
+      "types": "./dist/printer/index.d.ts",
+      "default": "./dist/printer/index.js"
     }
   },
   "bin": {
