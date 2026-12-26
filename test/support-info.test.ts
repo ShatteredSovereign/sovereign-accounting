@@ -44,10 +44,10 @@ const LEGACY = {
   issuedAt: 1_790_000_000,
   expiresAt: null,
   kind: 'paid',
-  note: 'EIN 12-3456789 SSN 123-45-6789',
+  note: 'EIN 12-3456789 SSN 123-45-6789', // data-guard: allow (synthetic PII-redaction fixture)
 };
 
-const PII_MARKERS = ['jane.doe', 'example.com', '12-3456789', '123-45-6789', 'lic_123'];
+const PII_MARKERS = ['jane.doe', 'example.com', '12-3456789', '123-45-6789', 'lic_123']; // data-guard: allow (synthetic PII-redaction fixture)
 
 describe('licensing: signed Ed25519 entitlement parsing', () => {
   it('verifies a legacy perpetual key and maps expiresAt null to perpetual_snapshot', () => {
@@ -237,14 +237,14 @@ describe('support info: zero-PII output', () => {
       hostname: 'falcon-pc',
       dataDir: '/home/tylersecret/clients/acme',
       clientName: 'Acme Seafood LLC',
-      ein: '12-3456789',
-      ssn: '123-45-6789',
+      ein: '12-3456789', // data-guard: allow (synthetic PII-redaction fixture)
+      ssn: '123-45-6789', // data-guard: allow (synthetic PII-redaction fixture)
       licenseKey: makeKey(LEGACY),
       publicKey: PUBLIC_RAW,
     };
     const info = getSupportInfo(hostile);
     const outputs = [JSON.stringify(info), formatSupportInfoText(info), formatSupportInfoJson(info), buildSupportMailto(info), renderSupportInfoPanel(info), renderSupportInfoPanel(info, 'external')];
-    const banned = ['tylersecret', 'falcon-pc', '/home/', 'acme', 'Acme', '12-3456789', '123-45-6789', 'jane.doe', 'lic_123', process.cwd()];
+    const banned = ['tylersecret', 'falcon-pc', '/home/', 'acme', 'Acme', '12-3456789', '123-45-6789', 'jane.doe', 'lic_123', process.cwd()]; // data-guard: allow (synthetic PII-redaction fixture)
     for (const out of outputs) {
       for (const b of banned) assert.equal(out.includes(b), false, `${b} leaked in ${out}`);
     }
@@ -252,7 +252,7 @@ describe('support info: zero-PII output', () => {
   });
 
   it('adversarial: hostile tax pack versions and build SHAs are replaced, not echoed', () => {
-    const info = getSupportInfo({ taxPackVersion: '/home/bob/EIN 12-3456789', buildSha: 'C:\\Users\\bob' });
+    const info = getSupportInfo({ taxPackVersion: '/home/bob/EIN 12-3456789', buildSha: 'C:\\Users\\bob' }); // data-guard: allow (synthetic PII-redaction fixture)
     assert.equal(info.taxPackVersion, 'n/a');
     assert.match(info.buildSha, /^([0-9a-f]{7,12}|unknown)$/);
     const sha = getSupportInfo({ buildSha: 'ABCDEF1234567890' });
