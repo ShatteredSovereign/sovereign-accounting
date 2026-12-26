@@ -412,4 +412,38 @@ describe('Portable Ed25519 Preparer Sign-Off Engine (sovereign-accounting core)'
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it('validates keyfile KDF bounds, empty passphrase decrypt, invalid signature PEM, and ledger revocation branches', () => {
+    const k = generatePreparerKeyfile({
+      preparerId: 'cpa-kdf',
+      preparerName: 'KDF Tester',
+      passphrase: 'passphrase-kdf-1234',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    assert.throws(() => decryptPreparerPrivateKey(k.keyfile, ''));
+    assert.throws(() => decryptPreparerPrivateKey({
+      ...k.keyfile,
+      kdf: { ...k.keyfile.kdf, N: 100 },
+    }, 'passphrase-kdf-1234'));
+    assert.throws(() => decryptPreparerPrivateKey({
+      ...k.keyfile,
+      cipher: { ...k.keyfile.cipher, name: 'aes-128-cbc' as unknown as 'aes-256-gcm' },
+    }, 'passphrase-kdf-1234'));
+    assert.throws(() => rotatePreparerKey({
+      previousKeyId: k.keyfile.keyId,
+      preparerId: 'cpa-kdf',
+      preparerName: 'KDF Tester',
+      newPassphrase: 'passphrase-kdf-5678',
+      previousKeyfile: k.keyfile,
+    }));
+
+    const ledger = registerPreparerKey(createEmptySignOffLedger(), k.keyfile, '2026-01-01T00:00:00.000Z');
+    assert.throws(() => revokePreparerKey(ledger, { keyId: k.keyfile.keyId, reason: '   ' }));
+    assert.throws(() => revokePreparerKey(ledger, { keyId: k.keyfile.keyId, reason: 'bad date', revokedAt: 'invalid' }));
+    assert.throws(() => appendSignOffRecord(createEmptySignOffLedger(), {
+      keyfile: k.keyfile,
+      passphrase: 'passphrase-kdf-1234',
+      milestoneType: 'period_close',
+      targetSha256: sha256('unregistered'),
+    }));
+  });
 });

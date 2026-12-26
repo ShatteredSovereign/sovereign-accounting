@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main, type Io } from '../src/cli/main.ts';
@@ -358,6 +358,13 @@ describe('Isolated Offline Help Wiki + Round 5 CLI & HTTP UI Integration', () =>
         body: JSON.stringify({ clientUuid: 'c-99', clientLabel: 'Acme', provider: 'openrouter', downstreamProvider: 'openai', grantedBy: 'owner', expiresAt: '2028-01-01T00:00:00.000Z', note: 'written' }),
       });
       assert.equal(optConsent.status, 200);
+
+      // Render /firm with an invalid chain to verify danger badge branch on signing-card.ts
+      const badLedgerPath = join(dir, 'signoff-ledger.json');
+      writeFileSync(badLedgerPath, JSON.stringify({ schema: 'sovereign.signoff-ledger.v1', keys: [], records: [{ schema: 'sovereign.signoff-record.v1', recordId: 'r1', prevHash: '0'.repeat(64), milestoneType: 'period_close', targetSha256: 'a'.repeat(64), preparerId: 'p', preparerName: 'P', publicKeyPem: '', keyId: 'k', signedAt: '2026-01-01T00:00:00.000Z', signatureBase64: '', recordHash: 'b'.repeat(64) }] }));
+      const firmInvalid = await fetch(`${srv.url}/firm`);
+      assert.equal(firmInvalid.status, 200);
+      assert.ok((await firmInvalid.text()).includes('Chain Invalid'));
 
       const optKeygen = await fetch(`${srv.url}/api/signing/keygen`, {
         method: 'POST',

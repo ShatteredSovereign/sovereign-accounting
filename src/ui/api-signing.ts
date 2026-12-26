@@ -34,8 +34,9 @@ function ledgerFilePath(dataDir: string): string {
 }
 
 function safeKeyFilePath(dataDir: string, preparerId: string, suffix = ''): string {
-  const clean = preparerId.replace(/[^a-zA-Z0-9._-]/g, '_');
-  return join(resolve(dataDir), 'keys', `${clean}${suffix}.key.json`);
+  const cleanId = preparerId.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const cleanSuffix = suffix.replace(/[^a-zA-Z0-9._-]/g, '_');
+  return join(resolve(dataDir), 'keys', `${cleanId}${cleanSuffix}.key.json`);
 }
 
 function handleGetStatus(session: UiWorkspaceSession, res: ServerResponse): void {
@@ -95,7 +96,8 @@ async function handleRotate(session: UiWorkspaceSession, req: IncomingMessage, r
       newPassphrase,
       ...(prevKeyPath ? { previousKeyfile: loadPreparerKeyfile(prevKeyPath), previousPassphrase: prevPassphrase } : {}),
     });
-    const keyfilePath = safeKeyFilePath(session.dataDir, preparerId, `-${rotated.keyfile.keyId.slice(0, 8)}`);
+    const keyHex = rotated.keyfile.keyId.split(':').at(-1) ?? rotated.keyfile.keyId;
+    const keyfilePath = safeKeyFilePath(session.dataDir, preparerId, `-${keyHex.slice(0, 8)}`);
     savePreparerKeyfile(keyfilePath, rotated.keyfile);
     const lPath = ledgerFilePath(session.dataDir);
     const ledger = rotateLedgerPreparerKey(loadSignOffLedger(lPath), {
