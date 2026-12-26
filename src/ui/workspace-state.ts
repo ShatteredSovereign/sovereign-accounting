@@ -6,6 +6,7 @@
 import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { Books, type SubledgerDoc, type VendorProfile } from '../core/index.ts';
+import { kgPathsForBooks, ClientKnowledgeGraph } from '../kg/index.ts';
 import type { BinderDocumentInput } from '../suite/binder-rag.ts';
 import { fail } from '../core/errors.ts';
 import { discoverPracticePortfolio, type EngagementSummary } from '../firm/portfolio.ts';
@@ -124,8 +125,21 @@ export function createWorkspaceSession(rootDir: string, booksPath?: string): UiW
     checklistEntity: 'sole-prop-schedule-c',
     checklistSignoffs: new Map<string, UiChecklistSignoffRecord>(),
     lastBundleDir: null,
-    binderDocs: [],
+    binderDocs: hydrateBinderDocsFromKg(activeBooksPath),
   };
+}
+
+/** Loads durable binder documents persisted in a client engagement's kg-authored store. */
+export function hydrateBinderDocsFromKg(booksPath: string | null): BinderDocumentInput[] {
+  if (booksPath === null) return [];
+  const paths = kgPathsForBooks(booksPath);
+  if (!existsSync(paths.authoredPath)) return [];
+  const kg = ClientKnowledgeGraph.open(booksPath);
+  try {
+    return kg.loadBinderDocuments();
+  } finally {
+    kg.close();
+  }
 }
 
 function sanitizeClientSlug(name: string): string {
@@ -178,5 +192,6 @@ export function switchActiveClient(session: UiWorkspaceSession, clientId: string
   const found = clients.find((c) => c.client === clientId || c.booksPath === clientId);
   if (found === undefined) fail('NOT_FOUND', `client workspace not found: "${clientId}"`);
   session.activeBooksPath = found.booksPath;
+  session.binderDocs = hydrateBinderDocsFromKg(found.booksPath);
   return found;
 }

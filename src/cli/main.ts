@@ -71,6 +71,15 @@ const OPTIONS = {
   dir: { type: 'string' },
   open: { type: 'boolean', default: false },
   'debug-log': { type: 'string' },
+  limit: { type: 'string' },
+  hops: { type: 'string' },
+  'node-type': { type: 'string' },
+  'edge-type': { type: 'string' },
+  rationale: { type: 'string' },
+  reviewer: { type: 'string' },
+  notes: { type: 'string' },
+  approve: { type: 'string' },
+  reject: { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -143,6 +152,7 @@ Reports and checks
   view [--port N] [--as-of DATE] [--out FILE]   loopback read-only HTML viewer or static HTML export
   xlsx-export --out FILE | xlsx-diff FILE [--as H]  OOXML .xlsx edit round-trip (generates proposals)
   ingest <file> | search <query> | suite-status  universal file intake, binder search, suite status
+  kg-search | kg-neighbors | kg-verify | kg-rebuild | kg-promote  per-client Knowledge Graph (ADR 0016)
 `;
 
 /**

@@ -11,6 +11,7 @@ import { buildBalanceSheet, buildIncomeStatement } from '../core/financial-state
 import { formatMoney, parseMoney } from '../core/money.ts';
 import type { AirgapBoundary } from '../security/airgap.ts';
 import { scanUntrustedText } from '../security/sanitizer.ts';
+import { invokeGetNeighbors, invokeSearchWorkpapers } from './kg-tools.ts';
 
 /** Risk-triaged proposal item for human Review Queue inspection. */
 export interface ReviewQueueItem {
@@ -104,6 +105,8 @@ const MCP_TOOLS = [
   { name: 'trial_balance', description: 'Compute trial balance and income/balance-sheet summary (read-only).' },
   { name: 'review_queue', description: 'List open proposals triaged by risk and provenance (read-only).' },
   { name: 'propose_entry', description: 'Create a balanced, cited proposal (never signs or posts).' },
+  { name: 'search_workpapers', description: 'Search this client engagement KG workpapers with SHA-256 citations (read-only).' },
+  { name: 'get_neighbors', description: 'Traverse up to 2 hops from a client KG node with cycle protection (read-only).' },
 ] as const;
 
 function asString(v: unknown): string {
@@ -155,6 +158,8 @@ function invokeAllowedTool(
     const prop = books.propose(draft, by);
     return { proposalId: prop.id, status: 'open' };
   }
+  if (name === 'search_workpapers') return invokeSearchWorkpapers(books, args);
+  if (name === 'get_neighbors') return invokeGetNeighbors(books, args);
   fail('NOT_ALLOWED', `unknown or disallowed MCP tool "${name}"`);
 }
 

@@ -16,6 +16,7 @@ import {
 } from '../../firm/index.ts';
 import { escapeHtml, renderCard, renderChecklistItem, renderDataTable } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+import { renderKnowledgeGraphCard } from './kg-card.ts';
 
 function buildLiveChecklistBinder(session: UiWorkspaceSession, books: Books): ChecklistBinder {
   let binder = evaluateEntityChecklist(books, session.checklistEntity, {
@@ -174,6 +175,7 @@ export function renderFirmScreen(session: UiWorkspaceSession, books: Books): str
     '<div><h1 class="sov-h1">Firm Binder</h1><p class="sov-metric-sub">Proforma SALY, Annual Client Organizer, Entity Checklists, and Tamper-Evident Audit Bundles.</p></div>',
     renderBundleCard(),
     renderBinderSearchCard(),
+    renderKnowledgeGraphCard(session, books),
     renderTaxBridgeCard(),
     checklistCard,
     renderSalyCard(proforma, books, year),

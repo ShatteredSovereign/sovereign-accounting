@@ -93,6 +93,10 @@
     "./suite": {
       "types": "./dist/suite/index.d.ts",
       "default": "./dist/suite/index.js"
+    },
+    "./kg": {
+      "types": "./dist/kg/index.d.ts",
+      "default": "./dist/kg/index.js"
     }
   },
   "bin": {
