@@ -12,6 +12,7 @@ import {
 } from '../../core/index.ts';
 import { escapeHtml, renderCard, renderDataTable, renderSplitPane } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+import { renderMultiBookCard } from './multibook-card.ts';
 
 function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): string {
   if (lines.length === 0) return `<div class="sov-empty">${escapeHtml(emptyMsg)}</div>`;
@@ -97,6 +98,9 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
     renderSplitPane(pnlCard, bsCard),
     drillPanel,
   ];
-  if (session.viewDensity === 'cpa') sections.push(renderSixColTbCard(books));
+  if (session.viewDensity === 'cpa') {
+    sections.push(renderSixColTbCard(books));
+    sections.push(renderMultiBookCard(session, books));
+  }
   return sections.join('\n');
 }
