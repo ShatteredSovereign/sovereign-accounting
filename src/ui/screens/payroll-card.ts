@@ -38,7 +38,7 @@ function renderRunSummary(lastRun: PayRunRecord | undefined): string {
 export function renderPayrollCard(booksPath: string | null): string {
   if (booksPath === null) {
     return `<div data-testid="payroll-card">${renderCard({
-      title: 'Team &amp; Payroll (W-2 &amp; 1099)',
+      title: 'Team & Payroll (W-2 & 1099)',
       bodyHtml: '<p class="sov-metric-sub">Open or create your books first to pay employees and contractors.</p>',
     })}</div>`;
   }
@@ -61,7 +61,7 @@ export function renderPayrollCard(booksPath: string | null): string {
       '</div>',
       '<div id="sov-payroll-result" data-testid="payroll-result" class="sov-metric-sub sov-mt-sm" role="status"></div>',
     ].join('');
-    return `<div data-testid="payroll-card">${renderCard({ title: 'Team &amp; Payroll (W-2 &amp; 1099)', bodyHtml })}</div>`;
+    return `<div data-testid="payroll-card">${renderCard({ title: 'Team & Payroll (W-2 & 1099)', bodyHtml })}</div>`;
   } finally {
     store.close();
   }

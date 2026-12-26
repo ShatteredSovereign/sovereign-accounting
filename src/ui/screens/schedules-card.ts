@@ -19,5 +19,5 @@ export function renderSchedulesCard(): string {
     '</div>',
     '<pre id="sov-schedule-output" data-testid="schedule-output" class="sov-metric-sub">Select a schedule and click Run Sample Schedule to inspect balanced JE proposals and workpapers.</pre>',
   ].join('');
-  return `<div data-testid="cpa-schedules-card">${renderCard({ title: 'CPA Schedules &amp; Workpapers', bodyHtml: body })}</div>`;
+  return `<div data-testid="cpa-schedules-card">${renderCard({ title: 'CPA Schedules & Workpapers', bodyHtml: body })}</div>`;
 }

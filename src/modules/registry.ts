@@ -31,7 +31,7 @@ export const BUILTIN_MODULES: readonly ModuleManifest[] = [
   },
   {
     contract: SOVEREIGN_MODULE_CONTRACT,
-    moduleContractTag: 'sovereign.local-payroll.v1',
+    moduleContractTag: 'sovereign.payroll.v1',
     id: 'local-payroll',
     name: 'Local Payroll',
     version: '1.0.0',
