@@ -30,6 +30,8 @@ import {
   type MerchantProvider,
   type TaxAuthorityLevel,
 } from '../schedules/index.ts';
+import type { UiDebugLogger } from './debug-log.ts';
+import { handlePayrollMigrationsApiRoute } from './api-payroll-migrations.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
 
@@ -282,7 +284,7 @@ export async function handleSchedulesCostingApiRoute(
   session: UiWorkspaceSession,
   req: IncomingMessage,
   res: ServerResponse,
-  ctx: { readonly pathname: string },
+  ctx: { readonly pathname: string; readonly searchParams?: URLSearchParams; readonly debugLogger?: UiDebugLogger | null },
 ): Promise<boolean> {
   const key = `${(req.method ?? 'GET').toUpperCase()} ${ctx.pathname}`;
   if (key === 'GET /api/schedules/summary') {
@@ -293,5 +295,5 @@ export async function handleSchedulesCostingApiRoute(
   if (key === 'GET /api/costing/summary') { handleGetCostingSummary(session, res); return true; }
   if (key === 'POST /api/costing/job') { await handlePostJob(session, req, res); return true; }
   if (key === 'POST /api/costing/import-time-billing') { await handleImportTimeBilling(session, req, res); return true; }
-  return false;
+  return handlePayrollMigrationsApiRoute(session, req, res, ctx);
 }

@@ -113,6 +113,14 @@
     "./costing": {
       "types": "./dist/costing/index.d.ts",
       "import": "./dist/costing/index.js"
+    },
+    "./payroll": {
+      "types": "./dist/payroll/index.d.ts",
+      "import": "./dist/payroll/index.js"
+    },
+    "./migrations": {
+      "types": "./dist/migrations/index.d.ts",
+      "import": "./dist/migrations/index.js"
     }
   },
   "bin": {

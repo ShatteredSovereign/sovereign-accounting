@@ -104,6 +104,27 @@ const OPTIONS = {
   income: { type: 'string' },
   nondeductible: { type: 'string' },
   losses: { type: 'string' },
+  source: { type: 'string' },
+  worker: { type: 'string' },
+  run: { type: 'string' },
+  quarter: { type: 'string' },
+  'idempotency-key': { type: 'string' },
+  'pay-type': { type: 'string' },
+  frequency: { type: 'string' },
+  'filing-status': { type: 'string' },
+  rate: { type: 'string' },
+  'tin-last4': { type: 'string' },
+  'state-rate-bps': { type: 'string' },
+  'pre-tax': { type: 'string' },
+  'post-tax': { type: 'string' },
+  'extra-wh': { type: 'string' },
+  w9: { type: 'boolean', default: false },
+  hours: { type: 'string' },
+  overtime: { type: 'string' },
+  bonus: { type: 'string' },
+  reimbursement: { type: 'string' },
+  'period-start': { type: 'string' },
+  'period-end': { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -181,6 +202,9 @@ Reports and checks
   xlsx-export --out FILE | xlsx-diff FILE [--as H]  OOXML .xlsx edit round-trip (generates proposals)
   ingest <file> | search <query> | suite-status  universal file intake, binder search, suite status
   kg-search | kg-neighbors | kg-verify | kg-rebuild | kg-promote  per-client Knowledge Graph (ADR 0016)
+  payroll add-worker|list-workers|run|post|stub|worksheet         local W-2/1099 payroll, stubs & 941/940/W-2/1099 worksheets
+  migrate preview|import <file> --source qbo-iif|qbo-csv|xero-csv|wave-csv|trial-balance
+                                         zero-re-key accounting migration importers (idempotent)
 `;
 
 /**
