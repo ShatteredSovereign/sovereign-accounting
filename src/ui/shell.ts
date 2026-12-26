@@ -32,6 +32,7 @@ import {
   renderModulesScreen,
   renderEnhancedCommandPaletteDrawer,
   renderOnboardingScreen,
+  renderPracticeScreen,
   renderGlobalIntakeTrayDrawer,
   renderOwnerAclDrawer,
   renderPopoutBanner,
@@ -46,7 +47,7 @@ import { listWorkspaceClients, type UiViewDensity, type UiWorkspaceSession } fro
 export { buildClientAppJs };
 
 /** Supported UI workspace routes. */
-export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'settings' | 'modules' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
+export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
 
 function buildNavItems(
   active: UiRouteId,
@@ -77,6 +78,7 @@ function buildNavItems(
     active: active === 'reports',
     group: 'Reporting',
   });
+  items.push({ id: 'practice', label: 'Practice & Busy Season', href: '/practice', active: active === 'practice', group: 'Reporting' });
   if (tier === 'firm' || density === 'cpa') {
     items.push({ id: 'firm', label: 'Firm Binder', href: '/firm', active: active === 'firm', group: 'Reporting' });
   }
@@ -170,6 +172,7 @@ function renderSystemRouteHtml(session: UiWorkspaceSession, route: UiRouteId): s
   if (route === 'firm-server') return renderFirmServerScreen(session);
   if (route === 'ingestion') return renderIngestionScreen(session);
   if (route === 'onboarding') return renderOnboardingScreen(session);
+  if (route === 'practice') return renderPracticeScreen(session);
   if (route === 'help') return renderHelpWikiScreen();
   return null;
 }

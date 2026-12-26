@@ -47,3 +47,32 @@ export {
   type FileIntakeDocumentResult,
   type IntakeClientDescriptor,
 } from './tray.ts';
+export {
+  CLIENT_DROP_VAULT_SCHEMA,
+  hashDropToken,
+  equalTokenHash,
+  assertSafeDropFilename,
+  resolveDropEncryptionKey,
+  encryptDropBytes,
+  decryptDropBytes,
+  type EncryptedDropPayload,
+} from './client-drop-crypto.ts';
+export {
+  CLIENT_DROP_TOKENS_SCHEMA,
+  MAX_CLIENT_DROP_BYTES,
+  loadClientDropTokens,
+  loadClientDropVault,
+  listPermittedDropTokens,
+  createClientDropToken,
+  revokeClientDropToken,
+  submitClientDrop,
+  decryptClientDropPayload,
+  type ClientDropTokenRecord,
+  type ClientDropTokenStore,
+  type ClientDropVaultRecord,
+  type ClientDropVaultStore,
+  type CreateClientDropTokenInput,
+  type CreateClientDropTokenResult,
+  type SubmitClientDropInput,
+  type SubmitClientDropResult,
+} from './client-drop.ts';

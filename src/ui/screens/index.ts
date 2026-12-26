@@ -17,3 +17,4 @@ export { renderTransactionsScreen } from './transactions.ts';
 
 export { renderEnhancedCommandPaletteDrawer, renderOwnerAclDrawer, renderPopoutBanner, renderRound6ReportsCards } from './round6-drawers.ts';
 export { buildPermittedClientOptionsHtml, renderGlobalIntakeTrayDrawer } from './intake-tray-drawer.ts';
+export { renderPracticeScreen } from './practice.ts';
