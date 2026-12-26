@@ -422,8 +422,9 @@ describe('support info: CLI and UI', () => {
     const panel = renderSupportInfoPanel(info);
     assert.match(panel, /Copy Support Info/);
     assert.match(panel, /mailto:support@infinitesystems\.org/);
-    assert.match(panel, /<script>/);
-    assert.doesNotMatch(renderSupportInfoPanel(info, 'external'), /<script>|<style>/);
+    assert.ok(panel.includes('<script>'));
+    const external = renderSupportInfoPanel(info, 'external');
+    assert.equal(external.includes('<script>') || external.includes('<style>'), false);
     const page = injectSupportInfoPanel('<html><body><p>x</p></body></html>', info);
     assert.ok(page.indexOf('sov-support-info') < page.indexOf('</body>'));
     assert.equal(injectSupportInfoPanel('<p>fragment</p>', info), '<p>fragment</p>');
