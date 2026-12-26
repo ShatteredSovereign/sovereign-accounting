@@ -165,6 +165,18 @@
     "./help-wiki": {
       "types": "./dist/help-wiki/index.d.ts",
       "import": "./dist/help-wiki/index.js"
+    },
+    "./workspace": {
+      "types": "./dist/workspace/index.d.ts",
+      "default": "./dist/workspace/index.js"
+    },
+    "./binder": {
+      "types": "./dist/binder/index.d.ts",
+      "default": "./dist/binder/index.js"
+    },
+    "./acl": {
+      "types": "./dist/acl/index.d.ts",
+      "default": "./dist/acl/index.js"
     }
   },
   "bin": {

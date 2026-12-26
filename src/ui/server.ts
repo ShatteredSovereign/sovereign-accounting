@@ -15,6 +15,7 @@ import {
   sendJson,
   sendText,
 } from './security.ts';
+import { parsePopoutParams } from '../workspace/index.ts';
 import { buildClientAppJs, renderWorkspaceShellPage, type UiRouteId } from './shell.ts';
 import type { ByokProviderAdapter } from '../suite/byok/index.ts';
 import { createWorkspaceSession, type UiWorkspaceSession } from './workspace-state.ts';
@@ -125,6 +126,7 @@ async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: R
   if (routeId) {
     const html = renderWorkspaceShellPage(ctx.session, routeId, ctx.csrfToken, {
       debugEnabled: ctx.debugLogger !== null,
+      popout: parsePopoutParams(url.searchParams),
     });
     ctx.debugLogger?.record('nav', { route: pathname, routeId });
     sendText(res, HTTP_OK, 'text/html; charset=utf-8', html);

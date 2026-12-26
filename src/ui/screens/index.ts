@@ -14,3 +14,5 @@ export { renderHelpWikiScreen } from './help-wiki.ts';
 export { renderOnboardingScreen } from './onboarding.ts';
 export { renderSigningCard } from './signing-card.ts';
 export { renderTransactionsScreen } from './transactions.ts';
+
+export { renderEnhancedCommandPaletteDrawer, renderOwnerAclDrawer, renderPopoutBanner, renderRound6ReportsCards } from './round6-drawers.ts';
