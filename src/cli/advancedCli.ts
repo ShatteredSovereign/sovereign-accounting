@@ -2,6 +2,18 @@
  * Grouped advanced CLI subcommands (Knowledge Graph + Multi-Book + Assurance + Schedules + Costing)
  * to keep extendedCli.ts module fan-out within the strict <= 10 coupling budget.
  */
+import { signKeygenNoBooks, signRecordNoBooks, signRotateNoBooks, signVerifyNoBooks } from './signingCli.ts';
+import {
+  helpWikiListNoBooks,
+  helpWikiReadNoBooks,
+  helpWikiSearchNoBooks,
+  onboardingCheckAiAccessNoBooks,
+  onboardingConsentNoBooks,
+  onboardingInitNoBooks,
+  onboardingMapArchiveNoBooks,
+  onboardingStatusNoBooks,
+} from './onboardingHelpCli.ts';
+import type { Io } from './context.ts';
 import type { Ctx } from './context.ts';
 import {
   kgNeighborsCommand,
@@ -91,3 +103,19 @@ export const ADVANCED_COMMANDS: Record<string, AdvancedCliHandler> = {
   'client household': clientHouseholdCommand,
   'client consolidated': clientConsolidatedCommand,
 };
+
+/** Round 5 no-books CLI command entries. */
+export const ROUND5_NO_BOOKS: readonly (readonly [string, (args: readonly string[], opts: Ctx['opts'], io: Io) => number | Promise<number>])[] = [
+  ['sign keygen', signKeygenNoBooks],
+  ['sign rotate', signRotateNoBooks],
+  ['sign record', signRecordNoBooks],
+  ['sign verify', signVerifyNoBooks],
+  ['onboarding status', onboardingStatusNoBooks],
+  ['onboarding init', onboardingInitNoBooks],
+  ['onboarding map-archive', onboardingMapArchiveNoBooks],
+  ['onboarding consent', onboardingConsentNoBooks],
+  ['onboarding check-ai-access', onboardingCheckAiAccessNoBooks],
+  ['help-wiki list', helpWikiListNoBooks],
+  ['help-wiki read', helpWikiReadNoBooks],
+  ['help-wiki search', helpWikiSearchNoBooks],
+];

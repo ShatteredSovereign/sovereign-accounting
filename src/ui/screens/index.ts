@@ -10,4 +10,7 @@ export { renderModulesScreen } from './modules.ts';
 export { renderReconcileScreen } from './reconcile.ts';
 export { renderReportsScreen } from './reports.ts';
 export { renderAiChatDrawerHtml, renderAiSettingsCard, renderSettingsScreen, renderTermsModalHtml, renderUpdatesAndFeedbackCard } from './settings-suite.ts';
+export { renderHelpWikiScreen } from './help-wiki.ts';
+export { renderOnboardingScreen } from './onboarding.ts';
+export { renderSigningCard } from './signing-card.ts';
 export { renderTransactionsScreen } from './transactions.ts';

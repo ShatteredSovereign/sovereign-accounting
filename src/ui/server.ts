@@ -58,6 +58,8 @@ const ROUTE_MAP = new Map<string, UiRouteId>([
   ['/modules', 'modules'],
   ['/firm-server', 'firm-server'],
   ['/ingestion', 'ingestion'],
+  ['/onboarding', 'onboarding'],
+  ['/help', 'help'],
 ]);
 
 interface RequestContext {

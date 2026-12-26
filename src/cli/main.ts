@@ -11,7 +11,7 @@ import { Books } from '../core/books.ts';
 import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP } from './cliStarLinks.ts';
-import { COMMANDS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
+import { COMMANDS, ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
 import { uiNoBooksCommand } from './uiCli.ts';
 import {
@@ -134,6 +134,25 @@ const OPTIONS = {
   reimbursement: { type: 'string' },
   'period-start': { type: 'string' },
   'period-end': { type: 'string' },
+  passphrase: { type: 'string' },
+  'previous-passphrase': { type: 'string' },
+  'previous-key': { type: 'string' },
+  ptin: { type: 'string' },
+  milestone: { type: 'string' },
+  client: { type: 'string' },
+  target: { type: 'string' },
+  'target-sha256': { type: 'string' },
+  period: { type: 'string' },
+  reason: { type: 'string' },
+  preset: { type: 'string' },
+  'backup-dir': { type: 'string' },
+  'signing-key-id': { type: 'string' },
+  'ack-7216': { type: 'boolean', default: false },
+  'archive-dir': { type: 'string' },
+  pattern: { type: 'string' },
+  downstream: { type: 'string' },
+  'expires-at': { type: 'string' },
+  revoke: { type: 'boolean', default: false },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -322,6 +341,7 @@ const NO_BOOKS_COMMANDS: ReadonlyMap<string, NoBooksHandler> = new Map<string, N
   ['ui', uiNoBooksCommand],
   ['ingest', ingestNoBooksCommand],
   ['suite-status', suiteStatusNoBooksCommand],
+  ...ROUND5_NO_BOOKS,
 ]);
 
 async function runCommand(req: ResolvedCommand): Promise<number> {

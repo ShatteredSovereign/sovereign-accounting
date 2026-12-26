@@ -25,9 +25,11 @@ import {
   renderAiChatDrawerHtml,
   renderFirmScreen,
   renderFirmServerScreen,
+  renderHelpWikiScreen,
   renderHomeScreen,
   renderIngestionScreen,
   renderModulesScreen,
+  renderOnboardingScreen,
   renderTermsModalHtml,
   renderReconcileScreen,
   renderReportsScreen,
@@ -39,7 +41,7 @@ import { listWorkspaceClients, type UiViewDensity, type UiWorkspaceSession } fro
 export { buildClientAppJs };
 
 /** Supported UI workspace routes. */
-export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'settings' | 'modules' | 'firm-server' | 'ingestion';
+export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'settings' | 'modules' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
 
 function buildNavItems(
   active: UiRouteId,
@@ -77,6 +79,8 @@ function buildNavItems(
     { id: 'modules', label: 'Modules & Add-Ons', href: '/modules', active: active === 'modules', group: 'System' },
     { id: 'firm-server', label: 'Firm Server & Access', href: '/firm-server', active: active === 'firm-server', group: 'System' },
     { id: 'ingestion', label: 'Legacy Ingestion', href: '/ingestion', active: active === 'ingestion', group: 'System' },
+    { id: 'onboarding', label: 'Guided Onboarding', href: '/onboarding', active: active === 'onboarding', group: 'System' },
+    { id: 'help', label: 'Offline Help Wiki', href: '/help', active: active === 'help', group: 'System' },
     { id: 'settings', label: 'Backup & Settings', href: '/settings', active: active === 'settings', group: 'System' },
   );
   return items;
@@ -160,6 +164,8 @@ function renderSystemRouteHtml(session: UiWorkspaceSession, route: UiRouteId): s
   if (route === 'modules') return renderModulesScreen(session);
   if (route === 'firm-server') return renderFirmServerScreen(session);
   if (route === 'ingestion') return renderIngestionScreen(session);
+  if (route === 'onboarding') return renderOnboardingScreen(session);
+  if (route === 'help') return renderHelpWikiScreen();
   return null;
 }
 

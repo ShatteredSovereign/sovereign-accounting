@@ -18,6 +18,8 @@ import {
   type SuiteBankTransaction,
 } from '../suite/index.ts';
 import type { UiDebugLogger } from './debug-log.ts';
+import { handleOnboardingHelpApiRoute } from './api-onboarding-help.ts';
+import { handleSigningApiRoute } from './api-signing.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
 
@@ -258,5 +260,6 @@ export async function handleSuiteApiRoute(
     await handleTaxHandoff(session, res);
     return true;
   }
-  return false;
+  if (await handleSigningApiRoute(session, req, res, route.pathname)) return true;
+  return handleOnboardingHelpApiRoute(session, req, res, route);
 }

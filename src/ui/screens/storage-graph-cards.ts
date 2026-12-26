@@ -12,6 +12,7 @@ import { escapeHtml, renderCard, renderDataTable } from '../design-system/index.
 import type { Books } from '../../core/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderKnowledgeGraphCard } from './kg-card.ts';
+import { renderSigningCard } from './signing-card.ts';
 
 /** Renders the Snapshots & Hardware Recovery card on /firm. */
 export function renderBackupRecoveryCard(session: UiWorkspaceSession): string {
@@ -131,6 +132,7 @@ export function renderClientGraphCard(session: UiWorkspaceSession): string {
 /** Renders Round 4 storage/client-graph cards plus the Firm Knowledge Graph card for /firm. */
 export function renderStorageGraphCards(session: UiWorkspaceSession, books: Books): readonly string[] {
   return [
+    renderSigningCard(session),
     renderBackupRecoveryCard(session),
     renderWorkpapersCard(session),
     renderClientGraphCard(session),
