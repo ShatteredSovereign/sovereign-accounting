@@ -229,6 +229,23 @@ describe('Round 8 Practice UI & API Routes', () => {
         });
         assert.equal(badRes.status, 400);
       }
+      // Cover 403 ACL denial through HTTP API on partner_only client for a preparer seat
+      const aclSet = await apiReq(`${server.url}/api/acl/policy`, 'POST', server.csrfToken, {
+        clientId: 'vip-locked',
+        tier: 'partner_only',
+        assignedSeatIds: [],
+      });
+      assert.equal(aclSet.status, 200);
+      server.session.contextBus.update({ activeSeatId: 'seat_prep', activeSeatName: 'Prep', activeSeatRole: 'preparer' });
+      const dl403 = await apiReq(`${server.url}/api/practice/deadlines`, 'POST', server.csrfToken, {
+        clientId: 'vip-locked', taxYear: 'bad', entityType: 'form_1040',
+      });
+      assert.equal(dl403.status, 403);
+      const tok403 = await apiReq(`${server.url}/api/intake/client-drop/token`, 'POST', server.csrfToken, {
+        clientId: 'vip-locked', expiresInHours: 'notnum', maxUses: 1,
+      });
+      assert.equal(tok403.status, 403);
+      server.session.contextBus.update({ activeSeatId: 'owner', activeSeatName: 'Owner', activeSeatRole: 'owner' });
       const pageAfter = await fetch(`${server.url}/practice`);
       assert.equal(pageAfter.status, 200);
     } finally {

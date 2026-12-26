@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -17,6 +17,9 @@ import {
   decryptDropBytes,
   encryptDropBytes,
   listPermittedDropTokens,
+  loadClientDropTokens,
+  loadClientDropVault,
+  resolveDropEncryptionKey,
   listPermittedIntakeItems,
   revokeClientDropToken,
   submitClientDrop,
@@ -196,6 +199,13 @@ describe('Encrypted Client Document Drop -> Global Intake Tray', () => {
       const customKey = randomBytes(32);
       const d2 = submitClientDrop({ dataDir: dir, rawToken: t2.rawToken, filename: 'clean.txt', contentText: 'ok', encryptionKey: customKey });
       assert.equal(decryptClientDropPayload({ dataDir: dir, seat: partner, dropId: d2.drop.dropId, encryptionKey: customKey }).plaintext, 'ok');
+      assert.throws(() => resolveDropEncryptionKey(dir, randomBytes(16)), /32-byte/);
+      writeFileSync(join(dir, 'client-drop.key'), 'abcd\n', 'utf8');
+      assert.throws(() => resolveDropEncryptionKey(dir), /Corrupt client-drop.key/);
+      writeFileSync(join(dir, 'client-drop-tokens.json'), '{"bad":1}', 'utf8');
+      assert.throws(() => loadClientDropTokens(dir), /Corrupt store/);
+      writeFileSync(join(dir, 'client-drop-vault.json'), '{"bad":1}', 'utf8');
+      assert.throws(() => loadClientDropVault(dir), /Corrupt store/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
