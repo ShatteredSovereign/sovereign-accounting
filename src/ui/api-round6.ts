@@ -24,6 +24,7 @@ import {
   type WorkspaceViewKind,
 } from '../workspace/index.ts';
 import { activeSeatFromSession, handleAclApiRoute } from './api-acl.ts';
+import { handleIntakeTrayApiRoute } from './api-intake-tray.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import { listWorkspaceClients, type UiWorkspaceSession } from './workspace-state.ts';
 
@@ -250,5 +251,6 @@ export async function handleRound6ApiRoute(
     await handler(session, req, res, route.searchParams);
     return true;
   }
-  return handleAclApiRoute(session, req, res, route.pathname);
+  if (await handleAclApiRoute(session, req, res, route.pathname)) return true;
+  return handleIntakeTrayApiRoute(session, req, res, route.pathname);
 }

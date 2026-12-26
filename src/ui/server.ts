@@ -24,6 +24,9 @@ const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 const FAVICON_SIZE = 32;
+const THEME_INIT_JS =
+  "(function(){try{var t=window.localStorage&&window.localStorage.getItem('sov-theme');if(t==='light'){document.documentElement.removeAttribute('data-theme');}else if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}}catch(_e){/* ignore storage restrictions */}})();\n";
+
 
 /** Startup configuration for the loopback-only `sa ui` server. */
 export interface SaUiServerOptions {
@@ -79,6 +82,10 @@ function dispatchStaticAsset(pathname: string, res: ServerResponse, ctx: Request
   }
   if (pathname === '/assets/app.js') {
     sendText(res, HTTP_OK, 'application/javascript; charset=utf-8', ctx.jsBody);
+    return true;
+  }
+  if (pathname === '/assets/theme-init.js') {
+    sendText(res, HTTP_OK, 'application/javascript; charset=utf-8', THEME_INIT_JS);
     return true;
   }
   if (pathname === '/favicon.ico') {

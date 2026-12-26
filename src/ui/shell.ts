@@ -9,6 +9,7 @@ import { loadModuleRegistryState } from '../modules/index.ts';
 import { listCoaTemplates, type WorkspaceTier } from '../templates/coa-templates.ts';
 import type { PopoutRouteParams } from '../workspace/index.ts';
 import { buildClientAppJs } from './client-app.ts';
+import { renderTutorialOverlayHtml } from './tutorial.ts';
 import {
   SOVEREIGN_SHORTCUTS,
   escapeHtml,
@@ -31,6 +32,7 @@ import {
   renderModulesScreen,
   renderEnhancedCommandPaletteDrawer,
   renderOnboardingScreen,
+  renderGlobalIntakeTrayDrawer,
   renderOwnerAclDrawer,
   renderPopoutBanner,
   renderTermsModalHtml,
@@ -217,7 +219,9 @@ export function renderWorkspaceShellPage(
   const rightButtons = [
     topCtx.aiBtn,
     renderDensitySelect(session.viewDensity),
+    '<button type="button" class="sov-btn" data-open-drawer="sov-intake-drawer" data-testid="btn-intake-tray">Intake Tray</button>',
     '<button type="button" class="sov-btn" data-open-drawer="sov-acl-drawer" data-testid="btn-acl-drawer">Permissions</button>',
+    '<button type="button" id="sov-replay-tutorial" data-testid="btn-replay-tutorial" class="sov-btn">Replay Tutorial</button>',
     '<button type="button" class="sov-btn" data-open-drawer="sov-cmd-drawer" data-testid="btn-command-palette">Search (Ctrl+K)</button>',
     '<a class="sov-btn sov-btn-primary" href="/setup" data-testid="btn-new-books">+ New Books</a>',
     '<button type="button" id="sov-theme-toggle" data-testid="btn-theme-toggle" class="sov-btn">Theme</button>',
@@ -226,6 +230,7 @@ export function renderWorkspaceShellPage(
     title: 'Sovereign Accounting',
     cssHref: '/assets/sovereign.css',
     scriptHref: '/assets/app.js',
+    themeInitHref: '/assets/theme-init.js',
     theme: session.theme,
     csrfToken,
     topBarHtml: renderTopBar({
@@ -235,7 +240,7 @@ export function renderWorkspaceShellPage(
     }),
     leftNavHtml: options.popout?.popout === true ? '' : renderLeftNav(buildNavItems(route, session.activeTier, session.viewDensity, rendered.openProposals)),
     mainHtml: `${renderTermsModalHtml(session)}${options.popout ? renderPopoutBanner(options.popout) : ''}${rendered.mainHtml}`,
-    drawerHtml: `${renderEnhancedCommandPaletteDrawer()}${renderOwnerAclDrawer(session)}${renderAiChatDrawerHtml()}`,
+    drawerHtml: `${renderEnhancedCommandPaletteDrawer()}${renderGlobalIntakeTrayDrawer(session)}${renderOwnerAclDrawer(session)}${renderAiChatDrawerHtml(session)}${renderTutorialOverlayHtml()}`,
     shortcutBarHtml: session.viewDensity === 'cpa' ? renderShortcutBar(SOVEREIGN_SHORTCUTS) : '',
   });
   return options.debugEnabled === true ? doc.replace('</head>', '<meta name="sov-debug" content="1"/></head>') : doc;

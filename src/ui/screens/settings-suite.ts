@@ -7,6 +7,7 @@ import { loadAiSettings } from '../../suite/ai-settings.ts';
 import { escapeHtml, renderBadge, renderBanner, renderCard, renderModalDrawer } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderByokChatAndCostCard } from './byok-chat-card.ts';
+import { buildPermittedClientOptionsHtml } from './intake-tray-drawer.ts';
 import { renderPrinterCalibrationCard } from './printer-calibration-card.ts';
 
 const REPO_URL = 'https://github.com/ShatteredSovereign/sovereign-accounting';
@@ -88,10 +89,11 @@ export function renderTermsModalHtml(session: UiWorkspaceSession): string {
 }
 
 /** Renders the optional Tool-Driving AI Chat Drawer (100% deterministic offline by default). */
-export function renderAiChatDrawerHtml(): string {
+export function renderAiChatDrawerHtml(session?: UiWorkspaceSession): string {
+  const clientOpts = session ? buildPermittedClientOptionsHtml(session) : '<option value="default">Current (default)</option>';
   return renderModalDrawer({
     id: 'sov-ai-drawer',
-    title: 'Assistant Drawer (Deterministic Local Tools)',
+    title: 'Assistant Drawer (Deterministic Local Tools & Chat Filing)',
     bodyHtml: [
       '<p class="sov-metric-sub">Ask about ledger status, net income, or enabled modules. Runs 100% locally and deterministically unless you explicitly opt into Ollama/BYOK in Settings.</p>',
       '<div class="sov-row">',
@@ -99,6 +101,16 @@ export function renderAiChatDrawerHtml(): string {
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-ai-chat-send" data-action="ai-chat-send">Run</button>',
       '</div>',
       '<div id="sov-ai-chat-output" data-testid="ai-chat-output" class="sov-metric-sub sov-mt-sm" role="status"></div>',
+      '<hr/>',
+      '<div class="sov-stack-sm sov-mt-sm">',
+      '<strong>Drag-and-Drop Chat Filing (ACL-Gated)</strong>',
+      `<label class="sov-metric-sub">File to Client <select id="sov-chat-file-client" data-testid="chat-file-client" class="sov-select">${clientOpts}</select></label>`,
+      '<div id="sov-chat-dropzone" data-testid="chat-dropzone" class="sov-dropzone" tabindex="0" role="region" aria-label="Chat Filing Dropzone">',
+      'Drop email attachment or document here, or <label class="sov-btn" for="sov-chat-file-input">Browse</label>',
+      '<input id="sov-chat-file-input" data-testid="chat-file-input" type="file" hidden/>',
+      '</div>',
+      '<div id="sov-chat-file-status" data-testid="chat-file-status" class="sov-metric-sub" role="status"></div>',
+      '</div>',
     ].join(''),
   });
 }
@@ -109,7 +121,7 @@ export function renderSettingsScreen(session: UiWorkspaceSession): string {
     title: 'Workspace Mode & View Density',
     bodyHtml: [
       `<p class="sov-metric-sub">Current entity tier: <strong>${escapeHtml(session.activeTier)}</strong> | Active view density: <strong>${escapeHtml(session.viewDensity)}</strong></p>`,
-      '<p class="sov-metric-sub">Switch between Guided (plain-English helpers), Standard (clean QuickBooks-style), and CPA (full firm workstation) anytime from the top bar.</p>',
+      '<p class="sov-metric-sub">Switch between Guided (plain-English helpers), Standard (clean modern ledger), and CPA (full firm workstation) anytime from the top bar.</p>',
       '<div class="sov-row">',
       '<a class="sov-btn" data-testid="btn-new-books" href="/setup">Create New Books</a>',
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-settings-bundle" data-action="create-bundle">Create Local Backup Bundle</button>',
