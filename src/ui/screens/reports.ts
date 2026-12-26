@@ -13,6 +13,7 @@ import {
 import { escapeHtml, renderCard, renderDataTable, renderSplitPane } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderMultiBookCard } from './multibook-card.ts';
+import { loadModuleRegistryState } from '../../modules/index.ts';
 import { renderSchedulesCard } from './schedules-card.ts';
 
 function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): string {
@@ -40,9 +41,10 @@ function renderExportBar(isCpa: boolean): string {
       '<a class="sov-btn" data-testid="export-iif" href="/api/export?format=iif">QuickBooks Desktop (.iif)</a>',
     );
   }
+  const attestHtml = '<div class="sov-mt-sm"><label class="sov-row"><input type="checkbox" id="sov-export-attest" data-testid="export-attest-checkbox"/> <span>I have verified every line and figure in this export before filing or delivery (stamps SHA-256 attestation).</span></label><div id="sov-attest-status" data-testid="attest-status" class="sov-metric-sub" role="status"></div></div>';
   return renderCard({
     title: 'One-Click Exports & Tax Packet',
-    bodyHtml: `<div class="sov-row">${buttons.join('')}</div>`,
+    bodyHtml: `<div class="sov-row">${buttons.join('')}</div>${attestHtml}`,
   });
 }
 
@@ -102,7 +104,7 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
   if (session.viewDensity === 'cpa') {
     sections.push(renderSixColTbCard(books));
     sections.push(renderMultiBookCard(session, books));
-    sections.push(renderSchedulesCard());
+    if (loadModuleRegistryState(session.dataDir).enabled['fixed-assets']) sections.push(renderSchedulesCard());
   }
   return sections.join('\n');
 }

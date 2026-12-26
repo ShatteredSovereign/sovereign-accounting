@@ -30,23 +30,27 @@ function resolveDebugLogPath(opts: Ctx['opts']): string | undefined {
   return envPath && envPath.trim().length > 0 ? envPath.trim() : undefined;
 }
 
-/** `sa ui [--port <n>] [--dir <workspace>] [--debug-log <file.jsonl>] [--once]`. */
+function buildUiServerOptions(opts: Ctx['opts']): Parameters<typeof startSaUiServer>[0] {
+  const dataDirOpt = readStringOpt(opts, 'data-dir') ?? process.env['SOVEREIGN_DATA_DIR'];
+  const booksOpt = readStringOpt(opts, 'books');
+  const debugLogPath = resolveDebugLogPath(opts);
+  return {
+    host: '127.0.0.1',
+    port: parseUiPort(readStringOpt(opts, 'port')),
+    dir: resolve(readStringOpt(opts, 'dir') ?? process.cwd()),
+    ...(dataDirOpt && dataDirOpt.trim().length > 0 ? { dataDir: resolve(dataDirOpt) } : {}),
+    ...(booksOpt === undefined ? {} : { booksPath: resolve(booksOpt) }),
+    ...(debugLogPath === undefined ? {} : { debugLogPath }),
+  };
+}
+
+/** `sa ui [--port <n>] [--dir <workspace>] [--data-dir <path>] [--debug-log <file.jsonl>] [--once]`. */
 export async function uiNoBooksCommand(
   _args: readonly string[],
   opts: Ctx['opts'],
   io: Io,
 ): Promise<number> {
-  const port = parseUiPort(readStringOpt(opts, 'port'));
-  const dir = resolve(readStringOpt(opts, 'dir') ?? process.cwd());
-  const booksOpt = readStringOpt(opts, 'books');
-  const debugLogPath = resolveDebugLogPath(opts);
-  const handle = await startSaUiServer({
-    host: '127.0.0.1',
-    port,
-    dir,
-    ...(booksOpt === undefined ? {} : { booksPath: resolve(booksOpt) }),
-    ...(debugLogPath === undefined ? {} : { debugLogPath }),
-  });
+  const handle = await startSaUiServer(buildUiServerOptions(opts));
 
   if (opts.json) {
     io.out(json({ url: handle.url, host: handle.host, port: handle.port, debugLogPath: handle.debugLogPath }));

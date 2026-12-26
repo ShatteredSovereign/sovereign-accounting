@@ -28,6 +28,7 @@ export interface SaUiServerOptions {
   readonly host?: string;
   readonly port?: number;
   readonly dir?: string;
+  readonly dataDir?: string;
   readonly booksPath?: string;
   readonly debugLogPath?: string;
 }
@@ -52,6 +53,9 @@ const ROUTE_MAP = new Map<string, UiRouteId>([
   ['/firm', 'firm'],
   ['/setup', 'setup'],
   ['/settings', 'settings'],
+  ['/modules', 'modules'],
+  ['/firm-server', 'firm-server'],
+  ['/ingestion', 'ingestion'],
 ]);
 
 interface RequestContext {
@@ -154,7 +158,7 @@ export async function startSaUiServer(options: SaUiServerOptions = {}): Promise<
   const host = options.host ?? '127.0.0.1';
   assertLoopbackBindHost(host);
   const requestedPort = options.port ?? 0;
-  const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath);
+  const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath, options.dataDir);
   const csrfToken = generateCsrfToken();
   const debugLogger = createUiDebugLogger(options.debugLogPath);
 

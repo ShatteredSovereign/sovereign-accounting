@@ -26,13 +26,21 @@ const BOOKKEEPING_FORMATS: Readonly<Record<string, ExportFormat>> = {
   iif: 'qbd-iif',
 };
 
-function sendDownload(res: ServerResponse, filename: string, contentType: string, body: Buffer | Uint8Array | string): void {
+interface DownloadPayload {
+  readonly filename: string;
+  readonly contentType: string;
+  readonly body: Buffer | Uint8Array | string;
+  readonly attestationHash?: string;
+}
+
+function sendDownload(res: ServerResponse, file: DownloadPayload): void {
   res.writeHead(HTTP_OK, {
     ...UI_SECURITY_HEADERS,
-    'Content-Type': contentType,
-    'Content-Disposition': `attachment; filename="${filename}"`,
+    'Content-Type': file.contentType,
+    'Content-Disposition': `attachment; filename="${file.filename}"`,
+    ...(file.attestationHash === undefined ? {} : { 'X-Sovereign-Attestation-Hash': file.attestationHash }),
   });
-  res.end(body instanceof Uint8Array && !(body instanceof Buffer) ? Buffer.from(body) : body);
+  res.end(file.body instanceof Uint8Array && !(file.body instanceof Buffer) ? Buffer.from(file.body) : file.body);
 }
 
 function sendOrganizerExport(session: UiWorkspaceSession, books: Books, res: ServerResponse): void {
@@ -61,7 +69,7 @@ function sendOrganizerExport(session: UiWorkspaceSession, books: Books, res: Ser
     leadSheets: [],
   });
   const packet = generateClientOrganizer(proforma, { taxYear: year });
-  sendDownload(res, 'client-organizer.html', 'text/html; charset=utf-8', renderOrganizerHtml(packet));
+  sendDownload(res, { filename: 'client-organizer.html', contentType: 'text/html; charset=utf-8', body: renderOrganizerHtml(packet) });
 }
 
 function sendTaxHandoffExport(session: UiWorkspaceSession, books: Books, res: ServerResponse): void {
@@ -89,13 +97,16 @@ function sendTaxHandoffExport(session: UiWorkspaceSession, books: Books, res: Se
       mediaType: s.mediaType,
     })),
   });
-  sendDownload(res, 'tax-handoff.json', out.mimeType, out.content);
+  const payload = session.lastAttestation
+    ? JSON.stringify({ ...JSON.parse(out.content), preFilingAttestation: session.lastAttestation }, null, 2)
+    : out.content;
+  sendDownload(res, { filename: 'tax-handoff.json', contentType: out.mimeType, body: payload, ...(session.lastAttestation ? { attestationHash: session.lastAttestation.attestationHash } : {}) });
 }
 
 /** Handles `GET /api/export?format=...` against the active Books SQLite database. */
 function dispatchExport(session: UiWorkspaceSession, books: Books, format: string, res: ServerResponse): void {
   if (format === 'xlsx') {
-    sendDownload(res, 'sovereign-books.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', exportBooksXlsx(books));
+    sendDownload(res, { filename: 'sovereign-books.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: exportBooksXlsx(books) });
     return;
   }
   if (format === 'tax-handoff') { sendTaxHandoffExport(session, books, res); return; }
@@ -103,7 +114,7 @@ function dispatchExport(session: UiWorkspaceSession, books: Books, format: strin
   const mapped = BOOKKEEPING_FORMATS[format];
   if (mapped === undefined) { sendJson(res, HTTP_BAD_REQUEST, { error: `Unsupported export format: ${format}` }); return; }
   const out = exportBookkeeping({ format: mapped, type: 'coa', dataset: extractBooksExportDataset(books) });
-  sendDownload(res, `sovereign-export.${out.extension}`, out.mimeType, out.content);
+  sendDownload(res, { filename: `sovereign-export.${out.extension}`, contentType: out.mimeType, body: out.content });
 }
 
 /** Handles `GET /api/export?format=...` against the active Books SQLite database. */

@@ -1,0 +1,119 @@
+/**
+ * Settings Suite cards (AI Settings + IRC § 7216 warning, Manual Check for Updates,
+ * Opt-In Redacted Feedback, Star on GitHub), First-Run Terms Clickwrap Modal, and AI Chat Drawer.
+ */
+import { BUNDLED_TERMS_TEXT, TERMS_ENTITY, TERMS_VERSION, checkTermsStatus } from '../../compliance/index.ts';
+import { loadAiSettings } from '../../suite/ai-settings.ts';
+import { escapeHtml, renderBadge, renderBanner, renderCard, renderModalDrawer } from '../design-system/index.ts';
+import type { UiWorkspaceSession } from '../workspace-state.ts';
+
+const REPO_URL = 'https://github.com/ShatteredSovereign/sovereign-accounting';
+
+/** Renders the optional AI Settings panel with live IRC § 7216 cloud BYOK warning. */
+export function renderAiSettingsCard(session: UiWorkspaceSession): string {
+  const ai = loadAiSettings(session.dataDir);
+  const providers = ['deterministic', 'ollama', 'openai-compatible', 'anthropic', 'gemini'] as const;
+  const opts = providers
+    .map((p) => `<option value="${p}"${ai.provider === p ? ' selected' : ''}>${p}</option>`)
+    .join('');
+  const warningHtml = ai.irc7216.requiresWarning
+    ? renderBanner({ tone: 'warn', message: ai.irc7216.message })
+    : `<p class="sov-metric-sub">${escapeHtml(ai.irc7216.message)}</p>`;
+
+  return renderCard({
+    title: 'Optional AI Assistant & BYOK Settings (100% Deterministic Without AI)',
+    actionsHtml: renderBadge(ai.provider.toUpperCase(), ai.irc7216.requiresWarning ? 'warn' : 'ok'),
+    bodyHtml: [
+      warningHtml,
+      '<div class="sov-stack-sm sov-mt-sm">',
+      `<label>Provider <select id="sov-ai-provider" data-testid="ai-provider-select" class="sov-select">${opts}</select></label>`,
+      `<input id="sov-ai-endpoint" data-testid="ai-endpoint-input" class="sov-input" placeholder="Endpoint URL (e.g. http://127.0.0.1:11434 or https://api.example.com/v1)" value="${escapeHtml(ai.endpointUrl)}"/>`,
+      `<input id="sov-ai-model" data-testid="ai-model-input" class="sov-input" placeholder="Model name (optional)" value="${escapeHtml(ai.model)}"/>`,
+      `<label class="sov-row"><input id="sov-ai-7216-ack" data-testid="ai-7216-ack" type="checkbox"${ai.irc7216Acknowledged ? ' checked' : ''}/> <span>I understand IRC § 7216 disclosure rules for any remote cloud BYOK endpoint</span></label>`,
+      '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-save-ai-settings" data-action="save-ai-settings">Save AI Settings</button>',
+      '</div>',
+      '<div id="sov-ai-settings-status" data-testid="ai-settings-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
+    ].join(''),
+  });
+}
+
+/** Renders the Manual Update Check, Opt-In Redacted Feedback, and Star on GitHub card. */
+export function renderUpdatesAndFeedbackCard(session: UiWorkspaceSession): string {
+  const terms = checkTermsStatus(session.dataDir);
+  return renderCard({
+    title: 'Updates, Feedback & Community (Zero Background Telemetry)',
+    actionsHtml: renderBadge(`Terms ${TERMS_VERSION}`, terms.accepted ? 'ok' : 'warn'),
+    bodyHtml: [
+      '<p class="sov-metric-sub">Sovereign Accounting makes zero background network calls. Use the button below only when you want to check npm for a newer release.</p>',
+      '<div class="sov-row sov-mb-sm">',
+      '<button type="button" class="sov-btn" data-testid="btn-check-updates" data-action="check-updates">Check for Updates</button>',
+      `<a class="sov-btn sov-btn-primary" data-testid="link-star-github" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">★ Star on GitHub</a>`,
+      '</div>',
+      '<div id="sov-update-status" data-testid="update-status" class="sov-metric-sub sov-mb-sm" role="status"></div>',
+      '<div data-testid="feedback-panel" class="sov-stack-sm">',
+      '<select id="sov-feedback-kind" data-testid="feedback-kind" class="sov-select"><option value="bug">Bug Report</option><option value="feature">Feature Request</option><option value="general">General Feedback</option></select>',
+      '<input id="sov-feedback-title" data-testid="feedback-title" class="sov-input" placeholder="Short summary (paths & secrets are redacted locally)"/>',
+      '<button type="button" class="sov-btn" data-testid="btn-preview-feedback" data-action="preview-feedback">Prepare Redacted Feedback Bundle</button>',
+      '<div id="sov-feedback-status" data-testid="feedback-status" class="sov-metric-sub" role="status"></div>',
+      '</div>',
+    ].join(''),
+  });
+}
+
+/** Renders the blocking First-Run / Re-Acceptance Terms of Use Clickwrap Modal when required. */
+export function renderTermsModalHtml(session: UiWorkspaceSession): string {
+  const status = checkTermsStatus(session.dataDir);
+  if (status.accepted) return '';
+  const reasonLabel =
+    status.reason === 'terms-hash-changed'
+      ? 'Terms of Use have changed since your last acceptance — please review and re-accept.'
+      : `Review and accept the ${TERMS_ENTITY} Terms of Use (${TERMS_VERSION}) to unlock your local workspace.`;
+
+  return [
+    '<div id="sov-terms-modal" data-testid="terms-modal" class="sov-terms-backdrop">',
+    '<div class="sov-card sov-terms-dialog">',
+    `<h2 class="sov-h2">Terms of Use — ${escapeHtml(TERMS_ENTITY)} (${escapeHtml(TERMS_VERSION)})</h2>`,
+    `<p class="sov-metric-sub">${escapeHtml(reasonLabel)}</p>`,
+    `<pre class="sov-terms-pre">${escapeHtml(BUNDLED_TERMS_TEXT)}</pre>`,
+    '<div class="sov-stack-sm sov-mt-sm">',
+    '<input id="sov-terms-name" data-testid="terms-accepted-by" class="sov-input" placeholder="Your Full Name or CPA Name" value="Local User"/>',
+    '<input id="sov-terms-firm" data-testid="terms-firm-name" class="sov-input" placeholder="Firm / Business Name (optional)"/>',
+    '<label class="sov-row"><input id="sov-terms-agree" data-testid="terms-accept-checkbox" type="checkbox"/> <span>I have read and agree to the Terms of Use, $0 liability cap, and verification responsibility.</span></label>',
+    '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-accept-terms" data-action="accept-terms">Accept Terms &amp; Continue</button>',
+    '<div id="sov-terms-status" data-testid="terms-status" class="sov-metric-sub" role="status"></div>',
+    '</div></div></div>',
+  ].join('');
+}
+
+/** Renders the optional Tool-Driving AI Chat Drawer (100% deterministic offline by default). */
+export function renderAiChatDrawerHtml(): string {
+  return renderModalDrawer({
+    id: 'sov-ai-drawer',
+    title: 'Assistant Drawer (Deterministic Local Tools)',
+    bodyHtml: [
+      '<p class="sov-metric-sub">Ask about ledger status, net income, or enabled modules. Runs 100% locally and deterministically unless you explicitly opt into Ollama/BYOK in Settings.</p>',
+      '<div class="sov-row">',
+      '<input id="sov-ai-chat-input" data-testid="ai-chat-input" class="sov-input sov-flex-1" placeholder="e.g. Show net income or list modules"/>',
+      '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-ai-chat-send" data-action="ai-chat-send">Run</button>',
+      '</div>',
+      '<div id="sov-ai-chat-output" data-testid="ai-chat-output" class="sov-metric-sub sov-mt-sm" role="status"></div>',
+    ].join(''),
+  });
+}
+
+/** Renders the Backup & Settings screen (including portable bundle + view density controls). */
+export function renderSettingsScreen(session: UiWorkspaceSession): string {
+  const densityCard = renderCard({
+    title: 'Workspace Mode & View Density',
+    bodyHtml: [
+      `<p class="sov-metric-sub">Current entity tier: <strong>${escapeHtml(session.activeTier)}</strong> | Active view density: <strong>${escapeHtml(session.viewDensity)}</strong></p>`,
+      '<p class="sov-metric-sub">Switch between Guided (plain-English helpers), Standard (clean QuickBooks-style), and CPA (full firm workstation) anytime from the top bar.</p>',
+      '<div class="sov-row">',
+      '<a class="sov-btn" data-testid="btn-new-books" href="/setup">Create New Books</a>',
+      '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-settings-bundle" data-action="create-bundle">Create Local Backup Bundle</button>',
+      '</div>',
+      '<div id="sov-bundle-status" data-testid="bundle-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
+    ].join(''),
+  });
+  return ['<div><h1 class="sov-h1">Backup &amp; Settings</h1></div>', densityCard, renderAiSettingsCard(session), renderUpdatesAndFeedbackCard(session)].join('\n');
+}
