@@ -11,7 +11,7 @@ import { Books } from '../core/books.ts';
 import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
 import { STAR_LINKS_HELP } from './cliStarLinks.ts';
-import { COMMANDS, ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
+import { COMMANDS, ROUND5_NO_BOOKS, ROUND6_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
 import { uiNoBooksCommand } from './uiCli.ts';
 import {
@@ -153,6 +153,12 @@ const OPTIONS = {
   downstream: { type: 'string' },
   'expires-at': { type: 'string' },
   revoke: { type: 'boolean', default: false },
+  tier: { type: 'string' },
+  assigned: { type: 'string' },
+  seat: { type: 'string' },
+  request: { type: 'string' },
+  decision: { type: 'string' },
+  scope: { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -342,6 +348,7 @@ const NO_BOOKS_COMMANDS: ReadonlyMap<string, NoBooksHandler> = new Map<string, N
   ['ingest', ingestNoBooksCommand],
   ['suite-status', suiteStatusNoBooksCommand],
   ...ROUND5_NO_BOOKS,
+  ...ROUND6_NO_BOOKS,
 ]);
 
 async function runCommand(req: ResolvedCommand): Promise<number> {

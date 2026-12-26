@@ -7,6 +7,7 @@ import { Books } from '../core/books.ts';
 import type { EngagementSummary } from '../firm/portfolio.ts';
 import { loadModuleRegistryState } from '../modules/index.ts';
 import { listCoaTemplates, type WorkspaceTier } from '../templates/coa-templates.ts';
+import type { PopoutRouteParams } from '../workspace/index.ts';
 import { buildClientAppJs } from './client-app.ts';
 import {
   SOVEREIGN_SHORTCUTS,
@@ -14,7 +15,6 @@ import {
   renderAppShell,
   renderBadge,
   renderLeftNav,
-  renderModalDrawer,
   renderShortcutBar,
   renderTopBar,
   renderWizardStep,
@@ -29,7 +29,10 @@ import {
   renderHomeScreen,
   renderIngestionScreen,
   renderModulesScreen,
+  renderEnhancedCommandPaletteDrawer,
   renderOnboardingScreen,
+  renderOwnerAclDrawer,
+  renderPopoutBanner,
   renderTermsModalHtml,
   renderReconcileScreen,
   renderReportsScreen,
@@ -186,24 +189,6 @@ function renderDefaultMainHtml(session: UiWorkspaceSession, route: UiRouteId): {
   }
 }
 
-function renderCommandPaletteDrawer(): string {
-  return renderModalDrawer({
-    id: 'sov-cmd-drawer',
-    title: 'Quick Jump',
-    bodyHtml: [
-      '<input id="sov-cmd-input" data-testid="cmd-palette-input" class="sov-input sov-full sov-mb-sm" placeholder="Jump to Home, Transactions, Reconcile, Reports, Firm Binder..."/>',
-      '<div class="sov-stack-sm">',
-      '<a class="sov-btn" data-testid="cmd-link-home" href="/">Home</a>',
-      '<a class="sov-btn" data-testid="cmd-link-transactions" href="/transactions">Transactions</a>',
-      '<a class="sov-btn" data-testid="cmd-link-reconcile" href="/reconcile">Reconcile</a>',
-      '<a class="sov-btn" data-testid="cmd-link-arap" href="/arap">Invoices &amp; Bills</a>',
-      '<a class="sov-btn" data-testid="cmd-link-reports" href="/reports">Reports &amp; Tax Packet</a>',
-      '<a class="sov-btn" data-testid="cmd-link-firm" href="/firm">Firm Binder</a>',
-      '</div>',
-    ].join(''),
-  });
-}
-
 function buildTopBarContextSlots(session: UiWorkspaceSession, clients: readonly EngagementSummary[]): { readonly leftHtml: string; readonly aiBtn: string } {
   const ctxState = session.contextBus.getState();
   const modState = loadModuleRegistryState(session.dataDir).enabled;
@@ -221,7 +206,7 @@ export function renderWorkspaceShellPage(
   session: UiWorkspaceSession,
   route: UiRouteId,
   csrfToken: string,
-  options: { readonly customMainHtml?: string; readonly debugEnabled?: boolean } = {},
+  options: { readonly customMainHtml?: string; readonly debugEnabled?: boolean; readonly popout?: PopoutRouteParams } = {},
 ): string {
   const clients = listWorkspaceClients(session.rootDir);
   const rendered =
@@ -232,6 +217,7 @@ export function renderWorkspaceShellPage(
   const rightButtons = [
     topCtx.aiBtn,
     renderDensitySelect(session.viewDensity),
+    '<button type="button" class="sov-btn" data-open-drawer="sov-acl-drawer" data-testid="btn-acl-drawer">Permissions</button>',
     '<button type="button" class="sov-btn" data-open-drawer="sov-cmd-drawer" data-testid="btn-command-palette">Search (Ctrl+K)</button>',
     '<a class="sov-btn sov-btn-primary" href="/setup" data-testid="btn-new-books">+ New Books</a>',
     '<button type="button" id="sov-theme-toggle" data-testid="btn-theme-toggle" class="sov-btn">Theme</button>',
@@ -247,9 +233,9 @@ export function renderWorkspaceShellPage(
       leftSlotHtml: topCtx.leftHtml,
       rightSlotHtml: rightButtons,
     }),
-    leftNavHtml: renderLeftNav(buildNavItems(route, session.activeTier, session.viewDensity, rendered.openProposals)),
-    mainHtml: `${renderTermsModalHtml(session)}${rendered.mainHtml}`,
-    drawerHtml: `${renderCommandPaletteDrawer()}${renderAiChatDrawerHtml()}`,
+    leftNavHtml: options.popout?.popout === true ? '' : renderLeftNav(buildNavItems(route, session.activeTier, session.viewDensity, rendered.openProposals)),
+    mainHtml: `${renderTermsModalHtml(session)}${options.popout ? renderPopoutBanner(options.popout) : ''}${rendered.mainHtml}`,
+    drawerHtml: `${renderEnhancedCommandPaletteDrawer()}${renderOwnerAclDrawer(session)}${renderAiChatDrawerHtml()}`,
     shortcutBarHtml: session.viewDensity === 'cpa' ? renderShortcutBar(SOVEREIGN_SHORTCUTS) : '',
   });
   return options.debugEnabled === true ? doc.replace('</head>', '<meta name="sov-debug" content="1"/></head>') : doc;

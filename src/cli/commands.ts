@@ -8,6 +8,7 @@ import { citeDetail, intakeCommand, proposalsList } from './intake-commands.ts';
 import { arg, intArg, money, need, opt, print, table, type Ctx } from './context.ts';
 import { exportCommand } from './export-commands.ts';
 import { EXTENDED_COMMANDS } from './extendedCli.ts';
+import { binderExportCommand, ROUND6_NO_BOOKS } from './round6Cli.ts';
 
 function proposalText(p: Proposal): string {
   const e = p.entry;
@@ -188,7 +189,14 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   gl,
   export: exportCommand,
   verify,
+  'binder export': binderExportCommand,
+  'acl set': () => 0,
+  'acl request': () => 0,
+  'acl decide': () => 0,
+  'acl alerts': () => 0,
+  'workspace resolve': () => 0,
   ...EXTENDED_COMMANDS,
 };
 
 export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './extendedCli.ts';
+export { ROUND6_NO_BOOKS };

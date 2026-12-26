@@ -19,6 +19,7 @@ import {
 } from '../suite/index.ts';
 import type { UiDebugLogger } from './debug-log.ts';
 import { handleOnboardingHelpApiRoute } from './api-onboarding-help.ts';
+import { handleRound6ApiRoute } from './api-round6.ts';
 import { handleSigningApiRoute } from './api-signing.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
@@ -261,5 +262,6 @@ export async function handleSuiteApiRoute(
     return true;
   }
   if (await handleSigningApiRoute(session, req, res, route.pathname)) return true;
+  if (await handleRound6ApiRoute(session, req, res, route)) return true;
   return handleOnboardingHelpApiRoute(session, req, res, route);
 }

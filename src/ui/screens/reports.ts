@@ -14,6 +14,7 @@ import { escapeHtml, renderCard, renderDataTable, renderSplitPane } from '../des
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderMultiBookCard } from './multibook-card.ts';
 import { loadModuleRegistryState } from '../../modules/index.ts';
+import { renderRound6ReportsCards } from './round6-drawers.ts';
 import { renderSchedulesCard } from './schedules-card.ts';
 
 function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): string {
@@ -98,6 +99,7 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
   const sections = [
     `<div><h1 class="sov-h1">Reports &amp; Tax Packet</h1>${subtitle}</div>`,
     renderExportBar(session.viewDensity === 'cpa'),
+    renderRound6ReportsCards(session),
     renderSplitPane(pnlCard, bsCard),
     drillPanel,
   ];
