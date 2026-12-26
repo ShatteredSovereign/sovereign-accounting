@@ -116,6 +116,7 @@ export function buildThemeCssVars(): string {
   return [
     `:root { --sov-font-sans: ${SOVEREIGN_TYPOGRAPHY.fontSans}; --sov-font-mono: ${SOVEREIGN_TYPOGRAPHY.fontMono}; ${tokenBlock(SOVEREIGN_LIGHT_TOKENS)} }`,
     `[data-theme="dark"] { ${tokenBlock(SOVEREIGN_DARK_TOKENS)} }`,
+    TERMS_MODAL_CSS,
   ].join('\n');
 }
 
@@ -191,6 +192,13 @@ html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var
 `;
 
 /** Returns the complete offline Sovereign UI CSS string (theme vars + components + print). */
+const TERMS_MODAL_CSS =
+  '.sov-terms-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;}' +
+  '.sov-terms-dialog{max-width:680px;width:100%;max-height:90vh;overflow:auto;}' +
+  '.sov-terms-pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;padding:12px;border:1px solid var(--sov-border);border-radius:6px;}' +
+  '.sov-flex-1{flex:1;}';
+
+/** Builds the complete zero-dependency Sovereign UI Design System stylesheet. */
 export function buildDesignSystemCss(): string {
   return `${buildThemeCssVars()}\n${CORE_CSS.trim()}\n`;
 }

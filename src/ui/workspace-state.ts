@@ -7,6 +7,9 @@ import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { Books, type SubledgerDoc, type VendorProfile } from '../core/index.ts';
 import { kgPathsForBooks, ClientKnowledgeGraph } from '../kg/index.ts';
+import type { PreFilingAttestation } from '../compliance/index.ts';
+import { resolveUserDataDir } from '../ingestion/index.ts';
+import { SuiteContextBus } from '../modules/index.ts';
 import type { BinderDocumentInput } from '../suite/binder-rag.ts';
 import { fail } from '../core/errors.ts';
 import { discoverPracticePortfolio, type EngagementSummary } from '../firm/portfolio.ts';
@@ -27,6 +30,10 @@ export interface UiChecklistSignoffRecord {
 /** Mutable in-memory UI workspace session bound to a verified local root folder. */
 export interface UiWorkspaceSession {
   readonly rootDir: string;
+  readonly dataDir: string;
+  readonly contextBus: SuiteContextBus;
+  activeFirmToken: string | null;
+  lastAttestation: PreFilingAttestation | null;
   activeBooksPath: string | null;
   activeTier: WorkspaceTier;
   viewDensity: UiViewDensity;
@@ -96,21 +103,32 @@ export function listWorkspaceClients(rootDir: string): readonly EngagementSummar
   return clients;
 }
 
-/** Creates an initial UI workspace session for the given root folder and optional direct books path. */
-export function createWorkspaceSession(rootDir: string, booksPath?: string): UiWorkspaceSession {
-  const realRoot = assertSafeRootDir(rootDir);
-  let activeBooksPath: string | null = null;
+function resolveInitialBooksPath(realRoot: string, booksPath?: string): string | null {
   if (booksPath !== undefined) {
     const abs = resolve(booksPath);
     if (existsSync(abs) && lstatSync(abs).isSymbolicLink()) fail('NOT_ALLOWED', `refusing symlink books path: ${abs}`);
-    if (existsSync(abs)) activeBooksPath = realpathSync(abs);
+    if (existsSync(abs)) return realpathSync(abs);
   }
-  if (activeBooksPath === null) {
-    const clients = listWorkspaceClients(realRoot);
-    activeBooksPath = clients[0]?.booksPath ?? null;
-  }
+  return listWorkspaceClients(realRoot)[0]?.booksPath ?? null;
+}
+
+/** Creates an initial UI workspace session for the given root folder and optional direct books path. */
+export function createWorkspaceSession(rootDir: string, booksPath?: string, dataDir?: string): UiWorkspaceSession {
+  const realRoot = assertSafeRootDir(rootDir);
+  const activeBooksPath = resolveInitialBooksPath(realRoot, booksPath);
+  const resolvedDataDir = resolveUserDataDir(dataDir, realRoot);
+  const initialClient = listWorkspaceClients(realRoot).find((c) => c.booksPath === activeBooksPath);
+  const contextBus = new SuiteContextBus({
+    activeCompanyId: initialClient?.client ?? null,
+    activeCompanyName: initialClient?.name ?? 'No Company Selected',
+    activeBooksPath,
+  });
   return {
     rootDir: realRoot,
+    dataDir: resolvedDataDir,
+    contextBus,
+    activeFirmToken: null,
+    lastAttestation: null,
     activeBooksPath,
     activeTier: 'business',
     viewDensity: 'standard',
@@ -179,6 +197,7 @@ export function runGuidedSetup(
     const applied = applyCoaTemplate(books, input.templateId as CoaTemplateId, handle);
     session.activeBooksPath = booksPath;
     session.activeTier = input.tier as WorkspaceTier;
+    session.contextBus.update({ activeCompanyId: slug, activeCompanyName: trimmedName, activeBooksPath: booksPath });
     session.viewDensity = defaultDensityForTier(session.activeTier);
     return { booksPath, booksName: trimmedName, addedAccounts: applied.added.length };
   } finally {
@@ -193,5 +212,6 @@ export function switchActiveClient(session: UiWorkspaceSession, clientId: string
   if (found === undefined) fail('NOT_FOUND', `client workspace not found: "${clientId}"`);
   session.activeBooksPath = found.booksPath;
   session.binderDocs = hydrateBinderDocsFromKg(found.booksPath);
+  session.contextBus.update({ activeCompanyId: found.client, activeCompanyName: found.name, activeBooksPath: found.booksPath });
   return found;
 }

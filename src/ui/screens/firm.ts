@@ -20,6 +20,7 @@ import { renderAssuranceCard } from './assurance-card.ts';
 import { renderCostingCard } from './costing-card.ts';
 import { renderMigrationsCard } from './migrations-card.ts';
 import { renderPayrollCard } from './payroll-card.ts';
+import { loadModuleRegistryState } from '../../modules/index.ts';
 import { renderKnowledgeGraphCard } from './kg-card.ts';
 
 function buildLiveChecklistBinder(session: UiWorkspaceSession, books: Books): ChecklistBinder {
@@ -161,9 +162,26 @@ function renderBundleCard(): string {
   });
 }
 
+function renderOptionalFirmCards(
+  session: UiWorkspaceSession,
+  books: Books,
+  modState: Readonly<Record<string, boolean>>,
+): string[] {
+  const cards: string[] = [];
+  if (session.viewDensity !== 'guided') {
+    if (modState['time-billing']) cards.push(renderCostingCard(session));
+    if (modState['local-payroll']) cards.push(renderPayrollCard(session.activeBooksPath));
+    cards.push(renderMigrationsCard());
+  }
+  if (session.viewDensity === 'cpa') cards.push(renderAssuranceCard(session, books));
+  if (modState['tax-export']) cards.push(renderTaxBridgeCard());
+  return cards;
+}
+
 /** Renders the live Firm Binder screen (Proforma/SALY, Organizer, Checklists, and Audit Bundle). */
 export function renderFirmScreen(session: UiWorkspaceSession, books: Books): string {
-  const year = new Date().getUTCFullYear();
+  const year = session.contextBus.getState().taxYear;
+  const modState = loadModuleRegistryState(session.dataDir).enabled;
   const binder = buildLiveChecklistBinder(session, books);
   const proforma = buildCurrentProforma(session, books, year);
   const entityOptions = listChecklistEntityTypes()
@@ -180,30 +198,10 @@ export function renderFirmScreen(session: UiWorkspaceSession, books: Books): str
     renderBundleCard(),
     renderBinderSearchCard(),
     renderKnowledgeGraphCard(session, books),
-    ...(session.viewDensity !== 'guided' ? [renderCostingCard(session),
-    renderPayrollCard(session.activeBooksPath),
-    renderMigrationsCard()] : []),
-    ...(session.viewDensity === 'cpa' ? [renderAssuranceCard(session, books)] : []),
-    renderTaxBridgeCard(),
+    ...renderOptionalFirmCards(session, books, modState),
     checklistCard,
     renderSalyCard(proforma, books, year),
     renderOrganizerCard(proforma, year),
   ].join('\n');
 }
 
-/** Renders the Backup & Settings screen (including portable bundle + view density controls). */
-export function renderSettingsScreen(session: UiWorkspaceSession): string {
-  const densityCard = renderCard({
-    title: 'Workspace Mode & View Density',
-    bodyHtml: [
-      `<p class="sov-metric-sub">Current entity tier: <strong>${escapeHtml(session.activeTier)}</strong> | Active view density: <strong>${escapeHtml(session.viewDensity)}</strong></p>`,
-      '<p class="sov-metric-sub">Switch between Guided (plain-English helpers), Standard (clean QuickBooks-style), and CPA (full firm workstation) anytime from the top bar.</p>',
-      '<div class="sov-row">',
-      '<a class="sov-btn" data-testid="btn-new-books" href="/setup">Create New Books</a>',
-      '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-settings-bundle" data-action="create-bundle">Create Local Backup Bundle</button>',
-      '</div>',
-      '<div id="sov-bundle-status" data-testid="bundle-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
-    ].join(''),
-  });
-  return ['<div><h1 class="sov-h1">Backup &amp; Settings</h1></div>', densityCard].join('\n');
-}

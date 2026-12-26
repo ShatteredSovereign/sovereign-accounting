@@ -5,6 +5,7 @@
  */
 import { Books } from '../core/books.ts';
 import type { EngagementSummary } from '../firm/portfolio.ts';
+import { loadModuleRegistryState } from '../modules/index.ts';
 import { listCoaTemplates, type WorkspaceTier } from '../templates/coa-templates.ts';
 import { buildClientAppJs } from './client-app.ts';
 import {
@@ -21,8 +22,13 @@ import {
 } from './design-system/index.ts';
 import {
   renderArapScreen,
+  renderAiChatDrawerHtml,
   renderFirmScreen,
+  renderFirmServerScreen,
   renderHomeScreen,
+  renderIngestionScreen,
+  renderModulesScreen,
+  renderTermsModalHtml,
   renderReconcileScreen,
   renderReportsScreen,
   renderSettingsScreen,
@@ -33,7 +39,7 @@ import { listWorkspaceClients, type UiViewDensity, type UiWorkspaceSession } fro
 export { buildClientAppJs };
 
 /** Supported UI workspace routes. */
-export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'settings';
+export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'settings' | 'modules' | 'firm-server' | 'ingestion';
 
 function buildNavItems(
   active: UiRouteId,
@@ -67,13 +73,12 @@ function buildNavItems(
   if (tier === 'firm' || density === 'cpa') {
     items.push({ id: 'firm', label: 'Firm Binder', href: '/firm', active: active === 'firm', group: 'Reporting' });
   }
-  items.push({
-    id: 'settings',
-    label: 'Backup & Settings',
-    href: '/settings',
-    active: active === 'settings',
-    group: 'System',
-  });
+  items.push(
+    { id: 'modules', label: 'Modules & Add-Ons', href: '/modules', active: active === 'modules', group: 'System' },
+    { id: 'firm-server', label: 'Firm Server & Access', href: '/firm-server', active: active === 'firm-server', group: 'System' },
+    { id: 'ingestion', label: 'Legacy Ingestion', href: '/ingestion', active: active === 'ingestion', group: 'System' },
+    { id: 'settings', label: 'Backup & Settings', href: '/settings', active: active === 'settings', group: 'System' },
+  );
   return items;
 }
 
@@ -151,7 +156,16 @@ function renderScreenForRoute(session: UiWorkspaceSession, route: UiRouteId, boo
   }
 }
 
+function renderSystemRouteHtml(session: UiWorkspaceSession, route: UiRouteId): string | null {
+  if (route === 'modules') return renderModulesScreen(session);
+  if (route === 'firm-server') return renderFirmServerScreen(session);
+  if (route === 'ingestion') return renderIngestionScreen(session);
+  return null;
+}
+
 function renderDefaultMainHtml(session: UiWorkspaceSession, route: UiRouteId): { readonly mainHtml: string; readonly openProposals: number } {
+  const sysHtml = renderSystemRouteHtml(session, route);
+  if (sysHtml !== null) return { mainHtml: sysHtml, openProposals: 0 };
   if (route === 'setup' || session.activeBooksPath === null) {
     return { mainHtml: renderSetupWizardHtml(), openProposals: 0 };
   }
@@ -184,6 +198,18 @@ function renderCommandPaletteDrawer(): string {
   });
 }
 
+function buildTopBarContextSlots(session: UiWorkspaceSession, clients: readonly EngagementSummary[]): { readonly leftHtml: string; readonly aiBtn: string } {
+  const ctxState = session.contextBus.getState();
+  const modState = loadModuleRegistryState(session.dataDir).enabled;
+  const tierBadge = renderBadge(session.activeTier.toUpperCase(), 'accent');
+  const seatBadge = `<span data-testid="ctx-seat-badge">${renderBadge(`${ctxState.activeSeatName} · ${ctxState.activeSeatRole}`, 'neutral')}</span>`;
+  const yearOpts = [2026, 2025, 2024, 2023, 2022].map((y) => `<option value="${y}"${ctxState.taxYear === y ? ' selected' : ''}>TY ${y}</option>`).join('');
+  const taxYearHtml = `<select id="sov-tax-year" data-testid="ctx-tax-year-select" class="sov-select" aria-label="Active tax year">${yearOpts}</select>`;
+  const leftHtml = `${tierBadge}${renderClientSwitcher(clients, session.activeBooksPath)}${taxYearHtml}${seatBadge}`;
+  const aiBtn = modState['ai-assistant'] ? '<button type="button" class="sov-btn" data-open-drawer="sov-ai-drawer" data-testid="btn-ai-drawer">AI Drawer</button>' : '';
+  return { leftHtml, aiBtn };
+}
+
 /** Renders the complete HTML workspace page for the active route. */
 export function renderWorkspaceShellPage(
   session: UiWorkspaceSession,
@@ -196,9 +222,9 @@ export function renderWorkspaceShellPage(
     options.customMainHtml === undefined
       ? renderDefaultMainHtml(session, route)
       : { mainHtml: options.customMainHtml, openProposals: 0 };
-  const tierBadge = renderBadge(session.activeTier.toUpperCase(), 'accent');
-  const switcherHtml = renderClientSwitcher(clients, session.activeBooksPath);
+  const topCtx = buildTopBarContextSlots(session, clients);
   const rightButtons = [
+    topCtx.aiBtn,
     renderDensitySelect(session.viewDensity),
     '<button type="button" class="sov-btn" data-open-drawer="sov-cmd-drawer" data-testid="btn-command-palette">Search (Ctrl+K)</button>',
     '<a class="sov-btn sov-btn-primary" href="/setup" data-testid="btn-new-books">+ New Books</a>',
@@ -212,12 +238,12 @@ export function renderWorkspaceShellPage(
     csrfToken,
     topBarHtml: renderTopBar({
       productTitle: 'Sovereign Accounting',
-      leftSlotHtml: `${tierBadge}${switcherHtml}`,
+      leftSlotHtml: topCtx.leftHtml,
       rightSlotHtml: rightButtons,
     }),
     leftNavHtml: renderLeftNav(buildNavItems(route, session.activeTier, session.viewDensity, rendered.openProposals)),
-    mainHtml: rendered.mainHtml,
-    drawerHtml: renderCommandPaletteDrawer(),
+    mainHtml: `${renderTermsModalHtml(session)}${rendered.mainHtml}`,
+    drawerHtml: `${renderCommandPaletteDrawer()}${renderAiChatDrawerHtml()}`,
     shortcutBarHtml: session.viewDensity === 'cpa' ? renderShortcutBar(SOVEREIGN_SHORTCUTS) : '',
   });
   return options.debugEnabled === true ? doc.replace('</head>', '<meta name="sov-debug" content="1"/></head>') : doc;
