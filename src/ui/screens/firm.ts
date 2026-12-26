@@ -18,6 +18,8 @@ import { escapeHtml, renderCard, renderChecklistItem, renderDataTable } from '..
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderAssuranceCard } from './assurance-card.ts';
 import { renderCostingCard } from './costing-card.ts';
+import { renderMigrationsCard } from './migrations-card.ts';
+import { renderPayrollCard } from './payroll-card.ts';
 import { renderKnowledgeGraphCard } from './kg-card.ts';
 
 function buildLiveChecklistBinder(session: UiWorkspaceSession, books: Books): ChecklistBinder {
@@ -178,7 +180,9 @@ export function renderFirmScreen(session: UiWorkspaceSession, books: Books): str
     renderBundleCard(),
     renderBinderSearchCard(),
     renderKnowledgeGraphCard(session, books),
-    ...(session.viewDensity !== 'guided' ? [renderCostingCard(session)] : []),
+    ...(session.viewDensity !== 'guided' ? [renderCostingCard(session),
+    renderPayrollCard(session.activeBooksPath),
+    renderMigrationsCard()] : []),
     ...(session.viewDensity === 'cpa' ? [renderAssuranceCard(session, books)] : []),
     renderTaxBridgeCard(),
     checklistCard,

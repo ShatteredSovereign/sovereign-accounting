@@ -5,7 +5,7 @@ shared across public `sovereign-*` open-source applications (starting with `sove
 and future sibling `sovereign-tax-prep`).
 
 ## Brand Identity & Palette
-- **Emblem**: Minimal, crisp geometric **Sovereign Crown** inline SVG in restrained antique gold.
+- **Emblem**: Minimal, crisp geometric **4-pointed Sovereign Crown** inline SVG in restrained antique gold.
 - **Tone**: Clean, understated, professional finance workstation — zero neon glow, zero heavy
   glassmorphism, zero theatrical animations.
 - **Dark Theme (Obsidian & Deep Purple)**:

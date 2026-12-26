@@ -11,7 +11,7 @@ independence from any private software.
 ## Decision
 1. Build a domain-agnostic design system under `src/ui/design-system/` exported via
    `sovereign-accounting/ui-kit`.
-2. Author a crisp, minimal geometric **Sovereign Crown** inline SVG emblem and a restrained
+2. Author a crisp, crisp geometric **4-pointed Sovereign Crown** inline SVG emblem (two shorter outer points, two taller inner points, each topped with a gold orb, a centered floating gold teardrop/orb above the middle V, and a structured gold base band with 3 evenly spaced gold dots) and a restrained
    Sovereign palette (deep purples, blacks/obsidians, muted golds, and balanced greens) across
    both Light ledger and Dark obsidian themes.
 3. Enforce strict architectural isolation: `src/ui/design-system/` imports nothing from

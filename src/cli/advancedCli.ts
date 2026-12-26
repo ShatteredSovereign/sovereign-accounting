@@ -17,6 +17,16 @@ import {
   sumReportCommand,
 } from './multibookCli.ts';
 import {
+  migrateImportCommand,
+  migratePreviewCommand,
+  payrollAddWorkerCommand,
+  payrollListWorkersCommand,
+  payrollPostCommand,
+  payrollRunCommand,
+  payrollStubCommand,
+  payrollWorksheetCommand,
+} from './payrollMigrationsCli.ts';
+import {
   costingSummaryCommand,
   importTimeBillingCommand,
   scheduleLoanCommand,
@@ -44,4 +54,12 @@ export const ADVANCED_COMMANDS: Record<string, AdvancedCliHandler> = {
   'schedule-scorp': scheduleScorpCommand,
   'costing-summary': costingSummaryCommand,
   'import-time-billing': importTimeBillingCommand,
+  'payroll add-worker': payrollAddWorkerCommand,
+  'payroll list-workers': payrollListWorkersCommand,
+  'payroll run': payrollRunCommand,
+  'payroll post': payrollPostCommand,
+  'payroll stub': payrollStubCommand,
+  'payroll worksheet': payrollWorksheetCommand,
+  'migrate preview': migratePreviewCommand,
+  'migrate import': migrateImportCommand,
 };
