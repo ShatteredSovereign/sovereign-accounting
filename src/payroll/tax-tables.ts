@@ -3,6 +3,7 @@
  * FICA wage-base caps, Additional Medicare threshold, and FUTA/SUTA defaults.
  */
 import { fail } from '../core/errors.ts';
+import { FORM_1099_THRESHOLD_CENTS_TY2026 } from '../core/form-1099.ts';
 import type { FilingStatus, PayFrequency, PayrollTaxYear } from './types.ts';
 
 /** One annual percentage-method tax bracket (IRS Pub 15-T). */
@@ -40,11 +41,16 @@ export interface TaxTableOverride {
 export const DEFAULT_SUTA_RATE_BPS = 270;
 /** Default SUTA wage base in cents ($7,000.00). */
 export const DEFAULT_SUTA_WAGE_BASE_CENTS = 700_000n;
-/** Annual 1099-NEC reporting threshold ($600.00). */
+/** Annual 1099-NEC reporting threshold for tax years through 2025 ($600.00). */
 export const FORM_1099_NEC_THRESHOLD_CENTS = 60_000n;
 
 const TAX_YEAR_2025: PayrollTaxYear = 2025;
 const TAX_YEAR_2026: PayrollTaxYear = 2026;
+
+/** 1099-NEC filing threshold in cents for a payroll tax year (TY 2026+: $2,000.00). */
+export function form1099NecThresholdCents(taxYear: PayrollTaxYear): bigint {
+  return taxYear === TAX_YEAR_2026 ? FORM_1099_THRESHOLD_CENTS_TY2026 : FORM_1099_NEC_THRESHOLD_CENTS;
+}
 const SS_RATE_BPS = 620n;
 const MEDICARE_RATE_BPS = 145n;
 const ADDL_MEDICARE_RATE_BPS = 90n;

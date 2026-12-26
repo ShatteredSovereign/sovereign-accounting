@@ -8,7 +8,7 @@ import { citeDetail, intakeCommand, proposalsList } from './intake-commands.ts';
 import { arg, intArg, money, need, opt, print, table, type Ctx } from './context.ts';
 import { exportCommand } from './export-commands.ts';
 import { EXTENDED_COMMANDS } from './extendedCli.ts';
-import { binderExportCommand, EXCHANGE_USAGE, ROUND6_NO_BOOKS } from './round6Cli.ts';
+import { binderExportCommand, EXCHANGE_USAGE, lockCommand, ROUND6_NO_BOOKS } from './round6Cli.ts';
 
 function proposalText(p: Proposal): string {
   const e = p.entry;
@@ -188,6 +188,8 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   tb,
   gl,
   export: exportCommand,
+  lock: lockCommand,
+  'lock status': lockCommand,
   verify,
   'binder export': binderExportCommand,
   'acl set': () => 0,

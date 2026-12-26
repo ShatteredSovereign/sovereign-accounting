@@ -15,7 +15,8 @@ import { sha256, toHex } from './hash.ts';
 // The P0 list is frozen: migration 1's SQL (and so its recorded hash) is generated from it.
 const P0_DOMAIN_TABLES = ['actors', 'accounts', 'source_docs', 'proposals', 'cites', 'signoffs', 'entries', 'lines'] as const;
 const P1_DOMAIN_TABLES = ['extractions'] as const;
-export const DOMAIN_TABLES = [...P0_DOMAIN_TABLES, ...P1_DOMAIN_TABLES] as const;
+const P2_DOMAIN_TABLES = ['period_lock_events'] as const;
+export const DOMAIN_TABLES = [...P0_DOMAIN_TABLES, ...P1_DOMAIN_TABLES, ...P2_DOMAIN_TABLES] as const;
 export type DomainTable = (typeof DOMAIN_TABLES)[number];
 
 /** Primary key columns per table, used to order rows when the journal is replayed and compared. */
@@ -29,6 +30,7 @@ export const PRIMARY_KEYS: Record<DomainTable, readonly string[]> = {
   entries: ['id'],
   lines: ['entry_id', 'line_no'],
   extractions: ['id'],
+  period_lock_events: ['id'],
 };
 
 const P0_TABLES = `
@@ -210,6 +212,25 @@ CREATE INDEX extractions_by_source ON extractions(source_doc_id);
 
 const P1_SQL = P1_TABLES + P1_DOMAIN_TABLES.map(appendOnlyTriggers).join('') + P1_DOMAIN_TABLES.map(sameTransactionTrigger).join('') + '\n';
 
+/**
+ * Period / prior-year hard locks. Each close or reopen is an append-only row written with
+ * its journal event, so verify can replay the lock history and refuse a books file whose
+ * lock table was edited behind the journal's back.
+ */
+const P2_TABLES = `
+CREATE TABLE period_lock_events(
+  id INTEGER PRIMARY KEY,
+  action TEXT NOT NULL CHECK (action IN ('close','reopen')),
+  through_date TEXT NOT NULL,
+  actor_id INTEGER NOT NULL REFERENCES actors(id),
+  reason TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq)
+) STRICT;
+`;
+
+const P2_SQL = P2_TABLES + P2_DOMAIN_TABLES.map(appendOnlyTriggers).join('') + P2_DOMAIN_TABLES.map(sameTransactionTrigger).join('') + '\n';
+
 /** Versioned SQLite schema migration applied once when opening or creating books. */
 export interface Migration {
   readonly id: number;
@@ -222,7 +243,11 @@ function migration(id: number, name: string, sql: string): Migration {
   return { id, name, sql, sha256: toHex(sha256(sql)) };
 }
 
-export const MIGRATIONS: readonly Migration[] = [migration(1, 'p0-bookkeeping-core', P0_SQL), migration(2, 'p1-intake-extractions', P1_SQL)];
+export const MIGRATIONS: readonly Migration[] = [
+  migration(1, 'p0-bookkeeping-core', P0_SQL),
+  migration(2, 'p1-intake-extractions', P1_SQL),
+  migration(3, 'p2-period-lock-events', P2_SQL),
+];
 
 /** The migrations table is created before any migration runs and is append-only like the rest. */
 export const BOOTSTRAP_SQL = `

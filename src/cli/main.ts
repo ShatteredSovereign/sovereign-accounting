@@ -86,6 +86,7 @@ const OPTIONS = {
   trivial: { type: 'string' },
   'prior-year': { type: 'string' },
   year: { type: 'string' },
+  through: { type: 'string' },
   'prior-re': { type: 'string' },
   'net-income': { type: 'string' },
   'data-dir': { type: 'string' },
@@ -200,6 +201,9 @@ Entries
   post <proposal-number> --as <human>    needs a human approver sign-off on that proposal
   reverse <entry-number> --date YYYY-MM-DD --as <handle> [--memo "..."]
                                          proposes an entry that undoes a posted one
+  lock [--year YYYY | --through YYYY-MM-DD] --as <human> --reason "..."
+                                         Prior-Year Hard Lock: close books through a fiscal year or cutoff
+  lock status                            show whether a period lock is in force
 
 Feedback
   feedback [--bug | --feature] [--title T --message M] [--error-file F] [--out F] [--no-open]

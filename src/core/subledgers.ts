@@ -4,6 +4,13 @@
  */
 import { fail } from './errors.ts';
 import { DEFAULT_1099_THRESHOLD_CENTS, type VendorPayment } from './financial-statements.ts';
+import {
+  backupWithholdingCentsFor,
+  corpExemptionApplies,
+  evaluate1099Filing,
+  type Form1099EntityType,
+  type Form1099PaymentCategory,
+} from './form-1099.ts';
 import { assertCents } from './money.ts';
 import { isoDate } from './validate.ts';
 
@@ -47,7 +54,7 @@ export interface VendorProfile {
   readonly vendorId: string;
   readonly name: string;
   readonly w9OnFile: boolean;
-  readonly entityType: 'individual' | 'llc-disregarded' | 'partnership' | 'c-corp' | 's-corp' | 'other';
+  readonly entityType: Form1099EntityType;
   readonly exclude1099: boolean;
   readonly excludeReason?: string;
 }
@@ -61,6 +68,9 @@ export interface Vendor1099ComplianceRow {
   readonly excluded: boolean;
   readonly excludeReason: string | null;
   readonly missingW9: boolean;
+  readonly corpExemptApplied: boolean;
+  readonly reportedAmountCents: bigint;
+  readonly backupWithholdingCents: bigint;
 }
 
 function daysPastDue(dueDate: string, asOfDate: string): number {
@@ -137,34 +147,86 @@ export function computeSubledgerAging(
  * Evaluate 1099-NEC compliance across vendors: honors explicit exclusions (e.g. C-Corp / S-Corp /
  * card processor payments) and flags reportable contractors missing a W-9 on file.
  */
-function sumReportablePayments(payments: readonly VendorPayment[]): Map<string, bigint> {
-  const totals = new Map<string, bigint>();
-  for (const p of payments) {
-    assertCents(p.amountCents, 'payment amountCents');
-    if (p.amountCents < 0n) fail('INVALID_INPUT', `negative payment for vendor "${p.vendorId}"`);
-    if (p.reportableCategory) {
-      totals.set(p.vendorId, (totals.get(p.vendorId) ?? 0n) + p.amountCents);
-    }
-  }
+interface VendorPayTotals {
+  eligibleCents: bigint;
+  excluded6050wCardCents: bigint;
+  category: Form1099PaymentCategory;
+}
+
+function emptyPayTotals(): VendorPayTotals {
+  return { eligibleCents: 0n, excluded6050wCardCents: 0n, category: 'general_services' };
+}
+
+function addPayment(totals: Map<string, VendorPayTotals>, p: VendorPayment): void {
+  assertCents(p.amountCents, 'payment amountCents');
+  if (p.amountCents < 0n) fail('INVALID_INPUT', `negative payment for vendor "${p.vendorId}"`);
+  const card = p.excluded6050wCardCents ?? 0n;
+  assertCents(card, 'excluded6050wCardCents');
+  if (card < 0n) fail('INVALID_INPUT', `negative excluded6050wCardCents for vendor "${p.vendorId}"`);
+  if (!p.reportableCategory) return;
+  const prev = totals.get(p.vendorId) ?? emptyPayTotals();
+  totals.set(p.vendorId, {
+    eligibleCents: prev.eligibleCents + p.amountCents,
+    excluded6050wCardCents: prev.excluded6050wCardCents + card,
+    category: p.category ?? prev.category,
+  });
+}
+
+function sumReportablePayments(payments: readonly VendorPayment[]): Map<string, VendorPayTotals> {
+  const totals = new Map<string, VendorPayTotals>();
+  for (const p of payments) addPayment(totals, p);
   return totals;
+}
+
+function filingForVendor(
+  vendor: VendorProfile,
+  paid: VendorPayTotals,
+  taxYear: number | undefined,
+): ReturnType<typeof evaluate1099Filing> | null {
+  if (taxYear === undefined) return null;
+  return evaluate1099Filing({
+    taxYear,
+    entityType: vendor.entityType,
+    category: paid.category,
+    eligibleCents: paid.eligibleCents,
+    excluded6050wCardCents: paid.excluded6050wCardCents,
+    w9OnFile: vendor.w9OnFile,
+  });
+}
+
+function vendorIsReportable(
+  paid: VendorPayTotals,
+  thresholdCents: bigint,
+  filing: ReturnType<typeof evaluate1099Filing> | null,
+  excluded: boolean,
+): boolean {
+  if (excluded) return false;
+  if (filing !== null) return filing.reportable;
+  return paid.eligibleCents >= thresholdCents;
 }
 
 function toComplianceRow(
   vendor: VendorProfile,
-  paid: bigint,
+  paid: VendorPayTotals,
   thresholdCents: bigint,
+  taxYear: number | undefined,
 ): Vendor1099ComplianceRow {
-  const corpExempt = vendor.entityType === 'c-corp' || vendor.entityType === 's-corp';
-  const excluded = vendor.exclude1099 || corpExempt;
-  const reportable1099 = !excluded && paid >= thresholdCents;
+  const filing = filingForVendor(vendor, paid, taxYear);
+  const corpExemptApplied = filing?.corpExemptApplied ?? corpExemptionApplies(vendor.entityType, paid.category);
+  const excluded = vendor.exclude1099 || corpExemptApplied;
+  const reportable1099 = vendorIsReportable(paid, thresholdCents, filing, excluded);
+  const missingW9 = reportable1099 && !vendor.w9OnFile;
   return {
     vendorId: vendor.vendorId,
     name: vendor.name,
-    totalPaidCents: paid,
+    totalPaidCents: paid.eligibleCents,
     reportable1099,
     excluded,
     excludeReason: excluded ? (vendor.excludeReason ?? `${vendor.entityType} exemption`) : null,
-    missingW9: reportable1099 && !vendor.w9OnFile,
+    missingW9,
+    corpExemptApplied,
+    reportedAmountCents: reportable1099 ? paid.eligibleCents : 0n,
+    backupWithholdingCents: backupWithholdingCentsFor(paid.eligibleCents, missingW9),
   };
 }
 
@@ -173,11 +235,12 @@ export function evaluate1099Compliance(
   vendors: readonly VendorProfile[],
   payments: readonly VendorPayment[],
   thresholdCents: bigint = DEFAULT_1099_THRESHOLD_CENTS,
+  taxYear?: number,
 ): readonly Vendor1099ComplianceRow[] {
   assertCents(thresholdCents, 'thresholdCents');
   if (thresholdCents <= 0n) fail('INVALID_INPUT', 'thresholdCents must be positive');
   const totals = sumReportablePayments(payments);
   return [...vendors]
     .sort((a, b) => (a.vendorId < b.vendorId ? -1 : a.vendorId > b.vendorId ? 1 : 0))
-    .map((v) => toComplianceRow(v, totals.get(v.vendorId) ?? 0n, thresholdCents));
+    .map((v) => toComplianceRow(v, totals.get(v.vendorId) ?? emptyPayTotals(), thresholdCents, taxYear));
 }

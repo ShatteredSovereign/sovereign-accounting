@@ -99,6 +99,10 @@ export interface VendorPayment {
   readonly vendorName: string;
   readonly amountCents: bigint;
   readonly reportableCategory: boolean;
+  /** Spec D payment category. Defaults to general_services when omitted. */
+  readonly category?: 'general_services' | 'attorneys_fees' | 'attorney_gross_proceeds' | 'medical_health_care';
+  /** §6050W payment-card / TPN cents excluded from the 1099-NEC/MISC eligible total. */
+  readonly excluded6050wCardCents?: bigint;
 }
 
 /** Aggregated vendor payment summary with 1099-NEC reporting flag. */

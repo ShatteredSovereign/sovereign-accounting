@@ -193,7 +193,7 @@ describe('P6 Live Interactive Workspace Screens & Real Engine APIs', () => {
         path: '/api/arap/doc',
         method: 'POST',
         headers,
-        body: JSON.stringify({ kind: 'ap', counterparty: 'Bayou Contractor LLC', dueDate: '2026-02-01', amount: '850.00' }),
+        body: JSON.stringify({ kind: 'ap', counterparty: 'Bayou Contractor LLC', dueDate: '2026-02-01', amount: '2000.00' }),
       });
       assert.equal(apDoc.status, 201);
       const arapPage = await rawHttp({ port: srv.port, path: '/arap', headers });

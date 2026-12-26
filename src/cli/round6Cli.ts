@@ -19,6 +19,7 @@ import { loadWorkspaceState, resolveWorkspaceConfig } from '../workspace/index.t
 import { EXCHANGE_NO_BOOKS, EXCHANGE_USAGE } from './exchangeCli.ts';
 export { EXCHANGE_USAGE };
 import { UsageError, json, table, type Ctx, type Io } from './context.ts';
+export { lockCommand } from './lockCli.ts';
 
 function strOpt(opts: Ctx['opts'], key: string): string {
   const v = opts[key];

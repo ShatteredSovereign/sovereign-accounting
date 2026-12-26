@@ -3,7 +3,7 @@
  * and atomic batch_id bulk rollback planning with idempotency protection (FM-018, FM-024).
  * Pure, zero-I/O logic using exact integer cents and ISO calendar dates.
  */
-import type { Books, EntryDraft } from './books.ts';
+import type { EntryDraft } from './books-types.ts';
 import { fail } from './errors.ts';
 import type { EntryKind } from './events.ts';
 import { isoDate } from './validate.ts';
@@ -32,6 +32,11 @@ export interface BatchRecord {
   readonly createdAt: string;
   readonly entryNumbers: readonly number[];
   readonly rolledBackAt: string | null;
+}
+
+/** Minimal books surface needed to draft reversing entries for a batch rollback. */
+export interface BatchReversalBooks {
+  draftReversal(entryNumber: number, input: { date: string; memo?: string }): EntryDraft;
 }
 
 /** Deterministic rollback plan containing balanced reversing EntryDrafts for an entire batch. */
@@ -145,7 +150,7 @@ export function createBatchRecord(input: {
  * reversing EntryDrafts for every posted entry in the batch (FM-024 idempotency guard).
  */
 export function planBatchRollback(
-  books: Books,
+  books: BatchReversalBooks,
   batch: BatchRecord,
   input: { rollbackDate: string; reason: string },
 ): BatchRollbackPlan {

@@ -73,9 +73,9 @@ function sendOrganizerExport(session: UiWorkspaceSession, books: Books, res: Ser
 }
 
 function sendTaxHandoffExport(session: UiWorkspaceSession, books: Books, res: ServerResponse): void {
-  const year = new Date().getUTCFullYear();
+  const year = session.contextBus.getState().taxYear || new Date().getUTCFullYear();
   const status = books.status();
-  const tb = books.trialBalance();
+  const tb = books.periodTrialBalance({ from: `${String(year)}-01-01`, to: `${String(year)}-12-31` });
   const six = buildSixColumnTrialBalance(tb, []);
   const pnl = buildIncomeStatement(tb);
   const bridge = buildBookToTaxBridge(pnl.netIncomeCents, []);

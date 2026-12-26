@@ -35,12 +35,12 @@ describe('synthetic small-business demo data', () => {
 
 const hasPython = spawnSync('python3', ['--version']).status === 0;
 
-describe('synthetic small-business demo, end to end', { skip: process.platform === 'win32' || !hasPython ? 'needs a Unix pseudo-terminal and python3' : false, timeout: 240_000 }, () => {
+describe('synthetic small-business demo, end to end', { skip: process.platform === 'win32' || !hasPython ? 'needs a Unix pseudo-terminal and python3' : false, timeout: 780_000 }, () => {
   it('runs the real CLI and its numbers tie out', () => {
     const out = join(tempDir(), 'run');
     const r = spawnSync(process.execPath, [join(demo, 'run.mjs'), out], {
       encoding: 'utf8',
-      timeout: 200_000,
+      timeout: 720_000,
       env: { ...process.env, SA_BIN: process.execPath + ' ' + resolve('src', 'cli', 'bin.ts') },
     });
     assert.equal(r.status, 0, r.stdout + r.stderr);

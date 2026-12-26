@@ -9,8 +9,24 @@ export { SaError, type ErrorCode } from './errors.ts';
 export { formatMoney, MAX_ABS_CENTS, parseMoney } from './money.ts';
 export { canonicalize, type Json } from './canonical.ts';
 export { formatEntryNo, formatRef, formatSourceNo, parseRef, type Ref } from './refs.ts';
+export { periodTrialBalance } from './reports.ts';
 export type { LedgerAccount, LedgerLine, LedgerQuery, TrialBalance, TrialBalanceRow } from './reports.ts';
 export type { Problem, VerifyReport } from './verify.ts';
+export {
+  FORM_1099_MISC_BOX10_THRESHOLD_CENTS,
+  FORM_1099_THRESHOLD_CENTS_TY2025,
+  FORM_1099_THRESHOLD_CENTS_TY2026,
+  form1099MiscBox10ThresholdCents,
+  form1099MiscGeneralThresholdCents,
+  form1099NecThresholdCents,
+  meets1099Threshold,
+  corpExemptionApplies,
+  evaluate1099Filing,
+  type Form1099EntityType,
+  type Form1099FilingInput,
+  type Form1099FilingResult,
+  type Form1099PaymentCategory,
+} from './form-1099.ts';
 export {
   DEFAULT_1099_THRESHOLD_CENTS,
   buildBalanceSheet,

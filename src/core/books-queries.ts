@@ -157,5 +157,6 @@ export function readBooksStatus(store: Store, name: string, head: { seq: number;
 
 export { appendEvent, readHead } from './journal.ts';
 export { formatSourceNo } from './refs.ts';
-export { generalLedger, trialBalance, type LedgerAccount, type LedgerQuery, type TrialBalance } from './reports.ts';
+export { generalLedger, periodTrialBalance, trialBalance, type LedgerAccount, type LedgerQuery, type TrialBalance } from './reports.ts';
 export { subjectContent } from './subjects.ts';
+export type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './books-types.ts';

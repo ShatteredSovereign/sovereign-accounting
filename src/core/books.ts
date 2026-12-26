@@ -18,8 +18,8 @@ import type { Json } from './canonical.ts';
 import { EXTRACTION_FORMAT, HASH_SHA256, SIG_ED25519, SIG_NONE, SIGNOFF_FORMAT, toHex } from './hash.ts';
 import { fail } from './errors.ts';
 import { checkDraft, checkReversalTarget, rawPublicKey, signatureFor, storeSourceFile, validateExtractionInput, type QuoteCache } from './books-draft.ts';
-import { appendEvent, buildReversalDraft, formatSourceNo, generalLedger, listAccounts, listActors, listSignoffs, readActorByHandle, readBooksStatus, readExtractionRow, readHead, readProposal, readSource, subjectContent, trialBalance, type LedgerAccount, type LedgerQuery, type TrialBalance } from './books-queries.ts';
-import type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './books-types.ts';
+import { appendEvent, buildReversalDraft, formatSourceNo, generalLedger, listAccounts, listActors, listSignoffs, periodTrialBalance, readActorByHandle, readBooksStatus, readExtractionRow, readHead, readProposal, readSource, subjectContent, trialBalance, type Account, type Actor, type BooksOptions, type EntryDraft, type Extraction, type LedgerAccount, type LedgerQuery, type PostedEntry, type Proposal, type Signoff, type SourceDoc, type TrialBalance } from './books-queries.ts';
+import { assertBooksPeriodAllows, closeBooksPeriod, readPeriodLockState, reopenBooksPeriod, type PeriodLockState } from './books-lock.ts';
 import { verifyBooks, type VerifyOptions, type VerifyReport } from './verify.ts';
 import {
   applyEvent, nextId, type AccountClass, type AccountPayload, type ActorKind, type ActorPayload, type EventType, type ExtractionPayload, type NormalSide, type PostedPayload, type ProposalPayload, type Provenance,
@@ -28,7 +28,7 @@ import {
 import { num, str, Store } from './store.ts';
 import * as v from './validate.ts';
 
-export type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './books-types.ts';
+export type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './books-queries.ts';
 
 const CLASS_NORMAL: Record<AccountClass, NormalSide> = { A: 'D', X: 'D', L: 'C', E: 'C', R: 'C' };
 
@@ -234,8 +234,9 @@ export class Books {
     return this.store.tx(() => {
       const actor = this.actorRow(by);
       const draftCtx = { store: this.store, dir: this.dir, quoteCache: this.quoteCache };
-    const entry = checkDraft(draftCtx, draft);
-    this.quoteCache = draftCtx.quoteCache;
+      const entry = checkDraft(draftCtx, draft);
+      this.quoteCache = draftCtx.quoteCache;
+      assertBooksPeriodAllows(this.store, entry.date, entry.kind);
       const p: ProposalPayload = { id: nextId(this.store, 'proposals'), kind: 'entry', entry, proposedBy: actor.id };
       this.record(actor.id, 'proposal.created', `proposal:${p.id}`, p);
       return this.proposal(p.id);
@@ -310,6 +311,7 @@ export class Books {
       );
       if (!sig) fail('NOT_ALLOWED', `proposal:${proposalId} has no human approver sign-off; sign it first`);
       checkReversalTarget(this.store, prop.entry);
+      assertBooksPeriodAllows(this.store, prop.entry.date, prop.entry.kind);
       const id = nextId(this.store, 'entries');
       const p: PostedPayload = { id, number: id, proposalId, signoffId: num(sig.id), postedBy: actor.id };
       this.record(actor.id, 'entry.posted', `je:${id}`, p);
@@ -322,6 +324,35 @@ export class Books {
 
   trialBalance(input: { asOf?: string } = {}): TrialBalance {
     return trialBalance(this.store, input.asOf ?? null);
+  }
+
+  /** Trial balance of posted entries dated from `from` through `to` inclusive. */
+  periodTrialBalance(input: { from: string; to: string }): TrialBalance {
+    return periodTrialBalance(this.store, input.from, input.to);
+  }
+
+  /** Current Prior-Year Hard Lock / period-close state reconstructed from the journal. */
+  periodLock(): PeriodLockState {
+    return readPeriodLockState(this.store);
+  }
+
+  /**
+   * Close books through an ISO date. Only a human may lock. The close is append-only
+   * and never moves backwards; ordinary book/opening entries on or before the cutoff are refused.
+   */
+  closePeriod(input: { throughDate: string; reason: string }, by: string): PeriodLockState {
+    return this.store.tx(() => closeBooksPeriod({
+      store: this.store, actor: this.actorRow(by), clock: this.clock,
+      record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
+    }, input));
+  }
+
+  /** Reopen a closed period back to an earlier cutoff (or fully open). Human-only, append-only. */
+  reopenPeriod(input: { newClosedThrough: string | null; reason: string }, by: string): PeriodLockState {
+    return this.store.tx(() => reopenBooksPeriod({
+      store: this.store, actor: this.actorRow(by), clock: this.clock,
+      record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
+    }, input));
   }
 
   generalLedger(query: LedgerQuery = {}): LedgerAccount[] {
