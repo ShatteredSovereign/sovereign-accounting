@@ -4,6 +4,8 @@
 
 ### Added
 
+- Sovereign Portable Exchange v1.0 (`src/exchange/`, `sovereign-accounting/exchange`, `sa exchange export-handoff|import-handoff|export-aje|import-aje`): additive-only `schemaMajor: 1` envelope with SHA-256 integrity, acceptance of any `schemaMinor`, preservation of unknown fields and `extensions`, prototype-pollution key stripping, balanced integer-cent checks, idempotent CPA AJE import and a never-backwards Prior-Year Hard Lock, so an old perpetual client and a newer CPA release can exchange books without a forced file upgrade. See `docs/portable-exchange.md`.
+
 - Zero-telemetry offline build-age hint (`src/cli/update-notice.ts`): bakes `TOOL_RELEASE_DATE` (`2026-12-24`) and prints one stderr line pointing to `check-update` on interactive TTYs once a build is >90 days old (silent in CI, pipes, `--json`, `--format=json`, `--quiet`, or with `NO_UPDATE_NOTIFIER`; zero network calls, watchers, or state files).
 - Explicit opt-in `sa update [--dry-run] [--json]` and `sa check-update --apply [--dry-run] [--json]`: detects global npm/pnpm/yarn/bun installs and upgrades via direct argument list (no shell), while leaving local `node_modules`, `npx` caches, and source checkouts untouched and printing the exact upgrade command.
 

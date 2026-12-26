@@ -16,6 +16,7 @@ import {
 } from '../acl/index.ts';
 import { exportEngagementBinder, isBinderPresetId } from '../binder/index.ts';
 import { loadWorkspaceState, resolveWorkspaceConfig } from '../workspace/index.ts';
+import { EXCHANGE_NO_BOOKS } from './exchangeCli.ts';
 import { UsageError, json, table, type Ctx, type Io } from './context.ts';
 
 function strOpt(opts: Ctx['opts'], key: string): string {
@@ -152,4 +153,5 @@ export const ROUND6_NO_BOOKS: readonly (readonly [string, (args: readonly string
   ['acl decide', aclDecideNoBooks],
   ['acl alerts', aclAlertsNoBooks],
   ['workspace resolve', workspaceResolveNoBooks],
+  ...EXCHANGE_NO_BOOKS,
 ];
