@@ -42,7 +42,7 @@ export function renderCostingCard(session: UiWorkspaceSession): string {
       '<div id="sov-costing-status" data-testid="costing-status" class="sov-metric-sub sov-mb-sm" role="status"></div>',
       table,
     ].join('');
-    return `<div data-testid="job-costing-card">${renderCard({ title: 'Job &amp; Cost Accounting (sovereign.time-billing.v1)', bodyHtml: controls })}</div>`;
+    return `<div data-testid="job-costing-card">${renderCard({ title: 'Job & Cost Accounting (sovereign.time-billing.v1)', bodyHtml: controls })}</div>`;
   } finally {
     store.close();
   }

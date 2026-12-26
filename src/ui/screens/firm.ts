@@ -162,10 +162,26 @@ function renderBundleCard(): string {
   });
 }
 
+function renderTaxPrepCard(year: number): string {
+  const yearStr = escapeHtml(String(year));
+  return `<div data-testid="tax-prep-card">${renderCard({
+    title: 'Sovereign Tax Prep (sovereign.tax-prep.v1)',
+    bodyHtml: [
+      `<p class="sov-metric-sub">Prepare TY ${yearStr} Federal Form 1040, Schedule C, and Louisiana IT-540 returns locally with MeF XML export and Form 8879 e-sign tracking.</p>`,
+      '<div class="sov-row">',
+      '<a class="sov-btn sov-btn-primary" href="/api/export/tax-handoff" data-testid="btn-tax-prep-handoff">Export Tax Handoff (.json)</a>',
+      '<a class="sov-btn" href="/reports" data-testid="btn-tax-prep-reports">Open Reports &amp; Tax Packet</a>',
+      '</div>',
+      '<p class="sov-metric-sub sov-mt-sm">Standalone CLI &amp; UI: <code>sovereign-tax-prep ui</code> (uses the same local-first storage root).</p>',
+    ].join(''),
+  })}</div>`;
+}
+
 function renderOptionalFirmCards(
   session: UiWorkspaceSession,
   books: Books,
   modState: Readonly<Record<string, boolean>>,
+  year: number,
 ): string[] {
   const cards: string[] = [];
   if (session.viewDensity !== 'guided') {
@@ -175,6 +191,7 @@ function renderOptionalFirmCards(
   }
   if (session.viewDensity === 'cpa') cards.push(renderAssuranceCard(session, books));
   if (modState['tax-export']) cards.push(renderTaxBridgeCard());
+  if (modState['tax-prep']) cards.push(renderTaxPrepCard(year));
   return cards;
 }
 
@@ -198,7 +215,7 @@ export function renderFirmScreen(session: UiWorkspaceSession, books: Books): str
     renderBundleCard(),
     renderBinderSearchCard(),
     renderKnowledgeGraphCard(session, books),
-    ...renderOptionalFirmCards(session, books, modState),
+    ...renderOptionalFirmCards(session, books, modState, year),
     checklistCard,
     renderSalyCard(proforma, books, year),
     renderOrganizerCard(proforma, year),
