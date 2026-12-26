@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { appendClientAccessAudit, canSeatViewClient, loadClientAclState } from '../acl/index.ts';
 import { exportEngagementBinder, isBinderPresetId, listBinderPresets } from '../binder/index.ts';
 import { Books } from '../core/books.ts';
+import { SaError } from '../core/errors.ts';
 import {
   isAccountingBasis,
   isWindowSyncMode,
@@ -217,7 +218,7 @@ async function handleBinderExport(session: UiWorkspaceSession, req: IncomingMess
     appendClientAccessAudit(session.dataDir, { seatId: seat.seatId, clientId, action: 'export', detail: `Exported binder ${rawPreset}` });
     sendJson(res, HTTP_CREATED, { ok: true, result });
   } catch (err) {
-    sendJson(res, HTTP_BAD_REQUEST, { error: err instanceof Error ? err.message : String(err) });
+    sendJson(res, HTTP_BAD_REQUEST, { error: err instanceof SaError ? err.message : 'Binder export failed' });
   } finally {
     books.close();
   }

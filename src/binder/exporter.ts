@@ -81,10 +81,22 @@ export function isBinderPresetId(value: string): value is BinderPresetId {
   return PRESETS.has(value as BinderPresetId);
 }
 
+function stripEdgeDashes(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === '-') start += 1;
+  while (end > start && text[end - 1] === '-') end -= 1;
+  return text.slice(start, end);
+}
+
 /** Sanitizes a period label (e.g. 2026-12) into a Windows-safe filename prefix. */
 export function sanitizePeriodPrefix(periodLabel: string): string {
-  const cleaned = periodLabel.trim().replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
-  if (cleaned.length === 0 || cleaned.length > MAX_PERIOD_PREFIX_LEN) {
+  const trimmed = periodLabel.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_PERIOD_PREFIX_LEN) {
+    fail('INVALID_INPUT', `Invalid periodLabel for binder export: ${periodLabel}`);
+  }
+  const cleaned = stripEdgeDashes(trimmed.replace(/[^A-Za-z0-9_-]+/g, '-'));
+  if (cleaned.length === 0) {
     fail('INVALID_INPUT', `Invalid periodLabel for binder export: ${periodLabel}`);
   }
   return cleaned;

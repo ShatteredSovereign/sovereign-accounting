@@ -14,6 +14,7 @@ import {
   setClientAclPolicy,
   verifyClientAccessAuditChain,
 } from '../acl/index.ts';
+import { SaError } from '../core/errors.ts';
 import type { FirmSeat } from '../firm-server/types.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import { listWorkspaceClients, type UiWorkspaceSession } from './workspace-state.ts';
@@ -105,7 +106,7 @@ async function handlePostAclDecide(session: UiWorkspaceSession, req: IncomingMes
     const out = decideAccessRequest(session.dataDir, { ...body, actorSeatId: seat.seatId, actorRole: seat.role });
     sendJson(res, HTTP_OK, { ok: true, request: out.request, grant: out.grant ?? null });
   } catch (err) {
-    sendJson(res, HTTP_BAD_REQUEST, { error: err instanceof Error ? err.message : String(err) });
+    sendJson(res, HTTP_BAD_REQUEST, { error: err instanceof SaError ? err.message : 'ACL operation failed' });
   }
 }
 
@@ -119,7 +120,7 @@ async function handlePostAclRevoke(session: UiWorkspaceSession, req: IncomingMes
     const state = revokeAccessGrant(session.dataDir, { grantId, actorSeatId: seat.seatId, actorRole: seat.role });
     sendJson(res, HTTP_OK, { ok: true, state });
   } catch (err) {
-    sendJson(res, HTTP_BAD_REQUEST, { error: err instanceof Error ? err.message : String(err) });
+    sendJson(res, HTTP_BAD_REQUEST, { error: err instanceof SaError ? err.message : 'ACL operation failed' });
   }
 }
 
