@@ -22,3 +22,22 @@ export {
   type TermsAcceptanceRecord,
   type TermsCheckResult,
 } from './terms.ts';
+
+export {
+  buildPaidCheckoutIntent,
+  isLicenseBillingCycle,
+  isLicenseScaleTier,
+  type CheckoutAction,
+  type CheckoutIntentInput,
+  type CheckoutIntentResult,
+  type CheckoutRejectReason,
+  type LicenseBillingCycle,
+  type LicenseScaleTier,
+} from './license-checkout.ts';
+export {
+  activateLicenseKey,
+  clearLicenseActivation,
+  getActiveLicenseStatus,
+  type ActiveLicenseStatus,
+  type StoredLicenseActivation,
+} from './license-store.ts';

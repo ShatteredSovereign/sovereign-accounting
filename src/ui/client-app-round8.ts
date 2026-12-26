@@ -137,3 +137,5 @@ export const JS_PART_ROUND8 = [
 ].join('\n') + '\n';
 
 export { SUPPORT_INFO_EXTERNAL_SCRIPT as JS_SUPPORT_INFO } from './support-info-panel.ts';
+
+export { JS_PART_ROUND3_HUB_LICENSE } from './client-app-round3-remainder.ts';
