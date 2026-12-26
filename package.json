@@ -153,6 +153,18 @@
     "./client-graph": {
       "types": "./dist/client-graph/index.d.ts",
       "import": "./dist/client-graph/index.js"
+    },
+    "./signing": {
+      "types": "./dist/signing/index.d.ts",
+      "import": "./dist/signing/index.js"
+    },
+    "./onboarding": {
+      "types": "./dist/onboarding/index.d.ts",
+      "import": "./dist/onboarding/index.js"
+    },
+    "./help-wiki": {
+      "types": "./dist/help-wiki/index.d.ts",
+      "import": "./dist/help-wiki/index.js"
     }
   },
   "bin": {

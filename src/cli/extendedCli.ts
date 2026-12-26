@@ -3,7 +3,7 @@
  * backup/restore, proforma/SALY, airgapped stdio MCP server, KG, Multi-Book & Assurance).
  */
 import type { Ctx } from './context.ts';
-import { ADVANCED_COMMANDS } from './advancedCli.ts';
+import { ADVANCED_COMMANDS, ROUND5_NO_BOOKS } from './advancedCli.ts';
 import { bundleCommand } from './bundleCli.ts';
 import {
   backupCommand,
@@ -18,7 +18,7 @@ import { reconcileCommand, reviewQueueCommand, statementsCommand } from './repor
 import { importGlBatchCommand, ingestNoBooksCommand, searchBinderCommand, suiteStatusNoBooksCommand } from './suiteCli.ts';
 import { viewCommand } from './viewerCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
-export { ingestNoBooksCommand, suiteStatusNoBooksCommand };
+export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand };
 
 /** Map of extended CLI subcommands merged into COMMANDS. */
 export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
@@ -49,5 +49,17 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'suite-status': () => 0,
   search: searchBinderCommand,
   'import-gl-batch': importGlBatchCommand,
+  'sign keygen': () => 0,
+  'sign rotate': () => 0,
+  'sign record': () => 0,
+  'sign verify': () => 0,
+  'onboarding status': () => 0,
+  'onboarding init': () => 0,
+  'onboarding map-archive': () => 0,
+  'onboarding consent': () => 0,
+  'onboarding check-ai-access': () => 0,
+  'help-wiki list': () => 0,
+  'help-wiki read': () => 0,
+  'help-wiki search': () => 0,
   ...ADVANCED_COMMANDS,
 };
