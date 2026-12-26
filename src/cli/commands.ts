@@ -205,3 +205,4 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
 
 export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './extendedCli.ts';
 export { ROUND6_NO_BOOKS };
+export { EXCHANGE_USAGE } from './exchangeCli.ts';

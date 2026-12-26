@@ -112,7 +112,7 @@ export function packageVersion(): string {
 /** Installs a clean EPIPE handler on stdout so piping output to head/etc. exits without a stack trace. */
 export function installBrokenPipeHandler(
   stream: { on(event: 'error', listener: (err: NodeJS.ErrnoException) => void): unknown } = process.stdout,
-  onEpipe: () => void = () => { process.exit(0); },
+  onEpipe: () => void = () => { process.exitCode = 0; },
 ): void {
   stream.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EPIPE') {

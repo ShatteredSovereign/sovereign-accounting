@@ -37,15 +37,26 @@ export const EXCHANGE_USAGE = [
   '  sa exchange import-aje <aje-return.json> [--file EXISTING.json] [--client CLIENT.json] [--out FILE] [--json]',
 ].join('\n');
 
+const FILE_ERROR_MESSAGES: ReadonlyMap<string, string> = new Map([
+  ['ENOENT', 'file not found'],
+  ['EACCES', 'cannot read file (permission denied)'],
+  ['EPERM', 'cannot read file (permission denied)'],
+]);
+
+function toReadUsageError(path: string, err: unknown): UsageError {
+  if (err instanceof UsageError) return err;
+  const code = (err as NodeJS.ErrnoException).code;
+  const prefix = code === undefined ? undefined : FILE_ERROR_MESSAGES.get(code);
+  if (prefix !== undefined) return new UsageError(`${prefix}: ${path}`);
+  const detail = err instanceof Error ? err.message : String(err);
+  return new UsageError(`cannot read ${path}: ${detail}`);
+}
+
 function readJsonText(path: string): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(readBytesNoSymlink(resolve(path)));
   } catch (err) {
-    if (err instanceof UsageError) throw err;
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT') throw new UsageError(`file not found: ${path}`);
-    if (code === 'EACCES' || code === 'EPERM') throw new UsageError(`cannot read file (permission denied): ${path}`);
-    throw new UsageError(`cannot read ${path}: ${err instanceof Error ? err.message : String(err)}`);
+    throw toReadUsageError(path, err);
   }
 }
 
