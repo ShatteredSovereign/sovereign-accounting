@@ -26,7 +26,10 @@ try {
   mkdirSync(app);
   run('npm', ['init', '-y'], app);
   run('npm', ['install', join(work, tgz), '--no-audit', '--no-fund'], app);
-  run(process.execPath, ['--input-type=module', '-e', 'const m = await import("sovereign-accounting"); if (typeof m.Books !== "function") throw new Error("root export missing Books");'], app);
+  writeFileSync(join(app, 'root-export-check.mjs'),
+    'const m = await import("sovereign-accounting");\n'
+    + 'if (typeof m.Books !== "function") throw new Error("root export missing Books");\n');
+  run(process.execPath, ['root-export-check.mjs'], app);
   run('npx', ['sa', 'example', 'demo'], app);
   const books = join('demo', 'books.sqlite');
   run('npx', ['sa', 'verify', '--books', books], app);
