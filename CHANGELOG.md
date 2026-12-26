@@ -2,6 +2,8 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Zero-PII Support Info: `support-info [--json] [--license-file <path> --public-key-file <path>]` prints app, exact package version, short build SHA, tax/rules pack version, entitlement tier, license type, entitled-through date, and OS/arch/Node only. The local Web UI gains a collapsed **Support Info** panel with **Copy Support Info** and an `mailto:support@infinitesystems.org` link carrying only that header. No telemetry, no network calls.
+- Offline Ed25519 license entitlement support (`src/support/licensing.ts`): verifies `SOV1.<payload>.<signature>` keys and reads `license_type`, `entitled_through`, and `snapshot_branch`; `isVersionEntitled(releaseDate, releaseSemver, entitlement)` allows releases dated on or before `entitled_through` plus critical patches on the same `major.minor` branch. The account email inside a signed key is never copied into Support Info.
 ### Added
 
 - Sovereign Portable Exchange v1.0 (`src/exchange/`, `sovereign-accounting/exchange`, `sa exchange export-handoff|import-handoff|export-aje|import-aje`): additive-only `schemaMajor: 1` envelope with SHA-256 integrity, acceptance of any `schemaMinor`, preservation of unknown fields and `extensions`, prototype-pollution key stripping, balanced integer-cent checks, idempotent CPA AJE import and a never-backwards Prior-Year Hard Lock, so an old perpetual client and a newer CPA release can exchange books without a forced file upgrade. See `docs/portable-exchange.md`.

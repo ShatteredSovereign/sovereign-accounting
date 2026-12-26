@@ -8,6 +8,7 @@ import { runUpdateCli } from './update-command.ts';
 import { buildAgeHintLine, TOOL_RELEASE_DATE } from './update-notice.ts';
 import { main } from './main.ts';
 import { isVersionRequest, packageVersion } from './context.ts';
+import { isSupportInfoRequest, renderSupportInfoCommand } from './support-info-cli.ts';
 
 const args = process.argv.slice(2);
 
@@ -32,6 +33,10 @@ if (isVersionRequest(args)) {
       env: process.env,
     },
   );
+} else if (isSupportInfoRequest(args)) {
+  // Support Info never opens the books and never contacts the network.
+  process.stdout.write(`${renderSupportInfoCommand(args.slice(1), { taxPackVersion: 'n/a' })}\n`);
+  process.exitCode = 0;
 } else if (args[0] === 'feedback') {
   // Feedback never opens the books: it only drafts text from what the user types or attaches.
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };

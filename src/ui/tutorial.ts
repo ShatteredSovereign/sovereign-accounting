@@ -81,3 +81,5 @@ export function renderTutorialOverlayHtml(): string {
     '</div>',
   ].join('');
 }
+
+export { renderAppSupportInfoPanel } from './support-info-panel.ts';
