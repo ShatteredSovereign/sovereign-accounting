@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 import { Books } from '../core/books.ts';
 import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
-import { STAR_LINKS_HELP } from './cliStarLinks.ts';
+import { STAR_LINKS_HELP, SUPPORT_INFO_HELP } from './cliStarLinks.ts';
 import { COMMANDS, ROUND5_NO_BOOKS, ROUND6_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
 import { uiNoBooksCommand } from './uiCli.ts';
@@ -210,6 +210,10 @@ Updates
   check-update [--apply] [--dry-run] [--json] ask npm once whether a newer version is published
                                              (manual only; --apply upgrades global installs)
   update [--dry-run] [--json]                opt-in upgrade for global installs (never mutates local)
+
+Support
+${SUPPORT_INFO_HELP.trim()}
+
 
   --version, -v                              print the version and exit
 

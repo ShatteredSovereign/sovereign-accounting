@@ -8,8 +8,9 @@ import type { EngagementSummary } from '../firm/portfolio.ts';
 import { loadModuleRegistryState } from '../modules/index.ts';
 import { listCoaTemplates, type WorkspaceTier } from '../templates/coa-templates.ts';
 import type { PopoutRouteParams } from '../workspace/index.ts';
-import { buildClientAppJs } from './client-app.ts';
-import { renderTutorialOverlayHtml } from './tutorial.ts';
+
+export { buildClientAppJs } from './client-app.ts';
+import { renderTutorialOverlayHtml, renderAppSupportInfoPanel } from './tutorial.ts';
 import {
   SOVEREIGN_SHORTCUTS,
   escapeHtml,
@@ -44,7 +45,6 @@ import {
 } from './screens/index.ts';
 import { listWorkspaceClients, type UiViewDensity, type UiWorkspaceSession } from './workspace-state.ts';
 
-export { buildClientAppJs };
 
 /** Supported UI workspace routes. */
 export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
@@ -243,7 +243,7 @@ export function renderWorkspaceShellPage(
     }),
     leftNavHtml: options.popout?.popout === true ? '' : renderLeftNav(buildNavItems(route, session.activeTier, session.viewDensity, rendered.openProposals)),
     mainHtml: `${renderTermsModalHtml(session)}${options.popout ? renderPopoutBanner(options.popout) : ''}${rendered.mainHtml}`,
-    drawerHtml: `${renderEnhancedCommandPaletteDrawer()}${renderGlobalIntakeTrayDrawer(session)}${renderOwnerAclDrawer(session)}${renderAiChatDrawerHtml(session)}${renderTutorialOverlayHtml()}`,
+    drawerHtml: `${renderAppSupportInfoPanel('n/a')}${renderEnhancedCommandPaletteDrawer()}${renderGlobalIntakeTrayDrawer(session)}${renderOwnerAclDrawer(session)}${renderAiChatDrawerHtml(session)}${renderTutorialOverlayHtml()}`,
     shortcutBarHtml: session.viewDensity === 'cpa' ? renderShortcutBar(SOVEREIGN_SHORTCUTS) : '',
   });
   return options.debugEnabled === true ? doc.replace('</head>', '<meta name="sov-debug" content="1"/></head>') : doc;
