@@ -27,7 +27,7 @@ function listText(items: readonly SuspenseItem[]): string {
 function resultText(results: readonly RecodeResult[]): string {
   return results.map((r) => {
     const posted = r.postedEntry === null ? 'proposed' : `posted je:${r.postedEntry}`;
-    return `Recoded ${r.kind} ${r.sourceId} -> ${r.targetAccount} (${posted}, replacement proposal:${r.replacementProposalId})`;
+    return `Recoded ${r.kind} ${r.sourceId} -> ${r.targetAccount} (${posted}, replacement proposal:${r.replacementProposalId}). Sign and post the replacement; recode never posts.`;
   }).join('\n');
 }
 
@@ -45,7 +45,7 @@ function recodeMatching(c: Ctx, pattern: string): number {
   return 0;
 }
 
-/** `sa recode [list|ID] [--account N] [--pattern TEXT] --as HANDLE`. */
+/** `sa recode [list|ID] [--account N] [--pattern TEXT] --as HANDLE`. Recode never posts; a human signs on a TTY. */
 export function recodeCommand(c: Ctx): number {
   const pattern = opt(c, 'pattern');
   if (pattern !== undefined) return recodeMatching(c, pattern);

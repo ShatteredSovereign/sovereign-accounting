@@ -83,7 +83,7 @@ function proposePreparedRows(job: ProposeJob): StoredRead {
   const proposals = prepared.propose.length === 0 || accounts === null
     ? null
     : proposeIntakeRows({
-      books: job.ctx.books, src: job.src, rows: prepared.propose, accounts, by: job.ctx.options.by,
+      books: job.ctx.books, src: job.src, rows: prepared.propose, accounts, by: job.ctx.options.by, profile: job.st.profile,
     });
   job.ctx.books.recordExtraction(
     {

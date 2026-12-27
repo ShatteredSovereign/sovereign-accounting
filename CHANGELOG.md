@@ -2,6 +2,12 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- `sa recode` updates the suspense proposal onto the target account and leaves the replacement pending. It never signs or posts, including when `--as` names a human in a non-TTY script. Uncategorised line memos are cleared. A person still runs `sa sign` (TTY content-hash prompt) and `sa post`.
+- Credit-card CSV/OFX feeds that list charges as positive amounts now credit the card liability and debit the offset account. Payments and refunds debit the card. Named Chase, Bank of America, and Capital One card layouts keep their existing purchase-negative signs.
+- Trial-balance import treats QuickBooks headers `account,name,debit,credit` as code, name, debit, and credit, so client codes and classes are kept. Xero `Prepayment` and `Sales Tax` types map to asset and liability. Codeless Excel names `Prepaid*` are assets; `Bank Fees`, `Bank Charges`, `Bank Service Charges`, and `Merchant Fees` are expenses.
+- `sa export --type tb` writes Xero CSV and QuickBooks Desktop IIF trial balances.
+- `sa tax-handoff` copies top-level `ein` and `address` from the entity profile whenever those fields are configured, alongside `taxIds.ein`.
+
 - `sa intake` reads multi-page credit-card PDF statements (Chase Ink, Umpqua Visa, and similar layouts) offline with the built-in PDF text extractor, falling back to local `pdftotext` when it is installed. Each row keeps `txn_date` and `post_date`, gets a deterministic `transaction_id` (issuer reference or content hash), and overlapping files are deduplicated so the same charge is never proposed twice. `--tax-year YYYY` proposes only rows whose `txn_date` falls in that year and lists prior-year cutoff items, including prior-year checks that clear in January.
 - Chase, Capital One, and generic card CSVs now keep both transaction date and post date. Proposals use `txn_date` so a December charge that posts in January stays in the year it was made.
 - Year-aware 1099 engine: TY 2025 and earlier keep the $600.00 NEC/MISC threshold; TY 2026 and later use $2,000.00 under OBBBA (P.L. 119-21). Card and third-party network rails (PayPal Goods & Services, Stripe card, Square, credit/debit card) are excluded from 1099-NEC/MISC under Treas. Reg. §1.6041-1(a)(1)(iv). 1099-MISC Box 1 rents and Box 6 medical payments are classified separately; corporations stay exempt except for legal services and medical payments. S-Corp distributions above AAA that come from C-Corp AE&P are reported on 1099-DIV Box 1a/1b.

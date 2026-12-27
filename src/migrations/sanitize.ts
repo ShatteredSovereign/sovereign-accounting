@@ -38,6 +38,10 @@ const ACCOUNT_TYPE_MAP: ReadonlyMap<string, AccountClass> = new Map<string, Acco
   ['asset', 'A'],
   ['assets', 'A'],
   ['inventory', 'A'],
+  ['prepayment', 'A'],
+  ['prepaid', 'A'],
+  ['prepaid expense', 'A'],
+  ['prepaid expenses', 'A'],
   ['ap', 'L'],
   ['accounts payable', 'L'],
   ['accounts payable (a/p)', 'L'],
@@ -53,6 +57,9 @@ const ACCOUNT_TYPE_MAP: ReadonlyMap<string, AccountClass> = new Map<string, Acco
   ['L', 'L'],
   ['liability', 'L'],
   ['liabilities', 'L'],
+  ['sales tax', 'L'],
+  ['sales tax payable', 'L'],
+  ['sales tax liability', 'L'],
   ['E', 'E'],
   ['equity', 'E'],
   ['owner equity', 'E'],
@@ -152,7 +159,11 @@ function formatValidatedDate(year: number, month: number, day: number, label: st
   return String(year).padStart(YEAR_PAD, '0') + '-' + String(month).padStart(MD_PAD, '0') + '-' + String(day).padStart(MD_PAD, '0');
 }
 
+const EXPENSE_FEE_HINTS = ['bank fees', 'bank charges', 'bank service charges', 'merchant fees'] as const;
+
 const NAME_HINTS: readonly (readonly [readonly string[], AccountClass])[] = [
+  [['prepaid'], 'A'],
+  [['sales tax'], 'L'],
   [['cash', 'checking', 'bank', 'receivable', 'equipment', 'depreciation'], 'A'],
   [['payable', 'loan', 'credit card'], 'L'],
   [['equity', 'retained', 'capital', 'stock'], 'E'],
@@ -171,6 +182,8 @@ function classFromAccountCode(accountCode: string): AccountClass | undefined {
 
 function classFromNameHints(accountName: string): AccountClass | undefined {
   const lowerName = accountName.trim().toLowerCase();
+  if (EXPENSE_FEE_HINTS.some((kw) => lowerName.includes(kw))) return 'X';
+  if (lowerName.startsWith('prepaid')) return 'A';
   for (const [keywords, cls] of NAME_HINTS) {
     if (keywords.some((kw) => lowerName.includes(kw))) return cls;
   }

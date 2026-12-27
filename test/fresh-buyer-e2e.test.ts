@@ -106,6 +106,12 @@ describe('P0 sa recode clears bank-intake suspense', () => {
       const books = Books.open(booksPath);
       try {
         assert.equal(listSuspenseItems(books).length, 0);
+        assert.equal(books.proposals('posted').length, 0, 'recode must leave replacements pending for TTY sign-off');
+        for (const prop of books.proposals('open')) {
+          const ref = `proposal:${String(prop.id)}`;
+          books.sign({ subject: ref, role: 'approver', statement: 'recode checked', contentHash: books.subject(ref).contentHash }, 'tyler');
+          books.post(prop.id, 'tyler');
+        }
         const tb = books.trialBalance();
         assert.equal(tb.balanced, true);
         assert.equal(tb.rows.some((r) => r.account === '6900' && r.balanceCents !== 0n), false);

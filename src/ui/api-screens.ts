@@ -10,6 +10,7 @@ import { createAuditBundle, verifyAuditBundle } from '../bundle/index.ts';
 import { Books, parseMoney, type EntryDraft } from '../core/index.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
 import { assertPdfMagicBytes, extractPdfForIntake, parseBankCsv, parseOfxStatement } from '../intake/index.ts';
+import { ledgerAmountForIntakeAccount } from '../intake/card-sign.ts';
 import { importXlsxEdits } from '../xlsx/index.ts';
 import { handleBuyerApiRoute, importTrialBalanceCsv, shouldImportTrialBalance } from './api-buyer.ts';
 import type { UiDebugLogger } from './debug-log.ts';
@@ -57,20 +58,23 @@ function ensureAccount(
 
 function proposeStatementRows(
   books: Books,
-  opts: { readonly bankAccount: string; readonly sourceNo: string; readonly actor: string },
+  opts: { readonly bankAccount: string; readonly sourceNo: string; readonly actor: string; readonly profile?: string },
   rows: readonly { readonly date: string; readonly description: string; readonly amountCents: bigint }[],
 ): number[] {
   ensureAccount(books, { number: opts.bankAccount, name: 'Checking / Bank', cls: 'A' }, opts.actor);
   ensureAccount(books, { number: DEFAULT_OFFSET_ACCOUNT, name: 'Uncategorized Activity', cls: 'X' }, opts.actor);
+  const accountClass = books.accounts().find((a) => a.number === opts.bankAccount)?.class ?? 'A';
+  const profile = opts.profile ?? 'generic';
   const ids: number[] = [];
   for (const row of rows) {
     if (row.amountCents === 0n) continue;
+    const ledgerCents = ledgerAmountForIntakeAccount(row.amountCents, accountClass, profile);
     const draft: EntryDraft = {
       date: row.date,
       memo: row.description || 'Imported bank transaction',
       lines: [
-        { account: opts.bankAccount, amountCents: row.amountCents },
-        { account: DEFAULT_OFFSET_ACCOUNT, amountCents: -row.amountCents },
+        { account: opts.bankAccount, amountCents: ledgerCents },
+        { account: DEFAULT_OFFSET_ACCOUNT, amountCents: -ledgerCents },
       ],
       cites: [{ source: opts.sourceNo }],
     };
@@ -98,7 +102,7 @@ async function ingestByExtension(
   if (opts.lowerName.endsWith('.ofx') || opts.lowerName.endsWith('.qfx')) {
     const stmt = parseOfxStatement(rawBytes.toString('utf8'));
     const rows = stmt.transactions.map((t) => ({ date: t.date, description: t.name || t.memo, amountCents: t.amountCents }));
-    return { format: 'ofx', proposedIds: proposeStatementRows(books, opts, rows) };
+    return { format: 'ofx', proposedIds: proposeStatementRows(books, { ...opts, profile: 'ofx' }, rows) };
   }
   if (opts.lowerName.endsWith('.xlsx')) {
     const imported = importXlsxEdits(books, rawBytes, opts.actor);
@@ -107,7 +111,7 @@ async function ingestByExtension(
   if (opts.lowerName.endsWith('.pdf')) return ingestPdfBytes(rawBytes);
   const stmt = parseBankCsv(rawBytes);
   const rows = stmt.rows.map((r) => ({ date: r.date, description: r.description, amountCents: r.amountCents }));
-  return { format: 'csv', proposedIds: proposeStatementRows(books, opts, rows) };
+  return { format: 'csv', proposedIds: proposeStatementRows(books, { ...opts, profile: stmt.profile }, rows) };
 }
 
 function stageUploadedBytes(rootDir: string, filename: string, rawBytes: Buffer): { readonly safeName: string; readonly filePath: string } {

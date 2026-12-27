@@ -86,17 +86,18 @@ describe('fresh-buyer branch coverage for recode, journal, profile, and classifi
         assert.equal(await main(['intake', leftoverCsv, '--as', 'tyler', '--bank-account', '1000', '--offset-account', '6900', '--books', booksPath], captureIo().io), 0);
         const books2 = Books.open(booksPath);
         try {
-          const open = books2.proposals('open')[0]!;
+          const open = books2.proposals('open').find((p) => p.entry.lines.some((l) => l.account === '6900'))!;
           const postedSubj = books2.subject(`proposal:${String(open.id)}`);
           books2.sign({ subject: postedSubj.ref, role: 'approver', statement: 'Approved suspense for posted recode', contentHash: postedSubj.contentHash }, 'tyler');
           const posted = books2.post(open.id, 'tyler');
           const recodedPosted = recodeItem(books2, { kind: 'entry', id: posted.number, targetAccount: '6100', by: 'tyler' });
           assert.equal(recodedPosted.kind, 'entry');
-          assert.equal(recodedPosted.postedEntry !== null, true);
+          assert.equal(recodedPosted.postedEntry, null);
+          assert.equal(recodedPosted.reversalEntry, null);
           assert.throws(() => recodeItem(books2, { kind: 'entry', id: posted.number, targetAccount: '4000', by: 'tyler' }));
           assert.throws(() => recodeItem(books2, { kind: 'entry', id: 9999, targetAccount: '4000', by: 'tyler' }));
           assert.throws(() => recodeItem(books2, { kind: 'proposal', id: open.id, targetAccount: '4000', by: 'tyler' }));
-          assert.equal(await main(['recode', `je:${String(recodedPosted.postedEntry)}`, '--account', '4000', '--as', 'tyler', '--books', booksPath], captureIo().io), 1);
+          assert.equal(await main(['recode', `je:${String(posted.number)}`, '--account', '4000', '--as', 'tyler', '--books', booksPath], captureIo().io), 1);
         } finally {
           books2.close();
         }

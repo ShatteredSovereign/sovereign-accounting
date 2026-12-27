@@ -65,6 +65,7 @@ export interface TaxHandoffInput {
   readonly entityType?: string;
   readonly legalName?: string;
   readonly taxIds?: TaxHandoffIdentityFields['taxIds'];
+  readonly ein?: string;
   readonly address?: TaxHandoffAddress;
 }
 
@@ -138,6 +139,7 @@ export interface TaxHandoffContract {
   readonly entityType?: string;
   readonly legalName?: string;
   readonly taxIds?: TaxHandoffIdentityFields['taxIds'];
+  readonly ein?: string;
   readonly address?: TaxHandoffAddress;
   readonly integrity: {
     readonly algorithm: 'rfc8785-sha256';
@@ -217,11 +219,13 @@ function serializeBridge(bridge: BookToTaxBridge): TaxHandoffContract['bookToTax
   };
 }
 
-function optionalIdentity(input: TaxHandoffInput): Pick<TaxHandoffContract, 'entityType' | 'legalName' | 'taxIds' | 'address'> {
+function optionalIdentity(input: TaxHandoffInput): Pick<TaxHandoffContract, 'entityType' | 'legalName' | 'taxIds' | 'ein' | 'address'> {
+  const ein = input.ein ?? input.taxIds?.ein;
   return {
     ...(input.entityType === undefined ? {} : { entityType: input.entityType }),
     ...(input.legalName === undefined ? {} : { legalName: input.legalName }),
     ...(input.taxIds === undefined ? {} : { taxIds: input.taxIds }),
+    ...(ein === undefined || ein.trim() === '' ? {} : { ein: ein.trim() }),
     ...(input.address === undefined ? {} : { address: input.address }),
   };
 }

@@ -249,10 +249,14 @@ describe('bookkeeping export security and red-team defenses', () => {
     assert.throws(() => exportXeroCsvAje([unbalanced]), (e: unknown) => e instanceof SaError && e.code === 'UNBALANCED');
     assert.throws(() => exportGenericCsvAje([unbalanced]), (e: unknown) => e instanceof SaError && e.code === 'UNBALANCED');
     assert.throws(() => exportQbdIifAje([unbalanced], 2n), (e: unknown) => e instanceof SaError && e.code === 'INVALID_INPUT');
-    assert.throws(
-      () => exportBookkeeping({ format: 'xero-csv', type: 'tb', dataset: { trialBalance: SAMPLE_TB } }),
-      (e: unknown) => e instanceof SaError && e.code === 'INVALID_INPUT',
-    );
+    const xeroTb = exportBookkeeping({ format: 'xero-csv', type: 'tb', dataset: { trialBalance: SAMPLE_TB } });
+    assert.equal(xeroTb.type, 'tb');
+    assert.equal(xeroTb.balanced, true);
+    assert.match(xeroTb.content, /\*AccountCode/);
+    const qbdTb = exportBookkeeping({ format: 'qbd-iif', type: 'tb', dataset: { trialBalance: SAMPLE_TB } });
+    assert.equal(qbdTb.type, 'tb');
+    assert.equal(qbdTb.balanced, true);
+    assert.match(qbdTb.content, /!TRIALBAL/);
   });
 
   it('rejects prototype-pollution keys (__proto__, constructor, prototype)', () => {

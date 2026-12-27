@@ -25,7 +25,7 @@ function identitySlice(
   books: Books,
   fallbackName: string,
   explicitPath: string | undefined,
-): Pick<TaxHandoffInput, 'entity' | 'entityType' | 'legalName' | 'taxIds' | 'address'> {
+): Pick<TaxHandoffInput, 'entity' | 'entityType' | 'legalName' | 'taxIds' | 'ein' | 'address'> {
   const profile = discoverEntityProfile(books.dir, explicitPath);
   if (profile === null) {
     const entity: TaxSummaryEntity = { name: fallbackName, accountingMethod: 'accrual' };
