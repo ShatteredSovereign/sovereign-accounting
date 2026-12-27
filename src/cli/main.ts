@@ -174,6 +174,7 @@ const OPTIONS = {
   phone: { type: 'string' },
   email: { type: 'string' },
   'preserve-pl': { type: 'boolean', default: false },
+  'entity-profile': { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -238,8 +239,9 @@ Support
                                          --ein EIN --address TEXT --street --city --state --zip --phone --email
   recode [list|ID] [--account N] [--pattern TEXT] --as HANDLE
                                          list or recode suspense proposals and posted suspense entries
-  tax-handoff [--tax-year YYYY] [--out FILE]
+  tax-handoff [--tax-year YYYY] [--out FILE] [--entity-profile PATH]
                                          canonical sovereign.tax-handoff.v1 JSON for Tax Prep / Workpapers
+                                         embeds entityType from --entity-profile or a sibling/workspace profile
 
 
   --version, -v                              print the version and exit

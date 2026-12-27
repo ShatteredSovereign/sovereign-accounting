@@ -2,8 +2,11 @@
  * Builds a sovereign.tax-handoff.v1 contract from live books for CLI and UI exporters.
  */
 import { Books, buildBookToTaxBridge, buildIncomeStatement, buildSixColumnTrialBalance } from '../core/index.ts';
+import { discoverEntityProfile } from '../profile/index.ts';
+import { taxHandoffEntityFromProfile, taxHandoffIdentityFromProfile } from './handoff-identity.ts';
 import { exportTaxHandoffJson } from './tax-handoff.ts';
-import type { ExportOutput } from './types.ts';
+import type { TaxHandoffInput } from './tax-handoff.ts';
+import type { ExportOutput, TaxSummaryEntity } from './types.ts';
 import type { WorkspaceTier } from '../templates/coa-templates.ts';
 
 /** Options for exporting a tax-handoff document from open books. */
@@ -11,10 +14,24 @@ export interface BooksTaxHandoffOptions {
   readonly taxYear?: number;
   readonly tier?: WorkspaceTier;
   readonly generatedAt?: string;
+  readonly entityProfilePath?: string;
 }
 
 function yearBounds(taxYear: number): { from: string; to: string } {
   return { from: `${String(taxYear)}-01-01`, to: `${String(taxYear)}-12-31` };
+}
+
+function identitySlice(
+  books: Books,
+  fallbackName: string,
+  explicitPath: string | undefined,
+): Pick<TaxHandoffInput, 'entity' | 'entityType' | 'legalName' | 'taxIds' | 'address'> {
+  const profile = discoverEntityProfile(books.dir, explicitPath);
+  if (profile === null) {
+    const entity: TaxSummaryEntity = { name: fallbackName, accountingMethod: 'accrual' };
+    return { entity };
+  }
+  return { entity: taxHandoffEntityFromProfile(profile, fallbackName), ...taxHandoffIdentityFromProfile(profile) };
 }
 
 /** Exports canonical tax-handoff JSON, including schemaVersion and structured trial-balance rows. */
@@ -26,7 +43,7 @@ export function exportBooksTaxHandoff(books: Books, options: BooksTaxHandoffOpti
   const pnl = buildIncomeStatement(tb);
   return exportTaxHandoffJson({
     tier: options.tier ?? 'business',
-    entity: { name: status.name, accountingMethod: 'accrual' },
+    ...identitySlice(books, status.name, options.entityProfilePath),
     taxYear,
     generatedAt: options.generatedAt ?? new Date().toISOString(),
     booksHeadHash: status.head.hash,

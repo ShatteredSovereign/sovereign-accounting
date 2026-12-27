@@ -209,8 +209,9 @@ describe('P1 interactive UI, entity-profile init, and tax-handoff schema', () =>
 
       const exported = captureIo();
       assert.equal(await main(['tax-handoff', '--books', booksPath, '--tax-year', '2026', '--out', handoffPath, '--json'], exported.io), 0);
-      const handoff = JSON.parse(readFileSync(handoffPath, 'utf8')) as { schemaVersion: string; trialBalance: { accountCode: string; name: string; class: string; debitCents: number; creditCents: number; balanceCents: number }[] };
+      const handoff = JSON.parse(readFileSync(handoffPath, 'utf8')) as { schemaVersion: string; entityType?: string; trialBalance: { accountCode: string; name: string; class: string; debitCents: number; creditCents: number; balanceCents: number }[] };
       assert.equal(handoff.schemaVersion, TAX_HANDOFF_SCHEMA_VERSION);
+      assert.equal(handoff.entityType, 's_corp');
       const equipment = handoff.trialBalance.find((r) => r.accountCode === '1500');
       assert.equal(equipment?.name, 'Equipment');
       assert.equal(equipment?.class, 'A');

@@ -31,7 +31,9 @@ interface CsvTable {
 
 const TB_NAME_ALIASES = ['name', 'account', 'account name', 'acct name'] as const;
 const TB_CODE_ALIASES = ['code', 'account code', 'account number', 'number', 'acctnum', 'acct code', 'acct number', 'acct'] as const;
-const TB_EXPECTED_COLUMNS = 'account code (account_code, acct_code, code), account name (account_name, acct_name, name), debit, and credit';
+const TB_DEBIT_ALIASES = ['debit', 'debits', 'debit balance', 'debitbalance', 'ending debit'] as const;
+const TB_CREDIT_ALIASES = ['credit', 'credits', 'credit balance', 'creditbalance', 'ending credit'] as const;
+const TB_EXPECTED_COLUMNS = 'account code (account_code, acct_code, code), account name (account_name, acct_name, name), debit (debit_balance, ending_debit), and credit (credit_balance, ending_credit)';
 
 interface TxGroup {
   readonly externalRef: string;
@@ -88,8 +90,8 @@ function parseTbRow(row: CsvRow, map: ReadonlyMap<string, number>, counter: { co
   if (name === '' || name.toLowerCase() === 'total') return null;
   const code = cleanWithCount(pickField(row.fields, map, TB_CODE_ALIASES), counter);
   const srcType = cleanWithCount(pickField(row.fields, map, ['type', 'account type', 'class']), counter);
-  const debit = parseMoneyCentsStrict(pickField(row.fields, map, ['debit', 'debits']), 'line ' + String(row.line) + ' debit');
-  const credit = parseMoneyCentsStrict(pickField(row.fields, map, ['credit', 'credits']), 'line ' + String(row.line) + ' credit');
+  const debit = parseMoneyCentsStrict(pickField(row.fields, map, TB_DEBIT_ALIASES), 'line ' + String(row.line) + ' debit');
+  const credit = parseMoneyCentsStrict(pickField(row.fields, map, TB_CREDIT_ALIASES), 'line ' + String(row.line) + ' credit');
   if (debit < 0n || credit < 0n) fail('INVALID_INPUT', 'Negative debit/credit on trial balance line ' + String(row.line));
   return { account: { code, name, sourceType: srcType, suggestedClass: suggestAccountClass(srcType, name, code) }, debit, credit };
 }
@@ -142,8 +144,8 @@ function parseCoaOnly(source: MigrationSource, table: CsvTable): ParsedMigration
 }
 
 function readRowAmount(row: CsvRow, map: ReadonlyMap<string, number>): bigint {
-  const debitStr = pickField(row.fields, map, ['debit', 'debits']);
-  const creditStr = pickField(row.fields, map, ['credit', 'credits']);
+  const debitStr = pickField(row.fields, map, TB_DEBIT_ALIASES);
+  const creditStr = pickField(row.fields, map, TB_CREDIT_ALIASES);
   if (debitStr !== '' || creditStr !== '') {
     return parseMoneyCentsStrict(debitStr, 'line ' + String(row.line) + ' debit') -
       parseMoneyCentsStrict(creditStr, 'line ' + String(row.line) + ' credit');
@@ -200,7 +202,7 @@ function parseGroupedTransactions(source: MigrationSource, table: CsvTable): Par
 function parseAutoCsv(source: MigrationSource, rawText: string, openingDate: string): ParsedMigration {
   const table = loadCsvTable(rawText);
   if (hasAnyHeader(table.headerMap, ['date', 'transaction date'])) return parseGroupedTransactions(source, table);
-  if (hasAnyHeader(table.headerMap, ['debit', 'debits', 'credit', 'credits'])) return buildTrialBalanceResult(source, table, openingDate);
+  if (hasAnyHeader(table.headerMap, [...TB_DEBIT_ALIASES, ...TB_CREDIT_ALIASES])) return buildTrialBalanceResult(source, table, openingDate);
   return parseCoaOnly(source, table);
 }
 
@@ -222,7 +224,7 @@ export function parseWaveCsv(rawText: string, openingDate = '2026-01-01'): Parse
 /** Parses Generic Trial Balance / Opening Balances CSV with strict zero-variance proof. */
 export function parseTrialBalanceCsv(rawText: string, openingDate = '2026-01-01'): ParsedMigration {
   const table = loadCsvTable(rawText);
-  if (!hasAnyHeader(table.headerMap, ['debit', 'debits']) || !hasAnyHeader(table.headerMap, ['credit', 'credits'])) {
+  if (!hasAnyHeader(table.headerMap, TB_DEBIT_ALIASES) || !hasAnyHeader(table.headerMap, TB_CREDIT_ALIASES)) {
     fail('INVALID_INPUT', 'Trial balance CSV requires debit and credit columns');
   }
   return buildTrialBalanceResult('trial-balance', table, openingDate);
