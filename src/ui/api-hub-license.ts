@@ -73,9 +73,10 @@ async function handleSaveSibling(
 
 function handleLicenseStatus(session: UiWorkspaceSession, res: ServerResponse): void {
   const terms = checkTermsStatus(session.dataDir);
-  const license = session.licensePublicKey === null
-    ? getActiveLicenseStatus(session.dataDir, '')
-    : getActiveLicenseStatus(session.dataDir, session.licensePublicKey);
+  const license = getActiveLicenseStatus(
+    session.dataDir,
+    session.licensePublicKey,
+  );
   sendJson(res, HTTP_OK, {
     license,
     terms,
@@ -119,11 +120,8 @@ async function handleActivateLicense(
   const parsed = await readJsonBody(req);
   if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
   const licenseKey = strField(parsed.data, 'licenseKey');
-  const publicKey = strField(parsed.data, 'publicKey') || session.licensePublicKey || '';
-  if (publicKey.trim() === '') {
-    sendJson(res, HTTP_BAD_REQUEST, { error: 'Ed25519 license verification public key is required' });
-    return;
-  }
+  const requested = strField(parsed.data, 'publicKey').trim();
+  const publicKey = requested === '' ? session.licensePublicKey : requested;
   try {
     const record = activateLicenseKey(session.dataDir, licenseKey, publicKey);
     const status = getActiveLicenseStatus(session.dataDir, publicKey);

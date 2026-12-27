@@ -41,3 +41,9 @@ export {
   type ActiveLicenseStatus,
   type StoredLicenseActivation,
 } from './license-store.ts';
+export {
+  EMBEDDED_LICENSE_PUBLIC_KEY,
+  EMBEDDED_LICENSE_PUBLIC_KEY_SHA256,
+  resolveLicensePublicKey,
+  resolveRuntimeLicensePublicKey,
+} from '../support/license-public-key.ts';

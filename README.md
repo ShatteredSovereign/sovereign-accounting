@@ -214,6 +214,8 @@ post N --as HUMAN         reverse N --date DATE --as HANDLE [--memo TEXT]
 tb [--as-of DATE]         gl [--account N] [--from DATE] [--to DATE]      verify [--head HASH]
 ```
 
+Offline paid licenses: `sa license status`, `sa license activate <key>` (or `--key` / `--key-file`), and `sa license deactivate`. Verification uses the embedded Infinite Systems LLC Ed25519 public key; override with `--public-key-file` or `SOVEREIGN_LICENSE_PUBLIC_KEY`. Shared company identity: `sa entity-profile show --file entity-profile.json` (tax IDs masked).
+
 Every command takes `--books FILE` and `--json`. References look like `proposal:3`, `je:12`, `src:S-0001`, `acct:1000` and `tb:2025-12-31`. Signing a `tb:` reference approves the trial balance as of that date; if a back-dated entry later changes those numbers, `verify` warns that the sign-off is stale.
 
 Exit codes: 0 success, 1 refused or verify failed, 2 usage error.

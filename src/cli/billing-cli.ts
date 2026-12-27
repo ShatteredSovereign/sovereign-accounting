@@ -14,6 +14,7 @@ import {
   readLicenseKeyFile,
   type SupportInfoOptions,
 } from '../support/support-info.ts';
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 
 export const BILLING_COMMAND = 'billing';
 export const BILLING_HELP =
@@ -50,7 +51,10 @@ export function isBillingRequest(argv: readonly string[]): boolean {
 /** Renders the billing command output for arguments after `billing`. */
 export function renderBillingCommand(argv: readonly string[], options: BillingCliOptions): string {
   const licenseKey = readFlagFile(argv, '--license-file');
-  const publicKey = readFlagFile(argv, '--public-key-file');
+  const publicKeyFile = flagValue(argv, '--public-key-file');
+  const publicKey = licenseKey === undefined
+    ? undefined
+    : resolveLicensePublicKey(publicKeyFile === undefined ? {} : { publicKeyFile });
   const infoOptions: SupportInfoOptions = {
     taxPackVersion: options.taxPackVersion,
     ...(licenseKey === undefined ? {} : { licenseKey }),

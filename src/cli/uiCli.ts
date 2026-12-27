@@ -4,6 +4,7 @@
 
 import { resolve } from 'node:path';
 import { startSaUiServer } from '../ui/server.ts';
+import { cliLicensePublicKey } from './licenseCli.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
 
 const DEFAULT_UI_PORT = 4173;
@@ -34,6 +35,7 @@ function buildUiServerOptions(opts: Ctx['opts']): Parameters<typeof startSaUiSer
   const dataDirOpt = readStringOpt(opts, 'data-dir') ?? process.env['SOVEREIGN_DATA_DIR'];
   const booksOpt = readStringOpt(opts, 'books');
   const debugLogPath = resolveDebugLogPath(opts);
+  const publicKeyFile = readStringOpt(opts, 'public-key-file');
   return {
     host: '127.0.0.1',
     port: parseUiPort(readStringOpt(opts, 'port')),
@@ -41,6 +43,7 @@ function buildUiServerOptions(opts: Ctx['opts']): Parameters<typeof startSaUiSer
     ...(dataDirOpt && dataDirOpt.trim().length > 0 ? { dataDir: resolve(dataDirOpt) } : {}),
     ...(booksOpt === undefined ? {} : { booksPath: resolve(booksOpt) }),
     ...(debugLogPath === undefined ? {} : { debugLogPath }),
+    licensePublicKey: cliLicensePublicKey(publicKeyFile),
   };
 }
 

@@ -20,6 +20,7 @@ import { parsePopoutParams } from '../workspace/index.ts';
 import { buildClientAppJs, renderWorkspaceShellPage, type UiRouteId } from './shell.ts';
 import type { ByokProviderAdapter } from '../suite/byok/index.ts';
 import { createWorkspaceSession, type UiWorkspaceSession } from './workspace-state.ts';
+import { EMBEDDED_LICENSE_PUBLIC_KEY } from '../support/license-public-key.ts';
 
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
@@ -178,7 +179,7 @@ export async function startSaUiServer(options: SaUiServerOptions = {}): Promise<
   assertLoopbackBindHost(host);
   const requestedPort = options.port ?? 0;
   const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath, options.dataDir, options.byokAdapter);
-  if (options.licensePublicKey !== undefined) session.licensePublicKey = options.licensePublicKey;
+  session.licensePublicKey = options.licensePublicKey ?? EMBEDDED_LICENSE_PUBLIC_KEY;
   const csrfToken = generateCsrfToken();
   const debugLogger = createUiDebugLogger(options.debugLogPath);
 
