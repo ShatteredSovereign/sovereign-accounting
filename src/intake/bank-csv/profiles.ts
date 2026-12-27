@@ -34,6 +34,12 @@ export interface Profile {
   /** For a file with no header row: names for its columns, in order, and a test of one record. */
   readonly headerless?: { readonly names: readonly string[]; readonly test: (fields: readonly string[]) => boolean };
   readonly date: string;
+  /** Transaction date column when the export has one distinct from the posting date. */
+  readonly txnDate?: string | null;
+  /** Posting date column when the export has one. */
+  readonly postDate?: string | null;
+  /** Issuer reference / transaction id column when the export has one. */
+  readonly reference?: string | null;
   /** Fixed date order, or null to infer it from the file. */
   readonly order: DateOrder | null;
   readonly description: string;
@@ -49,7 +55,7 @@ export const PROFILES: readonly Profile[] = [
   },
   {
     id: 'chase-card', label: 'Chase credit card', header: ['transaction date', 'post date', 'description', 'category', 'type', 'amount'],
-    date: 'post date', order: 'mdy', description: 'description', amount: { kind: 'signed', column: 'amount' }, balance: null,
+    date: 'post date', txnDate: 'transaction date', postDate: 'post date', order: 'mdy', description: 'description', amount: { kind: 'signed', column: 'amount' }, balance: null,
   },
   {
     id: 'bofa-checking', label: 'Bank of America checking or savings', header: ['date', 'description', 'amount', 'running bal.'],
@@ -57,7 +63,7 @@ export const PROFILES: readonly Profile[] = [
   },
   {
     id: 'bofa-card', label: 'Bank of America credit card', header: ['posted date', 'reference number', 'payee', 'address', 'amount'],
-    date: 'posted date', order: 'mdy', description: 'payee', amount: { kind: 'signed', column: 'amount' }, balance: null,
+    date: 'posted date', postDate: 'posted date', reference: 'reference number', order: 'mdy', description: 'payee', amount: { kind: 'signed', column: 'amount' }, balance: null,
   },
   {
     id: 'wells-fargo', label: 'Wells Fargo (no header row)', header: [],
@@ -69,7 +75,7 @@ export const PROFILES: readonly Profile[] = [
   },
   {
     id: 'capital-one-card', label: 'Capital One credit card', header: ['transaction date', 'posted date', 'card no.', 'description', 'category', 'debit', 'credit'],
-    date: 'posted date', order: null, description: 'description', amount: { kind: 'split', out: 'debit', in: 'credit' }, balance: null,
+    date: 'posted date', txnDate: 'transaction date', postDate: 'posted date', order: null, description: 'description', amount: { kind: 'split', out: 'debit', in: 'credit' }, balance: null,
   },
   {
     id: 'capital-one-360', label: 'Capital One 360 checking or savings',
@@ -170,6 +176,9 @@ function indexOf(names: readonly string[]): Map<string, number> {
 
 const SYNONYMS = {
   date: ['posted date', 'posting date', 'post date', 'date', 'transaction date', 'trans date', 'trans. date', 'value date', 'booking date'],
+  txnDate: ['transaction date', 'trans date', 'trans. date', 'txn date'],
+  postDate: ['posted date', 'posting date', 'post date'],
+  reference: ['transaction id', 'reference number', 'reference', 'ref', 'fitid'],
   description: ['description', 'transaction description', 'payee', 'merchant', 'name', 'memo', 'narrative', 'details'],
   amount: ['amount', 'transaction amount', 'amt', 'amount (usd)'],
   out: ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'charges'],
@@ -207,6 +216,8 @@ function genericMapping(fields: readonly string[], index: number): Mapping | nul
   const profile: Profile = {
     id: 'generic', label: 'Generic bank CSV', header: names.filter((n) => n !== ''), date, order: null, description,
     amount: rule, balance: firstOf(names, SYNONYMS.balance),
+    txnDate: firstOf(names, SYNONYMS.txnDate), postDate: firstOf(names, SYNONYMS.postDate),
+    reference: firstOf(names, SYNONYMS.reference),
   };
   return { profile, headerIndex: index, columns: indexOf(names), assumptions: buildGenericAssumptions(amount, out, inn, description) };
 }

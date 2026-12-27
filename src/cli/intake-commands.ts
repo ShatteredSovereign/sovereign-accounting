@@ -29,6 +29,10 @@ function buildIntakeOptions(c: Ctx, by: string): IntakeOptions {
   const profile = opt(c, 'profile');
   const prov = opt(c, 'provenance');
   const order = dateOrder(c);
+  const taxYearRaw = opt(c, 'tax-year');
+  if (taxYearRaw !== undefined && !/^[0-9]{4}$/.test(taxYearRaw)) {
+    throw new UsageError('--tax-year must be a four-digit year');
+  }
   return {
     by,
     ...(bank === undefined ? {} : { bankAccount: bank }),
@@ -36,6 +40,7 @@ function buildIntakeOptions(c: Ctx, by: string): IntakeOptions {
     ...(profile === undefined ? {} : { profile }),
     ...(prov === undefined ? {} : { provenance: prov as Provenance }),
     ...(order === undefined ? {} : { dateOrder: order }),
+    ...(taxYearRaw === undefined ? {} : { taxYear: Number(taxYearRaw) }),
   };
 }
 

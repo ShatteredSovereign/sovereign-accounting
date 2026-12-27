@@ -13,6 +13,10 @@ export {
   backupWithholdingCentsFor,
   corpExemptionApplies,
   evaluate1099Filing,
+  evaluate1099FromPayments,
+  classifyPaymentRail,
+  is1099kPaymentRail,
+  partition1099Payments,
   form1099MiscBox10ThresholdCents,
   form1099MiscGeneralThresholdCents,
   form1099NecThresholdCents,
@@ -21,7 +25,16 @@ export {
   type Form1099FilingInput,
   type Form1099FilingResult,
   type Form1099PaymentCategory,
+  type Form1099PaymentRail,
+  type Form1099PaymentLine,
+  type Form1099PaymentsInput,
 } from './core/form-1099.ts';
+export {
+  FORM_1099_DIV_THRESHOLD_CENTS,
+  evaluate1099DivAep,
+  type Form1099DivAepInput,
+  type Form1099DivAepResult,
+} from './core/form-1099-div.ts';
 export { evaluate1099Compliance, type Vendor1099ComplianceRow, type VendorProfile } from './core/subledgers.ts';
 export { periodTrialBalance } from './core/reports.ts';
 export {

@@ -14,7 +14,7 @@ This is what `sa intake` does today (phase P1, first slice), how it reads a bank
 
 Each file is one transaction: it is recorded with all of its proposals, or not at all. One bad file in a folder does not stop the others.
 
-PDFs and images are stored as source documents that proposals can cite (by page; their quotes are recorded as unchecked). Reading text from them (QuickBooks PDFs, receipt OCR) is a later slice of P1.
+Credit-card statement PDFs (Chase Ink, Umpqua Visa, and similar two-date layouts) are read offline: the built-in PDF text extractor runs first, then local `pdftotext` if it is installed. Each line keeps `txn_date` and `post_date`, gets a deterministic `transaction_id`, and is proposed like a CSV row. Overlapping monthly or multi-year files are deduplicated by `transaction_id` (or a content hash when the issuer printed none). `--tax-year YYYY` proposes only rows whose `txn_date` falls in that year and lists prior-year cutoff items, including prior-year checks that clear after 1 January. Receipt PDFs and images are still stored and citable; receipt OCR is a later slice.
 
 ## Turning a bank row into a proposed entry
 
@@ -27,7 +27,7 @@ Every layout is normalised to one sign convention: **positive is money into the 
 
 That one rule is right for both kinds of account: money into a checking account debits it, and a card purchase credits the card liability. The offset account is usually a suspense or "uncategorised" account. A person (or an agent, as a new proposal) re-codes it before approval; this slice does not categorise.
 
-The entry's date is the posting date when the file has one, the memo is the bank's description (control and direction-override characters removed), and the citation is the source and the line the record starts on. When the description appears byte for byte on that line, it is also the citation's quote, and the core checks it. Otherwise the citation has no quote. `sa proposals show N` prints the cited file's SHA-256 and line.
+The entry's date is the transaction date when the file has one, otherwise the posting date. Both dates stay on the parsed row. The memo is the bank's description (control and direction-override characters removed), and the citation is the source and the line the record starts on. When the description appears byte for byte on that line, it is also the citation's quote, and the core checks it. Otherwise the citation has no quote. `sa proposals show N` prints the cited file's SHA-256 and line.
 
 ## Layouts
 
@@ -74,7 +74,7 @@ Intake is safe to repeat. The same bytes are never stored twice and never produc
 
 - No categorisation: every row goes to the offset account. Rules and agent suggestions come later.
 - Layouts live in code. The design's human-approved mapping-profile table ([pipeline](pipeline.md) section 1.4) is not built yet; until then a person approves the reading by reviewing the proposals, and the generic profile states its guesses.
-- No statement-period or overlap check against earlier files yet, and no tie to a printed beginning or ending balance (the Bank of America summary block is skipped, not checked).
+- No tie to a printed beginning or ending balance (the Bank of America summary block is skipped, not checked). Cross-file overlap is dropped by `transaction_id` / content hash after the first file has been proposed.
 - Proposals cannot be withdrawn yet. A wrong proposal stays open; do not approve it.
-- OFX, QFX, QIF and Excel files are not read. PDFs and images are stored and citable, not read.
+- OFX, QFX, QIF and Excel files are not read by `sa intake`. Receipt PDFs and images are stored and citable, not OCR'd. Credit-card statement PDFs are read.
 - No watch folder or `--move`; intake is run by hand.

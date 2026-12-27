@@ -2,7 +2,7 @@
  * Public API of intake: take files into a set of books, and the bank CSV reader on its own.
  * Zero runtime dependencies, like the core. OCR and PDF text extraction arrive in a later phase.
  */
-export { intake, EXTRACTOR_ID, MAX_INTAKE_BYTES, MAX_INTAKE_FILES, SUPPORTED, type DocKind, type IntakeItem, type IntakeOptions } from './intake.ts';
+export { intake, EXTRACTOR_ID, CARD_PDF_EXTRACTOR_ID, MAX_INTAKE_BYTES, MAX_INTAKE_FILES, SUPPORTED, type DocKind, type IntakeItem, type IntakeOptions } from './intake.ts';
 export { parseBankCsv, MAX_CSV_BYTES, MAX_CSV_ROWS, type BankRow, type BankStatement, type ParseOptions, type RowNote } from './bank-csv/parse.ts';
 export { parseBankAmount } from './bank-csv/amount.ts';
 export { parseBankDate, inferDateOrder, DATE_ORDERS, type DateOrder } from './bank-csv/dates.ts';
@@ -27,6 +27,20 @@ export {
   type PdfExtractorHook,
   type PdfIntakeOptions,
 } from './pdf-extract.ts';
+export {
+  parseCardStatementText,
+  detectCardStatementProfile,
+  looksLikeCardStatement,
+  cardTransactionId,
+  cardContentHash,
+  findStatementClosingDate,
+  type CardStatement,
+  type CardStatementRow,
+  type CardStatementProfile,
+} from './card-statement.ts';
+export { readCardPdfStatement, type CardPdfRead } from './card-pdf.ts';
+export { splitRowsByTaxYear, taxYearSplitNotes, type TaxYearSplit, type PriorYearCutoffItem } from './tax-year-split.ts';
+export { seenStatementIds, dedupeStatementRows } from './cross-file-dedupe.ts';
 export {
   ingestUniversalFile,
   type UniversalIngestOptions,

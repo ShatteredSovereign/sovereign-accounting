@@ -12,6 +12,7 @@ import { parseBankAmount } from './amount.ts';
 import { runChecks, type BankChecks } from './checks.ts';
 import { inferDateOrder, parseBankDate, type DateOrder } from './dates.ts';
 import { detectProfile, type AmountRule, type Mapping } from './profiles.ts';
+import { statementContentHash, statementTransactionId } from '../txn-id.ts';
 
 /** Larger CSVs are stored as source documents but not parsed; split them first. */
 export const MAX_CSV_BYTES = 20 * 1024 * 1024;
@@ -23,6 +24,10 @@ const MAX_LISTED = 100;
 export interface BankRow {
   readonly line: number;
   readonly date: string;
+  /** Transaction date (YYYY-MM-DD). Equals `date` when the file has only one date column. */
+  readonly txnDate: string;
+  /** Posting date (YYYY-MM-DD). Equals `date` when the file has only one date column. */
+  readonly postDate: string;
   readonly description: string;
   /** Positive is money into the account, negative is money out. */
   readonly amountCents: bigint;
@@ -30,6 +35,9 @@ export interface BankRow {
   /** Text that appears verbatim on the cited line, for the core's quote check; null if none is safe. */
   readonly quote: string | null;
   readonly formulaLike: boolean;
+  /** Issuer reference or deterministic content-hash id used for cross-file dedupe. */
+  readonly transactionId: string;
+  readonly contentHash: string;
 }
 
 /** A note about one line of a CSV: a skipped line or a row-level error, with the reason. */
@@ -174,15 +182,28 @@ function toRow(rec: CsvRecord, m: Mapping, order: DateOrder, quoteLines: readonl
   if (amount === null) return handleMissingAmount(balanceText, dateText);
   if (amount === 0n) return { skip: 'zero amount' };
   const description = cleanText(optionalCell(rec, m, p.description));
+  const postDate = parseOptionalDate(optionalCell(rec, m, p.postDate ?? null), order) ?? parseBankDate(dateText, order);
+  const txnDate = parseOptionalDate(optionalCell(rec, m, p.txnDate ?? null), order) ?? postDate;
+  const issuerRef = optionalCell(rec, m, p.reference ?? null).trim();
+  const contentHash = statementContentHash(txnDate, postDate, description, amount);
   return {
     line: rec.line,
     date: parseBankDate(dateText, order),
+    txnDate,
+    postDate,
     description,
     amountCents: amount,
     balanceCents: balanceText.trim() === '' ? null : parseBankAmount(balanceText),
     quote: quoteFor(description, rec.line, quoteLines),
     formulaLike: rec.fields.some((f) => looksLikeFormula(f) && parseOrNull(f) === null),
+    transactionId: statementTransactionId(issuerRef === '' ? null : issuerRef, txnDate, postDate, description, amount),
+    contentHash,
   };
+}
+
+function parseOptionalDate(text: string, order: DateOrder): string | null {
+  if (text.trim() === '') return null;
+  return parseBankDate(text, order);
 }
 
 function isNonZero(v: bigint | null): boolean {

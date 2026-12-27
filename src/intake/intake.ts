@@ -21,10 +21,22 @@ import { hashFile, toHex } from '../core/hash.ts';
 import { detectMediaType, resolveStoredPath, safeOriginalName } from '../core/source-docs.ts';
 import type { DateOrder } from './bank-csv/dates.ts';
 import { parseBankCsv, type BankStatement } from './bank-csv/parse.ts';
+import { readCardPdfStatement } from './card-pdf.ts';
 import { scanStatementRows } from './sanitize-rows.ts';
+import {
+  bankRowToIntake,
+  cardRowToIntake,
+  cardStatementAsBank,
+  identityChecks,
+  prepareStatementRows,
+  proposeIntakeRows,
+} from './statement-rows.ts';
+import { assertTaxYear } from './tax-year-split.ts';
 
 /** Identifier and version of the bank CSV extractor, recorded with every extraction it makes. */
 export const EXTRACTOR_ID = 'bank-csv@1';
+/** Identifier and version of the credit-card PDF extractor. */
+export const CARD_PDF_EXTRACTOR_ID = 'card-pdf@1';
 /** Bigger files are refused before anything is copied. */
 export const MAX_INTAKE_BYTES = 100 * 1024 * 1024;
 /** Most files one intake call takes in from a folder; larger folders are refused before anything is copied. */
@@ -45,6 +57,8 @@ export interface IntakeOptions {
   readonly profile?: string;
   readonly dateOrder?: DateOrder;
   readonly provenance?: Provenance;
+  /** When set, only rows whose txn_date falls in this tax year are proposed. */
+  readonly taxYear?: number;
 }
 
 /** The outcome for one file: added, duplicate (same bytes already stored) or skipped (with reason), the source number it became, the proposal range it produced, and the parsed statement with its checks. */
@@ -68,6 +82,7 @@ export const SUPPORTED = 'PDF, CSV and images (PNG, JPEG, GIF, TIFF, WEBP, HEIC)
 /** Take a file or folder into the books: store each supported file read-only, skip exact duplicates, and turn each bank or card CSV row into a PROPOSED entry when both accounts are given. Returns one IntakeItem per file; nothing is posted. */
 export function intake(books: Books, target: string, options: IntakeOptions): IntakeItem[] {
   const accounts = checkAccounts(books, options);
+  if (options.taxYear !== undefined) assertTaxYear(options.taxYear);
   books.actor(options.by);
   const root = resolve(target);
   const found = collect(books, root);
@@ -216,7 +231,7 @@ function storeNewFile(ctx: IntakeFileCtx, abs: string, rel: string, kind: DocKin
     const notes = revisions.length === 0
       ? []
       : ['same file name as ' + revisions.join(', ') + ' but different content: possibly a revised copy; a person decides which counts'];
-    const read = kind === 'bank_csv' ? extract(ctx, src) : referenceOnly(kind);
+    const read = readStored(ctx, src, kind);
     return {
       path: rel, status: 'added' as const, kind, source: src.displayNo, sha256: src.sha256,
       reason: null, proposals: read.proposals, notes: [...notes, ...read.notes], statement: read.statement,
@@ -256,11 +271,17 @@ function referenceOnly(kind: DocKind): Read {
 function duplicate(ctx: IntakeFileCtx, rel: string, kind: DocKind, src: SourceDoc): IntakeItem {
   const base = { path: rel, status: 'duplicate' as const, kind, source: src.displayNo, sha256: src.sha256, reason: null };
   const note = 'same bytes as ' + src.displayNo + ' (' + src.originalName + '); nothing new was stored';
-  if (kind !== 'bank_csv' || ctx.accounts === null || ctx.books.extractions(src.displayNo).length > 0) {
+  if ((kind !== 'bank_csv' && kind !== 'pdf') || ctx.accounts === null || ctx.books.extractions(src.displayNo).length > 0) {
     return { ...base, proposals: null, notes: [note], statement: null };
   }
-  const read = ctx.books.batch(() => extract(ctx, src));
+  const read = ctx.books.batch(() => readStored(ctx, src, kind));
   return { ...base, proposals: read.proposals, notes: [note, ...read.notes], statement: read.statement };
+}
+
+function readStored(ctx: IntakeFileCtx, src: SourceDoc, kind: DocKind): Read {
+  if (kind === 'bank_csv') return extract(ctx, src);
+  if (kind === 'pdf') return extractPdf(ctx, src);
+  return referenceOnly(kind);
 }
 
 interface Read { readonly proposals: { first: number; last: number } | null; readonly notes: string[]; readonly statement: BankStatement | null }
@@ -279,29 +300,42 @@ function parseStoredStatement(ctx: IntakeFileCtx, src: SourceDoc): { st: BankSta
   }
 }
 
-function proposeStatementRows(ctx: IntakeFileCtx, src: SourceDoc, st: BankStatement, accounts: Accounts): { first: number; last: number } {
-  const ids = st.rows.map((r) => ctx.books.propose({
-    date: r.date,
-    memo: r.description === '' ? '(no description)' : r.description,
-    lines: [
-      { account: accounts.bank, amountCents: r.amountCents },
-      { account: accounts.offset, amountCents: -r.amountCents, memo: 'uncategorised; re-code before approving' },
-    ],
-    cites: [{ source: src.displayNo, line: r.line, ...(r.quote === null ? {} : { quote: r.quote }) }],
-  }, ctx.options.by).id);
-  const proposals = { first: ids[0] ?? 0, last: ids[ids.length - 1] ?? 0 };
+function proposePreparedRows(
+  ctx: IntakeFileCtx,
+  src: SourceDoc,
+  st: BankStatement,
+  accounts: Accounts,
+  extractor: string,
+  rows: ReturnType<typeof bankRowToIntake>[],
+): Read {
+  const prepared = prepareStatementRows(ctx.books, rows, ctx.options.taxYear);
+  const notes = [...prepared.notes];
+  const proposals = prepared.propose.length === 0
+    ? null
+    : proposeIntakeRows(ctx.books, src, prepared.propose, accounts, ctx.options.by);
   ctx.books.recordExtraction(
-    { source: src.displayNo, extractor: EXTRACTOR_ID, profile: st.profile, rowCount: st.rows.length, proposals, checks: extractionReport(st) },
+    {
+      source: src.displayNo,
+      extractor,
+      profile: st.profile,
+      rowCount: st.rows.length,
+      proposals,
+      checks: identityChecks(prepared, extractionReport(st)),
+    },
     ctx.options.by,
   );
-  return proposals;
+  if (prepared.propose.length === 0) notes.push('no rows left to propose after dedupe and tax-year cutoff');
+  return { proposals, statement: st, notes };
 }
 
-function extract(ctx: IntakeFileCtx, src: SourceDoc): Read {
-  const parsed = parseStoredStatement(ctx, src);
-  if ('error' in parsed) return { proposals: null, statement: null, notes: [parsed.error] };
-  const { st } = parsed;
-  const notes = [...st.assumptions, ...scanStatementRows(st)];
+function finishExtract(
+  ctx: IntakeFileCtx,
+  src: SourceDoc,
+  st: BankStatement,
+  notes: string[],
+  extractor: string,
+  rows: ReturnType<typeof bankRowToIntake>[],
+): Read {
   if (st.errorCount > 0) {
     const sample = st.errors.slice(0, MAX_REPORTED_ERRORS).map((e) => 'line ' + String(e.line) + ': ' + e.message).join('; ');
     notes.push(String(st.errorCount) + ' row(s) could not be read, so no entries were proposed from this file: ' + sample);
@@ -311,7 +345,38 @@ function extract(ctx: IntakeFileCtx, src: SourceDoc): Read {
   if (ctx.accounts === null) {
     return { proposals: null, statement: st, notes: [...notes, String(st.rows.length) + ' rows read; run intake again with --bank-account and --offset-account to propose entries'] };
   }
-  return { proposals: proposeStatementRows(ctx, src, st, ctx.accounts), statement: st, notes };
+  const proposed = proposePreparedRows(ctx, src, st, ctx.accounts, extractor, rows);
+  return { ...proposed, notes: [...notes, ...proposed.notes] };
+}
+
+function extract(ctx: IntakeFileCtx, src: SourceDoc): Read {
+  const parsed = parseStoredStatement(ctx, src);
+  if ('error' in parsed) return { proposals: null, statement: null, notes: [parsed.error] };
+  const { st } = parsed;
+  const notes = [...st.assumptions, ...scanStatementRows(st)];
+  return finishExtract(ctx, src, st, notes, EXTRACTOR_ID, st.rows.map(bankRowToIntake));
+}
+
+function extractPdf(ctx: IntakeFileCtx, src: SourceDoc): Read {
+  const stored = resolveStoredPath(ctx.books.dir, src.storedPath);
+  try {
+    const bytes = readFileSync(stored);
+    const read = readCardPdfStatement(bytes, stored);
+    if (read.statement.rows.length === 0 && read.statement.errors.length === 0) return referenceOnly('pdf');
+    const st = cardStatementAsBank(read.statement);
+    const notes = [
+      ...st.assumptions,
+      `read ${String(st.rows.length)} credit-card row(s) from PDF via ${read.extractorId}; txn_date and post_date kept`,
+    ];
+    return finishExtract(ctx, src, st, notes, CARD_PDF_EXTRACTOR_ID, read.statement.rows.map(cardRowToIntake));
+  } catch (err) {
+    if (!(err instanceof SaError)) throw err;
+    return {
+      proposals: null,
+      statement: null,
+      notes: ['stored as a PDF source that proposals can cite; text is not read from it yet (OCR comes in a later phase)'],
+    };
+  }
 }
 
 /** What the journal keeps about one extraction: the layout, the guesses and the checks. */
