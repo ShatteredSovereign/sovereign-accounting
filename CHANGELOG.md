@@ -2,6 +2,8 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Trial-balance and bank CSV parsers normalize headers by trimming, lowercasing, turning `_` and `-` into spaces, and collapsing whitespace, so `account_code`, `account-code`, `acct_code`, and `account_name` import cleanly. A non-empty trial-balance CSV that yields 0 accounts now fails with the detected headers and expected columns instead of exiting 0 with `trial balance verified: true`.
+- Recode treats suspense by holding-account name or dedicated codes `6999`/`9999`. A client's real `6900 Shop Supplies` is never listed as uncategorized suspense; when a trial-balance import claims `6900` as a named expense, `9999 Uncategorized Suspense` is added if no other suspense account remains.
 - Trial-balance import keeps the client's own account codes and names. Unused template accounts at the same code are renamed through an append-only `account.renamed` journal event; a posted account is never silently relabeled. `1200 Accounts Receivable` is no longer remapped onto template `1100`.
 - A prior-year trial balance posted as a fiscal-year opening (`YYYY-01-01` by default) closes revenue and expense into retained earnings so the new year's P&L starts at `$0.00`. Pass `--preserve-pl` to keep mid-year year-to-date P&L balances.
 - `sa entity-profile init` infers `entityType` from the books, stores `--ein` as `taxIds.ein`, documents `--ein` / `--entity-type` / `--legal-name` / `--address` / `--phone` / `--email` / `--out`, and writes `--address` or `--street`/`--city`/`--state`/`--zip` as a structured address object.

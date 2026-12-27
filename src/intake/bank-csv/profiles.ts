@@ -13,7 +13,7 @@
  * common header names and its guesses are listed so a person can check them.
  */
 import { fail } from '../../core/errors.ts';
-import type { CsvRecord } from '../../core/csv.ts';
+import { normalizeCsvHeader, type CsvRecord } from '../../core/csv.ts';
 import type { DateOrder } from './dates.ts';
 
 /** How a profile finds the signed amount of a row: one signed column, separate out and in columns, or an unsigned column plus a type column. */
@@ -94,9 +94,9 @@ export interface Mapping {
 
 const SEARCH_ROWS = 30;
 
-/** Normalizes a CSV header cell by stripping BOM, trimming, lowercasing, and collapsing spaces. */
+/** Normalizes a CSV header cell: BOM, trim, lowercase, `_`/`-` to spaces, collapsed whitespace. */
 export function normaliseHeader(cell: string): string {
-  return cell.replace(/^\uFEFF/u, '').trim().toLowerCase().replace(/\s+/gu, ' ');
+  return normalizeCsvHeader(cell);
 }
 
 function tryNamedProfile(records: readonly CsvRecord[], forced: string | undefined, limit: number): Mapping | null {

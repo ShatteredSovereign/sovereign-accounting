@@ -63,7 +63,7 @@ function recodeRow(item: { kind: string; id: number; memo: string }, options: st
   ].join('');
 }
 
-/** Queue of 6900/suspense items that can be recoded in the browser. */
+/** Queue of suspense items that can be recoded in the browser. */
 export function renderRecodeQueueCard(books: Books): string {
   const items = listSuspenseItems(books);
   const options = accountOptions(books);

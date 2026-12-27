@@ -1,6 +1,9 @@
 /** Public recode helpers for suspense proposals and posted suspense entries. */
 export {
   addNoteSource,
+  DEDICATED_SUSPENSE_NAME,
+  DEDICATED_SUSPENSE_NUMBER,
+  ensureDedicatedSuspenseAccount,
   isSuspenseAccount,
   listSuspenseItems,
   recodeByPattern,

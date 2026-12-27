@@ -2,7 +2,7 @@
  * Deterministic CSV migration parsers for QuickBooks Online, Xero, Wave, and Generic Trial Balance.
  * Enforces exact bigint cents (FM-023), zero-variance balancing, and untrusted-text sanitization.
  */
-import { readCsv } from '../core/csv.ts';
+import { normalizeCsvHeader, readCsv } from '../core/csv.ts';
 import { fail } from '../core/errors.ts';
 import {
   normalizeImportDate,
@@ -25,8 +25,13 @@ interface CsvRow {
 
 interface CsvTable {
   readonly headerMap: ReadonlyMap<string, number>;
+  readonly detectedHeaders: readonly string[];
   readonly rows: readonly CsvRow[];
 }
+
+const TB_NAME_ALIASES = ['name', 'account', 'account name', 'acct name'] as const;
+const TB_CODE_ALIASES = ['code', 'account code', 'account number', 'number', 'acctnum', 'acct code', 'acct number', 'acct'] as const;
+const TB_EXPECTED_COLUMNS = 'account code (account_code, acct_code, code), account name (account_name, acct_name, name), debit, and credit';
 
 interface TxGroup {
   readonly externalRef: string;
@@ -36,17 +41,22 @@ interface TxGroup {
   readonly firstLine: number;
 }
 
+function rememberHeader(headerMap: Map<string, number>, detectedHeaders: string[], raw: string, index: number): void {
+  const trimmed = raw.trim();
+  if (trimmed !== '') detectedHeaders.push(trimmed);
+  const key = normalizeCsvHeader(raw);
+  if (key !== '' && !headerMap.has(key)) headerMap.set(key, index);
+}
+
 function loadCsvTable(rawText: string): CsvTable {
   const records = readCsv(rawText).filter((r) => r.fields.some((f) => f.trim() !== ''));
   if (records.length < 2) fail('INVALID_INPUT', 'CSV migration file requires a header row and at least one data row');
   const header = records[0];
   if (header === undefined) fail('INVALID_INPUT', 'Missing CSV header row');
   const headerMap = new Map<string, number>();
-  for (let i = 0; i < header.fields.length; i++) {
-    const key = (header.fields[i] ?? '').replace(/^\*/, '').trim().toLowerCase();
-    if (key !== '' && !headerMap.has(key)) headerMap.set(key, i);
-  }
-  return { headerMap, rows: records.slice(1) };
+  const detectedHeaders: string[] = [];
+  for (let i = 0; i < header.fields.length; i++) rememberHeader(headerMap, detectedHeaders, header.fields[i] ?? '', i);
+  return { headerMap, detectedHeaders, rows: records.slice(1) };
 }
 
 function pickField(fields: readonly string[], map: ReadonlyMap<string, number>, aliases: readonly string[]): string {
@@ -74,14 +84,23 @@ interface TbRowParsed {
 }
 
 function parseTbRow(row: CsvRow, map: ReadonlyMap<string, number>, counter: { count: number }): TbRowParsed | null {
-  const name = cleanWithCount(pickField(row.fields, map, ['name', 'account', 'account name']), counter);
+  const name = cleanWithCount(pickField(row.fields, map, TB_NAME_ALIASES), counter);
   if (name === '' || name.toLowerCase() === 'total') return null;
-  const code = cleanWithCount(pickField(row.fields, map, ['code', 'account code', 'account number', 'number', 'acctnum']), counter);
+  const code = cleanWithCount(pickField(row.fields, map, TB_CODE_ALIASES), counter);
   const srcType = cleanWithCount(pickField(row.fields, map, ['type', 'account type', 'class']), counter);
   const debit = parseMoneyCentsStrict(pickField(row.fields, map, ['debit', 'debits']), 'line ' + String(row.line) + ' debit');
   const credit = parseMoneyCentsStrict(pickField(row.fields, map, ['credit', 'credits']), 'line ' + String(row.line) + ' credit');
   if (debit < 0n || credit < 0n) fail('INVALID_INPUT', 'Negative debit/credit on trial balance line ' + String(row.line));
   return { account: { code, name, sourceType: srcType, suggestedClass: suggestAccountClass(srcType, name, code) }, debit, credit };
+}
+
+function refuseEmptyTrialBalance(accountCount: number, detectedHeaders: readonly string[]): void {
+  if (accountCount !== 0) return;
+  fail(
+    'INVALID_INPUT',
+    'Trial balance CSV imported 0 accounts. Detected headers: ' + detectedHeaders.join(', ')
+      + '. Expected columns: ' + TB_EXPECTED_COLUMNS + '.',
+  );
 }
 
 function buildTrialBalanceResult(source: MigrationSource, table: CsvTable, openingDate: string): ParsedMigration {
@@ -101,6 +120,7 @@ function buildTrialBalanceResult(source: MigrationSource, table: CsvTable, openi
       splits.push({ accountName: p.account.name, accountCode: p.account.code, amountCents: p.debit - p.credit, memo: 'Opening balance: ' + p.account.name });
     }
   }
+  refuseEmptyTrialBalance(accounts.length, table.detectedHeaders);
   if (totalDebits !== totalCredits) fail('UNBALANCED', 'Trial balance is out of balance: debits ' + totalDebits.toString() + ' != credits ' + totalCredits.toString());
   const transactions: MigrationTransaction[] = splits.length >= 2
     ? [{ externalRef: 'tb-' + openingDate, date: openingDate, memo: 'Opening Trial Balance Import', splits }]
@@ -112,9 +132,9 @@ function parseCoaOnly(source: MigrationSource, table: CsvTable): ParsedMigration
   const accounts: MigrationAccount[] = [];
   const counter = { count: 0 };
   for (const row of table.rows) {
-    const name = cleanWithCount(pickField(row.fields, table.headerMap, ['name', 'account', 'account name']), counter);
+    const name = cleanWithCount(pickField(row.fields, table.headerMap, TB_NAME_ALIASES), counter);
     if (name === '') continue;
-    const code = cleanWithCount(pickField(row.fields, table.headerMap, ['code', 'account number', 'number', 'account code']), counter);
+    const code = cleanWithCount(pickField(row.fields, table.headerMap, TB_CODE_ALIASES), counter);
     const srcType = cleanWithCount(pickField(row.fields, table.headerMap, ['type', 'account type', 'detail type']), counter);
     accounts.push({ code, name, sourceType: srcType, suggestedClass: suggestAccountClass(srcType, name, code) });
   }
@@ -139,9 +159,9 @@ function extractTxRow(
   const rawDate = pickField(row.fields, map, ['date', 'transaction date']);
   if (rawDate === '') return null;
   const date = normalizeImportDate(rawDate, 'line ' + String(row.line) + ' date');
-  const acctName = cleanWithCount(pickField(row.fields, map, ['account', 'account name', 'split']), counter);
+  const acctName = cleanWithCount(pickField(row.fields, map, ['account', 'account name', 'acct name', 'split']), counter);
   if (acctName === '') fail('INVALID_INPUT', 'Missing account on CSV line ' + String(row.line));
-  const acctCode = cleanWithCount(pickField(row.fields, map, ['account code', 'code', 'account number']), counter);
+  const acctCode = cleanWithCount(pickField(row.fields, map, TB_CODE_ALIASES), counter);
   const memo = cleanWithCount(pickField(row.fields, map, ['memo', 'memo/description', 'description', 'transaction description']) || 'Imported transaction', counter);
   const txId = cleanWithCount(pickField(row.fields, map, ['transaction id', 'num', 'reference', 'ref', 'id']) || date + '|' + memo, counter);
   const amountCents = readRowAmount(row, map);
