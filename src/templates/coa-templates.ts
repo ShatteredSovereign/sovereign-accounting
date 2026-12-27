@@ -107,6 +107,13 @@ const SCORP_ACCOUNTS = expandRows([
   ['6700', 'Payroll Taxes', 'X', 'D', 'Form1120S:Line12'],
 ]);
 
+const TEMPLATE_ENTITY_TYPE: ReadonlyMap<CoaTemplateId, string> = new Map([
+  ['personal', 'individual'],
+  ['sole-prop-schedule-c', 'sole_prop'],
+  ['llc-partnership', 'partnership'],
+  ['s-corp', 's_corp'],
+]);
+
 const TEMPLATES: ReadonlyMap<CoaTemplateId, CoaTemplate> = new Map([
   ['personal', { id: 'personal', tier: 'personal', label: 'Personal Finances & Tax-Prep Readiness', accounts: expandRows(PERSONAL_ROWS) }],
   ['sole-prop-schedule-c', { id: 'sole-prop-schedule-c', tier: 'business', label: 'Solo / Sole Proprietor (Schedule C)', accounts: SOLE_PROP_ACCOUNTS }],
@@ -143,5 +150,7 @@ export function applyCoaTemplate(books: Books, id: CoaTemplateId, by: string): A
       added.push(acct.number);
     }
   }
+  const entityType = TEMPLATE_ENTITY_TYPE.get(tpl.id);
+  if (entityType !== undefined) books.configure({ templateId: tpl.id, entityType }, by);
   return { templateId: tpl.id, added, skipped };
 }

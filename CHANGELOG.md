@@ -2,6 +2,9 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Trial-balance import keeps the client's own account codes and names. Unused template accounts at the same code are renamed through an append-only `account.renamed` journal event; a posted account is never silently relabeled. `1200 Accounts Receivable` is no longer remapped onto template `1100`.
+- A prior-year trial balance posted as a fiscal-year opening (`YYYY-01-01` by default) closes revenue and expense into retained earnings so the new year's P&L starts at `$0.00`. Pass `--preserve-pl` to keep mid-year year-to-date P&L balances.
+- `sa entity-profile init` infers `entityType` from the books, stores `--ein` as `taxIds.ein`, documents `--ein` / `--entity-type` / `--legal-name` / `--address` / `--phone` / `--email` / `--out`, and writes `--address` or `--street`/`--city`/`--state`/`--zip` as a structured address object.
 - Trial-balance migration classifies accounts by explicit type/class, then standard COA number prefixes (`1xxx` asset through `6xxx`–`9xxx` expense), and uses name keywords only when no numeric code exists. Contra-assets such as Accumulated Depreciation stay assets.
 - `sa recode` lists suspense proposals and posted suspense entries and recodes them by id or description pattern onto a real GL account, with a journal audit trail.
 - `sa view` (without `--out`) and `sa ui` serve the interactive loopback workspace: journal entry form, CSV drag-and-drop import, suspense recode queue, and license/updates panel. `--out` still writes the static read-only HTML viewer.

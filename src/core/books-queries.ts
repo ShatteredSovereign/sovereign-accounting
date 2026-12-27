@@ -7,6 +7,7 @@ import type { Json } from './canonical.ts';
 import { fail } from './errors.ts';
 import type { AccountClass, ActorKind, EntryContent, NormalSide, Provenance, SignRole } from './events.ts';
 import { toHex } from './hash.ts';
+import { currentAccountNameSql } from './reports.ts';
 import { bytesOrNull, num, numOrNull, str, type Row, type Store } from './store.ts';
 
 /** Looks up an actor by handle, throwing NOT_FOUND if unregistered. */
@@ -29,10 +30,34 @@ export function listActors(store: Store): Actor[] {
 
 /** Lists all accounts ordered by account number. */
 export function listAccounts(store: Store): Account[] {
-  return store.all('SELECT id, number, name, class, normal FROM accounts ORDER BY number').map((r) => ({
+  const nameSql = currentAccountNameSql('a');
+  return store.all(`SELECT a.id, a.number, ${nameSql} AS name, a.class, a.normal FROM accounts a ORDER BY a.number`).map((r) => ({
     id: num(r.id), number: str(r.number), name: str(r.name),
     class: str(r.class) as AccountClass, normal: str(r.normal) as NormalSide,
   }));
+}
+
+/** True when the account has at least one posted ledger line. */
+export function accountHasPostings(store: Store, accountNumber: string): boolean {
+  return store.get(
+    'SELECT 1 AS n FROM lines l JOIN accounts a ON a.id = l.account_id WHERE a.number = ? LIMIT 1',
+    accountNumber,
+  ) !== undefined;
+}
+
+/** Latest configured entity type from books.configured journal events, or null. */
+export function readConfiguredEntityType(store: Store): string | null {
+  const row = store.get("SELECT payload FROM journal WHERE type = 'books.configured' ORDER BY seq DESC LIMIT 1");
+  if (row === undefined) return null;
+  const parsed = JSON.parse(str(row.payload)) as { entityType?: unknown };
+  return typeof parsed.entityType === 'string' && parsed.entityType.trim() !== '' ? parsed.entityType.trim() : null;
+}
+
+/** Source document with this sha-256 hex, or null. */
+export function readSourceBySha256(store: Store, hex: string): SourceDoc | null {
+  if (!/^[0-9a-f]{64}$/.test(hex)) fail('INVALID_INPUT', 'sha256 must be 64 lowercase hex characters');
+  const r = store.get('SELECT display_no FROM source_docs WHERE sha256 = ?', Buffer.from(hex, 'hex'));
+  return r ? readSource(store, str(r.display_no)) : null;
 }
 
 /** Reads one source document by display number (e.g. S-0001). */

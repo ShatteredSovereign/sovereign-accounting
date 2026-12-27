@@ -143,10 +143,12 @@ describe('upgrading P0 books', () => {
     for (const t of [
       'extractions_no_update', 'extractions_no_delete', 'extractions_with_event',
       'period_lock_events_no_update', 'period_lock_events_no_delete', 'period_lock_events_with_event',
+      'account_renames_no_update', 'account_renames_no_delete', 'account_renames_with_event',
       'migrations_no_delete',
     ]) db.exec('DROP TRIGGER ' + t);
     db.exec('DROP TABLE extractions');
     db.exec('DROP TABLE period_lock_events');
+    db.exec('DROP TABLE account_renames');
     db.exec('DELETE FROM migrations WHERE id >= 2');
     db.exec("CREATE TRIGGER migrations_no_delete BEFORE DELETE ON migrations BEGIN SELECT RAISE(ABORT, 'append-only: migrations'); END");
     db.close();
@@ -156,7 +158,7 @@ describe('upgrading P0 books', () => {
     assert.equal(reopened.verify().ok, true);
     reopened.close();
     const check = new DatabaseSync(path);
-    assert.deepEqual(check.prepare('SELECT id, name FROM migrations ORDER BY id').all().map((m) => [Number(m.id), m.name]), [[1, 'p0-bookkeeping-core'], [2, 'p1-intake-extractions'], [3, 'p2-period-lock-events']]);
+    assert.deepEqual(check.prepare('SELECT id, name FROM migrations ORDER BY id').all().map((m) => [Number(m.id), m.name]), [[1, 'p0-bookkeeping-core'], [2, 'p1-intake-extractions'], [3, 'p2-period-lock-events'], [4, 'p3-account-renames']]);
     check.close();
   });
 });

@@ -68,7 +68,9 @@ describe('P0 trial-balance classification uses account-number prefixes', () => {
       assert.equal(bs.assets.some((r) => r.account === '1500' || r.account === '1510'), true);
       assert.equal(bs.liabilities.some((r) => r.account === '6200'), false);
       assert.equal(pnl.expenses.some((r) => r.account === '1500' || r.account === '1510' || r.account === '3000'), false);
-      assert.equal(pnl.expenses.some((r) => r.account === '6200'), true);
+      assert.equal(pnl.totalRevenueCents, 0n);
+      assert.equal(pnl.totalExpenseCents, 0n);
+      assert.equal(pnl.netIncomeCents, 0n);
       assert.equal(bs.assets.some((r) => r.class !== 'A'), false);
       assert.equal([...pnl.revenue, ...pnl.expenses].some((r) => r.class === 'A' || r.class === 'L' || r.class === 'E'), false);
     } finally {
@@ -214,7 +216,12 @@ describe('P1 interactive UI, entity-profile init, and tax-handoff schema', () =>
       assert.equal(equipment?.class, 'A');
       assert.equal(typeof equipment?.debitCents, 'number');
       assert.equal(typeof equipment?.balanceCents, 'number');
-      assert.equal(handoff.trialBalance.some((r) => r.accountCode === '6200' && r.class === 'X'), true);
+      const books = Books.open(booksPath);
+      try {
+        assert.equal(books.accounts().some((a) => a.number === '6200' && a.class === 'X'), true);
+      } finally {
+        books.close();
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

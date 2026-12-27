@@ -10,9 +10,10 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Books } from '../core/books.ts';
 import { decodeText } from '../core/csv.ts';
 import { fail } from '../core/errors.ts';
-import type { AccountClass } from '../core/events.ts';
 import { parseQboCsv, parseTrialBalanceCsv, parseWaveCsv, parseXeroCsv } from './csv-parsers.ts';
 import { parseQbdIif } from './iif.ts';
+import { applyImportedAccountRenames, resolveAccountMappings } from './account-map.ts';
+import { closePriorYearProfitAndLoss } from './opening-tb.ts';
 import type {
   MigrationAccount,
   MigrationCommitReport,
@@ -20,24 +21,7 @@ import type {
   MigrationSource,
   MigrationTransaction,
   ParsedMigration,
-  PreviewMappedAccount,
-  PreviewUnmappedAccount,
 } from './types.ts';
-
-const BASE_CODE_ASSET = 1500;
-const BASE_CODE_LIABILITY = 2500;
-const BASE_CODE_EQUITY = 3500;
-const BASE_CODE_REVENUE = 4500;
-const BASE_CODE_EXPENSE = 6500;
-const BASE_CODE_FALLBACK = 9000;
-
-const CLASS_CODE_BASE: ReadonlyMap<AccountClass, number> = new Map<AccountClass, number>([
-  ['A', BASE_CODE_ASSET],
-  ['L', BASE_CODE_LIABILITY],
-  ['E', BASE_CODE_EQUITY],
-  ['R', BASE_CODE_REVENUE],
-  ['X', BASE_CODE_EXPENSE],
-]);
 
 const MIGRATION_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS migration_imports (
@@ -54,6 +38,8 @@ export interface CommitMigrationOptions {
   readonly booksPath: string;
   readonly actor: string;
   readonly openingDate?: string;
+  /** Keep prior-year P&L balances open (mid-year YTD). Default closes them on fiscal-year start. */
+  readonly preservePl?: boolean;
 }
 
 function migrationStorePath(booksPath: string): string {
@@ -108,18 +94,6 @@ function collectAllAccounts(parsed: ParsedMigration): MigrationAccount[] {
   return [...byName.values()];
 }
 
-function allocateCode(cls: AccountClass, preferred: string, used: Set<string>): string {
-  if (preferred !== '' && !used.has(preferred)) {
-    used.add(preferred);
-    return preferred;
-  }
-  let n = CLASS_CODE_BASE.get(cls) ?? BASE_CODE_FALLBACK;
-  while (used.has(String(n))) n++;
-  const code = String(n);
-  used.add(code);
-  return code;
-}
-
 /** Computes a deterministic SHA-256 external ID hash for idempotent re-import skipping. */
 export function computeTransactionExternalHash(source: MigrationSource, tx: MigrationTransaction): string {
   const canonicalSplits = [...tx.splits]
@@ -130,41 +104,27 @@ export function computeTransactionExternalHash(source: MigrationSource, tx: Migr
   return createHash('sha256').update(payload, 'utf8').digest('hex');
 }
 
-function resolveAccountMappings(
-  books: Books,
-  allAccounts: readonly MigrationAccount[],
-): { mapped: PreviewMappedAccount[]; unmapped: PreviewUnmappedAccount[]; nameToNumber: Map<string, string> } {
-  const existing = books.accounts();
-  const usedNumbers = new Set(existing.map((a) => a.number));
-  const byNumber = new Map(existing.map((a) => [a.number.toLowerCase(), a]));
-  const byName = new Map(existing.map((a) => [a.name.toLowerCase(), a]));
-  const mapped: PreviewMappedAccount[] = [];
-  const unmapped: PreviewUnmappedAccount[] = [];
-  const nameToNumber = new Map<string, string>();
-
-  for (const a of allAccounts) {
-    const match = (a.code !== '' ? byNumber.get(a.code.toLowerCase()) : undefined) ?? byName.get(a.name.toLowerCase());
-    if (match !== undefined) {
-      mapped.push({ sourceName: a.name, targetNumber: match.number, targetName: match.name, accountClass: match.class });
-      nameToNumber.set(a.name.toLowerCase(), match.number);
-    } else {
-      const suggestedCode = allocateCode(a.suggestedClass, a.code, usedNumbers);
-      unmapped.push({ sourceName: a.name, suggestedCode, suggestedClass: a.suggestedClass, sourceType: a.sourceType });
-      nameToNumber.set(a.name.toLowerCase(), suggestedCode);
-    }
-  }
-  return { mapped, unmapped, nameToNumber };
+interface OpeningImportOptions {
+  readonly openingDate: string;
+  readonly preservePl: boolean;
 }
 
-/** Dry-run migration preview: returns account mappings, transaction count, and pre-import balance proof. */
-export function previewMigration(
+function openingImportOptions(opening: string | { openingDate?: string; preservePl?: boolean }): OpeningImportOptions {
+  if (typeof opening === 'string') return { openingDate: opening, preservePl: false };
+  return { openingDate: opening.openingDate ?? '2026-01-01', preservePl: opening.preservePl === true };
+}
+
+function prepareParsedMigration(
   books: Books,
   source: MigrationSource,
   rawInput: string | Uint8Array,
-  openingDate = '2026-01-01',
-): MigrationPreviewReport {
-  const parsed = parseMigrationInput(source, rawInput, openingDate);
-  const { mapped, unmapped } = resolveAccountMappings(books, collectAllAccounts(parsed));
+  opening: OpeningImportOptions,
+): ParsedMigration {
+  const parsed = parseMigrationInput(source, rawInput, opening.openingDate);
+  return closePriorYearProfitAndLoss(books, parsed, opening.openingDate, opening.preservePl);
+}
+
+function previewTotals(parsed: ParsedMigration): { totalDebitsCents: bigint; totalCreditsCents: bigint } {
   let totalDebitsCents = 0n;
   let totalCreditsCents = 0n;
   for (const tx of parsed.transactions) {
@@ -173,15 +133,28 @@ export function previewMigration(
       else if (s.amountCents < 0n) totalCreditsCents += -s.amountCents;
     }
   }
+  return { totalDebitsCents, totalCreditsCents };
+}
+
+/** Dry-run migration preview: returns account mappings, transaction count, and pre-import balance proof. */
+export function previewMigration(
+  books: Books,
+  source: MigrationSource,
+  rawInput: string | Uint8Array,
+  opening: string | { openingDate?: string; preservePl?: boolean } = '2026-01-01',
+): MigrationPreviewReport {
+  const parsed = prepareParsedMigration(books, source, rawInput, openingImportOptions(opening));
+  const { mapped, unmapped, warnings } = resolveAccountMappings(books, collectAllAccounts(parsed), source === 'trial-balance');
+  const totals = previewTotals(parsed);
   return {
     source,
     mappedAccounts: mapped,
     unmappedAccounts: unmapped,
     transactionCount: parsed.transactions.length,
-    totalDebitsCents,
-    totalCreditsCents,
-    balanced: totalDebitsCents === totalCreditsCents,
-    warnings: parsed.warnings,
+    totalDebitsCents: totals.totalDebitsCents,
+    totalCreditsCents: totals.totalCreditsCents,
+    balanced: totals.totalDebitsCents === totals.totalCreditsCents,
+    warnings: [...parsed.warnings, ...warnings],
     sanitizedFieldCount: parsed.sanitizedFieldCount,
   };
 }
@@ -204,6 +177,17 @@ interface PostBatchCtx {
   readonly sourceNo: string;
   readonly actor: string;
   readonly nameToNumber: ReadonlyMap<string, string>;
+  readonly codeToNumber: ReadonlyMap<string, string>;
+}
+
+function resolveSplitAccount(ctx: PostBatchCtx, accountName: string, accountCode: string): string {
+  if (accountCode !== '') {
+    const byCode = ctx.codeToNumber.get(accountCode.toLowerCase());
+    if (byCode !== undefined) return byCode;
+  }
+  const byName = ctx.nameToNumber.get(accountName.toLowerCase());
+  if (byName === undefined) fail('IO', `Unresolved account mapping for ${accountName}`);
+  return byName;
 }
 
 function postMigrationTx(ctx: PostBatchCtx, tx: MigrationTransaction): number | null {
@@ -211,8 +195,7 @@ function postMigrationTx(ctx: PostBatchCtx, tx: MigrationTransaction): number | 
   const existing = ctx.db.prepare('SELECT ledger_entry_number FROM migration_imports WHERE external_hash = ?').get(hash);
   if (existing !== undefined) return null;
   const lines = tx.splits.map((s) => {
-    const acctNum = ctx.nameToNumber.get(s.accountName.toLowerCase());
-    if (acctNum === undefined) fail('IO', `Unresolved account mapping for ${s.accountName}`);
+    const acctNum = resolveSplitAccount(ctx, s.accountName, s.accountCode);
     return { account: acctNum, amountCents: s.amountCents, memo: s.memo };
   });
   const prop = ctx.books.propose(
@@ -258,15 +241,18 @@ export function commitMigration(
   rawInput: string | Uint8Array,
   opts: CommitMigrationOptions,
 ): MigrationCommitReport {
-  const parsed = parseMigrationInput(source, rawInput, opts.openingDate ?? '2026-01-01');
-  const { unmapped, nameToNumber } = resolveAccountMappings(books, collectAllAccounts(parsed));
+  const openingDate = opts.openingDate ?? '2026-01-01';
+  const parsed = prepareParsedMigration(books, source, rawInput, { openingDate, preservePl: opts.preservePl === true });
+  const preserveCodes = source === 'trial-balance';
+  const { unmapped, nameToNumber, codeToNumber, renames } = resolveAccountMappings(books, collectAllAccounts(parsed), preserveCodes);
   for (const u of unmapped) {
     books.addAccount({ number: u.suggestedCode, name: u.sourceName, class: u.suggestedClass }, opts.actor);
   }
+  applyImportedAccountRenames(books, renames, opts.actor);
   const db = openMigrationDb(opts.booksPath);
   try {
     const sourceNo = parsed.transactions.length > 0 ? attachMigrationSource(books, source, parsed.transactions.length, opts.actor) : '';
-    const ctx: PostBatchCtx = { books, db, source, sourceNo, actor: opts.actor, nameToNumber };
+    const ctx: PostBatchCtx = { books, db, source, sourceNo, actor: opts.actor, nameToNumber, codeToNumber };
     const { entryNumbers, skippedDuplicateCount } = postAllMigrationTxs(ctx, parsed.transactions);
     const tb = books.trialBalance();
     return {
