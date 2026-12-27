@@ -14,6 +14,7 @@ import {
   type ExportFormat,
 } from '../export/index.ts';
 import { json, need, opt, UsageError, type Ctx } from './context.ts';
+export { taxHandoffCommand } from './taxHandoffCli.ts';
 
 const VALID_KINDS = new Set<string>(['book', 'adjusting', 'reversing', 'opening', 'all']);
 

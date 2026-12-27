@@ -4,6 +4,7 @@
  * gated on local EULA/indemnity acceptance, and activated offline with Ed25519 keys.
  */
 import { BUNDLED_TERMS_TEXT, TERMS_VERSION, checkTermsStatus, getActiveLicenseStatus } from '../../compliance/index.ts';
+import { EMBEDDED_LICENSE_PUBLIC_KEY } from '../../support/license-public-key.ts';
 import { buildBillingLinks, PERPETUAL_FALLBACK_NOTICE } from '../../support/billing-links.ts';
 import { escapeHtml, renderBadge, renderCard } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
@@ -16,6 +17,7 @@ function renderLicenseStatusSummary(session: UiWorkspaceSession): string {
     `<p>Current Status: ${renderBadge(status.status.toUpperCase(), badgeTone)} · Tier: <strong>${escapeHtml(status.tier)}</strong> · Type: <strong>${escapeHtml(status.licenseType)}</strong></p>`,
     `<p class="sov-metric-sub">Entitled Through: ${escapeHtml(status.entitledThrough ?? 'Perpetual / Community')} · Key Fingerprint: <code>${escapeHtml(status.keyFingerprint ?? 'none')}</code></p>`,
     `<p class="sov-metric-sub" data-testid="license-perpetual-notice">${escapeHtml(status.notice || PERPETUAL_FALLBACK_NOTICE)}</p>`,
+    `<p class="sov-metric-sub" data-testid="license-public-key">Embedded production Ed25519 verification key: <code>${escapeHtml(session.licensePublicKey || EMBEDDED_LICENSE_PUBLIC_KEY)}</code></p>`,
     '<div class="sov-inline-row">',
     `<a class="sov-btn" href="${escapeHtml(links.manageSubscriptionUrl)}" target="_blank" rel="noopener noreferrer">Manage or Cancel Renewal</a> `,
     `<a class="sov-btn" href="${escapeHtml(links.pricingUrl)}" target="_blank" rel="noopener noreferrer">Published Pricing</a>`,
@@ -58,5 +60,9 @@ export function renderLicenseScreen(session: UiWorkspaceSession): string {
     renderCard({ title: 'Local License & Perpetual Fallback Status', bodyHtml: renderLicenseStatusSummary(session) }),
     renderCard({ title: 'Step 1 — EULA & B2B/CPA Indemnity Gate', bodyHtml: renderEulaGateBody(session) }),
     renderCard({ title: 'Step 2 & 3 — Paid Checkout Handoff & Offline Ed25519 Activation', bodyHtml: renderCheckoutAndActivationBody() }),
+    renderCard({
+      title: 'Updates (manual only, zero background phone-home)',
+      bodyHtml: '<p class="sov-metric-sub">Sovereign Accounting never checks for updates in the background.</p><button type="button" class="sov-btn" data-testid="btn-check-updates" data-action="check-updates">Check for Updates</button><div id="sov-update-status" data-testid="update-status" class="sov-metric-sub" role="status"></div>',
+    }),
   ].join('');
 }

@@ -81,7 +81,7 @@ function parseTbRow(row: CsvRow, map: ReadonlyMap<string, number>, counter: { co
   const debit = parseMoneyCentsStrict(pickField(row.fields, map, ['debit', 'debits']), 'line ' + String(row.line) + ' debit');
   const credit = parseMoneyCentsStrict(pickField(row.fields, map, ['credit', 'credits']), 'line ' + String(row.line) + ' credit');
   if (debit < 0n || credit < 0n) fail('INVALID_INPUT', 'Negative debit/credit on trial balance line ' + String(row.line));
-  return { account: { code, name, sourceType: srcType, suggestedClass: suggestAccountClass(srcType, name) }, debit, credit };
+  return { account: { code, name, sourceType: srcType, suggestedClass: suggestAccountClass(srcType, name, code) }, debit, credit };
 }
 
 function buildTrialBalanceResult(source: MigrationSource, table: CsvTable, openingDate: string): ParsedMigration {
@@ -116,7 +116,7 @@ function parseCoaOnly(source: MigrationSource, table: CsvTable): ParsedMigration
     if (name === '') continue;
     const code = cleanWithCount(pickField(row.fields, table.headerMap, ['code', 'account number', 'number', 'account code']), counter);
     const srcType = cleanWithCount(pickField(row.fields, table.headerMap, ['type', 'account type', 'detail type']), counter);
-    accounts.push({ code, name, sourceType: srcType, suggestedClass: suggestAccountClass(srcType, name) });
+    accounts.push({ code, name, sourceType: srcType, suggestedClass: suggestAccountClass(srcType, name, code) });
   }
   return { source, accounts, transactions: [], warnings: [], sanitizedFieldCount: counter.count };
 }
@@ -168,7 +168,7 @@ function parseGroupedTransactions(source: MigrationSource, table: CsvTable): Par
     const ext = extractTxRow(row, table.headerMap, counter);
     if (ext === null) continue;
     if (!acctSeen.has(ext.split.accountName)) {
-      acctSeen.set(ext.split.accountName, { code: ext.acctCode, name: ext.split.accountName, sourceType: '', suggestedClass: suggestAccountClass('', ext.split.accountName) });
+      acctSeen.set(ext.split.accountName, { code: ext.acctCode, name: ext.split.accountName, sourceType: '', suggestedClass: suggestAccountClass('', ext.split.accountName, ext.acctCode) });
     }
     const existing = groups.get(ext.txId);
     if (existing) existing.splits.push(ext.split);

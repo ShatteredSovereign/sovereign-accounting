@@ -2,6 +2,11 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Trial-balance migration classifies accounts by explicit type/class, then standard COA number prefixes (`1xxx` asset through `6xxx`–`9xxx` expense), and uses name keywords only when no numeric code exists. Contra-assets such as Accumulated Depreciation stay assets.
+- `sa recode` lists suspense proposals and posted suspense entries and recodes them by id or description pattern onto a real GL account, with a journal audit trail.
+- `sa view` (without `--out`) and `sa ui` serve the interactive loopback workspace: journal entry form, CSV drag-and-drop import, suspense recode queue, and license/updates panel. `--out` still writes the static read-only HTML viewer.
+- `sa entity-profile init` writes a canonical `sovereign.entity-profile.v1` file from existing books and flags. `sa tax-handoff` exports `sovereign.tax-handoff.v1` with `schemaVersion` and structured trial-balance rows (`accountCode`, `name`, `class`, numeric cents).
+
 - Embedded Infinite Systems LLC production Ed25519 public key for offline `SOV1` license verification. `sa license status|activate|deactivate` and the local `sa ui` License panel work with zero config; `--public-key-file`, `SOVEREIGN_LICENSE_PUBLIC_KEY`, and explicit session/API overrides still win. Verification stays offline with no phone-home.
 - Canonical `sovereign.entity-profile.v1` reader, writer, validation, masking (`maskEntityProfile` / `maskTaxId`), and unknown-field round-trip. CLI: `sa entity-profile show|write`. Library: `sovereign-accounting/profile`.
 - Tax summaries (`sa export --format tax-summary-json --tax-year YYYY`) and other tax-year aggregations include only journal entries dated inside the requested year (`YYYY-01-01` through `YYYY-12-31`, or the requested period). A prior-year entry no longer inflates `totalExpenseCents`.

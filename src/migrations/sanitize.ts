@@ -35,6 +35,7 @@ const ACCOUNT_TYPE_MAP: ReadonlyMap<string, AccountClass> = new Map<string, Acco
   ['fixed asset', 'A'],
   ['fixed assets', 'A'],
   ['A', 'A'],
+  ['asset', 'A'],
   ['assets', 'A'],
   ['inventory', 'A'],
   ['ap', 'L'],
@@ -50,8 +51,10 @@ const ACCOUNT_TYPE_MAP: ReadonlyMap<string, AccountClass> = new Map<string, Acco
   ['long term liability', 'L'],
   ['long-term liability', 'L'],
   ['L', 'L'],
+  ['liability', 'L'],
   ['liabilities', 'L'],
   ['E', 'E'],
+  ['equity', 'E'],
   ['owner equity', 'E'],
   ['retained earnings', 'E'],
   ['inc', 'R'],
@@ -59,6 +62,7 @@ const ACCOUNT_TYPE_MAP: ReadonlyMap<string, AccountClass> = new Map<string, Acco
   ['income', 'R'],
   ['other income', 'R'],
   ['R', 'R'],
+  ['revenue', 'R'],
   ['sales', 'R'],
   ['cogs', 'X'],
   ['cost of goods sold', 'X'],
@@ -67,6 +71,7 @@ const ACCOUNT_TYPE_MAP: ReadonlyMap<string, AccountClass> = new Map<string, Acco
   ['exp', 'X'],
   ['exexp', 'X'],
   ['X', 'X'],
+  ['expense', 'X'],
   ['expenses', 'X'],
   ['other expense', 'X'],
   ['overhead', 'X'],
@@ -148,19 +153,38 @@ function formatValidatedDate(year: number, month: number, day: number, label: st
 }
 
 const NAME_HINTS: readonly (readonly [readonly string[], AccountClass])[] = [
-  [['cash', 'checking', 'bank', 'receivable'], 'A'],
-  [['payable', 'loan', 'credit card', 'tax'], 'L'],
-  [['equity', 'retained', 'capital'], 'E'],
+  [['cash', 'checking', 'bank', 'receivable', 'equipment', 'depreciation'], 'A'],
+  [['payable', 'loan', 'credit card'], 'L'],
+  [['equity', 'retained', 'capital', 'stock'], 'E'],
   [['sales', 'revenue', 'income'], 'R'],
 ];
 
-/** Maps an external account type or name to a canonical AccountClass deterministically (FM-026). */
-export function suggestAccountClass(sourceType: string, accountName = ''): AccountClass {
-  const direct = ACCOUNT_TYPE_MAP.get(sourceType.trim().toLowerCase());
-  if (direct !== undefined) return direct;
+const CODE_PREFIX_RE = /^(\d)/;
+const PREFIX_CLASS: Readonly<Record<string, AccountClass>> = {
+  '1': 'A', '2': 'L', '3': 'E', '4': 'R', '5': 'X', '6': 'X', '7': 'X', '8': 'X', '9': 'X',
+};
+
+function classFromAccountCode(accountCode: string): AccountClass | undefined {
+  const digit = CODE_PREFIX_RE.exec(accountCode.trim())?.[1];
+  return digit === undefined ? undefined : PREFIX_CLASS[digit];
+}
+
+function classFromNameHints(accountName: string): AccountClass | undefined {
   const lowerName = accountName.trim().toLowerCase();
   for (const [keywords, cls] of NAME_HINTS) {
     if (keywords.some((kw) => lowerName.includes(kw))) return cls;
   }
-  return 'X';
+  return undefined;
+}
+
+/**
+ * Maps an external account type, number, or name to a canonical AccountClass (FM-026).
+ * Explicit type/class wins; otherwise a numeric COA prefix; keywords only when no code exists.
+ */
+export function suggestAccountClass(sourceType: string, accountName = '', accountCode = ''): AccountClass {
+  const direct = ACCOUNT_TYPE_MAP.get(sourceType.trim().toLowerCase());
+  if (direct !== undefined) return direct;
+  const fromCode = classFromAccountCode(accountCode);
+  if (fromCode !== undefined) return fromCode;
+  return classFromNameHints(accountName) ?? 'X';
 }

@@ -18,12 +18,12 @@ import type { Json } from './canonical.ts';
 import { EXTRACTION_FORMAT, HASH_SHA256, SIG_ED25519, SIG_NONE, SIGNOFF_FORMAT, toHex } from './hash.ts';
 import { fail } from './errors.ts';
 import { checkDraft, checkReversalTarget, rawPublicKey, signatureFor, storeSourceFile, validateExtractionInput, type QuoteCache } from './books-draft.ts';
-import { appendEvent, buildReversalDraft, formatSourceNo, generalLedger, listAccounts, listActors, listSignoffs, periodTrialBalance, readActorByHandle, readBooksStatus, readExtractionRow, readHead, readProposal, readSource, subjectContent, trialBalance, type Account, type Actor, type BooksOptions, type EntryDraft, type Extraction, type LedgerAccount, type LedgerQuery, type PostedEntry, type Proposal, type Signoff, type SourceDoc, type TrialBalance } from './books-queries.ts';
+import { appendEvent, assertProposalReadyToPost, assertProposalReadyToSupersede, buildReversalDraft, formatSourceNo, generalLedger, listAccounts, listActors, listProposalIds, listSignoffs, periodTrialBalance, proposalIsSuperseded, readActorByHandle, readBooksStatus, readExtractionRow, readHead, readProposal, readSource, subjectContent, trialBalance, type Account, type Actor, type BooksOptions, type EntryDraft, type Extraction, type LedgerAccount, type LedgerQuery, type PostedEntry, type Proposal, type Signoff, type SourceDoc, type TrialBalance } from './books-queries.ts';
 import { assertBooksPeriodAllows, closeBooksPeriod, readPeriodLockState, reopenBooksPeriod, type PeriodLockState } from './books-lock.ts';
 import { verifyBooks, type VerifyOptions, type VerifyReport } from './verify.ts';
 import {
   applyEvent, nextId, type AccountClass, type AccountPayload, type ActorKind, type ActorPayload, type EventType, type ExtractionPayload, type NormalSide, type PostedPayload, type ProposalPayload, type Provenance,
-  type SignoffPayload, type SignRole, type SourcePayload,
+  type ProposalSupersededPayload, type SignoffPayload, type SignRole, type SourcePayload,
 } from './events.ts';
 import { num, str, Store } from './store.ts';
 import * as v from './validate.ts';
@@ -247,11 +247,17 @@ export class Books {
     return readProposal(this.store, id);
   }
 
-  proposals(filter: 'open' | 'posted' | 'all' = 'open'): Proposal[] {
-    const where = { open: 'WHERE e.id IS NULL', posted: 'WHERE e.id IS NOT NULL', all: '' }[filter];
-    return this.store
-      .all(`SELECT p.id FROM proposals p LEFT JOIN entries e ON e.proposal_id = p.id ${where} ORDER BY p.id`)
-      .map((r) => this.proposal(num(r.id)));
+  proposals(filter: 'open' | 'posted' | 'all' = 'open'): Proposal[] { return listProposalIds(this.store, filter).map((id) => this.proposal(id)); }
+
+  /** Records that a recode replaced an unposted proposal. Nothing is deleted. */
+  supersedeProposal(proposalId: number, replacementId: number, by: string): void {
+    this.store.tx(() => {
+      const actor = this.actorRow(by);
+      assertProposalReadyToSupersede(this.proposal(proposalId), proposalIsSuperseded(this.store, proposalId));
+      this.proposal(replacementId);
+      const payload: ProposalSupersededPayload = { proposalId, replacementId, actorId: actor.id };
+      this.record(actor.id, 'proposal.superseded', `proposal:${proposalId}`, payload);
+    });
   }
 
   /** A draft that exactly undoes a posted entry, for the caller to propose. */
@@ -303,7 +309,7 @@ export class Books {
       const actor = this.actorRow(by);
       if (actor.kind !== 'human') fail('NOT_ALLOWED', `${actor.handle} is registered as ${actor.kind}, not human; only humans post entries`);
       const prop = this.proposal(proposalId);
-      if (prop.postedAs !== null) fail('DUPLICATE', `proposal:${proposalId} was already posted as je:${prop.postedAs}`);
+      assertProposalReadyToPost(prop, proposalIsSuperseded(this.store, proposalId));
       const sig = this.store.get(
         `SELECT s.id FROM signoffs s JOIN actors a ON a.id = s.actor_id JOIN proposals p ON p.id = ?1
          WHERE s.subject_ref = ?2 AND s.role = 'approver' AND a.kind = 'human' AND s.content_hash = p.payload_sha ORDER BY s.id DESC LIMIT 1`,

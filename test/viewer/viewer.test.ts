@@ -180,5 +180,6 @@ describe('P2 loopback read-only local HTML viewer (ADR 0010)', () => {
     b2.close();
     assert.equal(code2, 0);
     assert.equal(cap2.out.join('\n').includes('http://127.0.0.1:'), true);
+    assert.equal(cap2.out.join('\n').includes('Interactive workspace listening'), true);
   });
 });

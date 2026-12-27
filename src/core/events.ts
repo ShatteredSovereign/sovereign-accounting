@@ -42,6 +42,8 @@ export type EntryContent = {
   cites: { n: number; source: string; page: number | null; line: number | null; quote: string | null; quoteChecked: boolean }[];
 };
 export type ProposalPayload = { id: number; kind: 'entry'; entry: EntryContent; proposedBy: number };
+/** Marks an open proposal as replaced by a recode; the original row stays on the journal. */
+export type ProposalSupersededPayload = { proposalId: number; replacementId: number; actorId: number };
 export type SignoffPayload = {
   id: number; subjectRef: string; contentHash: string; role: SignRole; actorId: number;
   statement: string; headHash: string; signature: string | null;
@@ -62,7 +64,7 @@ export type ExtractionPayload = {
 
 export type EventType =
   | 'books.created' | 'actor.added' | 'account.added' | 'source.received'
-  | 'proposal.created' | 'signoff.added' | 'entry.posted' | 'extraction.recorded'
+  | 'proposal.created' | 'proposal.superseded' | 'signoff.added' | 'entry.posted' | 'extraction.recorded'
   | 'period.closed' | 'period.reopened';
 
 type Applier = (store: Store, seq: number, ts: string, payload: never) => void;
@@ -86,6 +88,9 @@ const APPLIERS: Record<EventType, Applier> = {
   },
   'proposal.created': (store, seq, _ts, p: ProposalPayload) => {
     applyProposal(store, seq, p);
+  },
+  'proposal.superseded': () => {
+    // Journal-only: open-proposal queries skip ids named in these events.
   },
   'signoff.added': (store, seq, ts, p: SignoffPayload) => {
     store.run(

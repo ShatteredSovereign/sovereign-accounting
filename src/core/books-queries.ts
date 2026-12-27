@@ -139,6 +139,36 @@ export function listSignoffs(
     });
 }
 
+/** True when a recode journal event replaced this proposal. */
+export function proposalIsSuperseded(store: Store, proposalId: number): boolean {
+  const row = store.get(
+    `SELECT seq FROM journal WHERE type = 'proposal.superseded' AND json_extract(payload, '$.proposalId') = ? LIMIT 1`,
+    proposalId,
+  );
+  return row !== undefined;
+}
+
+/** Proposal ids for the open, posted, or all filter; open skips recoded originals. */
+export function listProposalIds(store: Store, filter: 'open' | 'posted' | 'all'): number[] {
+  const where = { open: 'WHERE e.id IS NULL', posted: 'WHERE e.id IS NOT NULL', all: '' }[filter];
+  const ids = store
+    .all(`SELECT p.id FROM proposals p LEFT JOIN entries e ON e.proposal_id = p.id ${where} ORDER BY p.id`)
+    .map((r) => num(r.id));
+  return filter === 'open' ? ids.filter((id) => !proposalIsSuperseded(store, id)) : ids;
+}
+
+/** Refuses posting a proposal that is already posted or was recoded. */
+export function assertProposalReadyToPost(prop: Proposal, superseded: boolean): void {
+  if (prop.postedAs !== null) fail('DUPLICATE', `proposal:${prop.id} was already posted as je:${prop.postedAs}`);
+  if (superseded) fail('NOT_ALLOWED', `proposal:${prop.id} was recoded; post the replacement instead`);
+}
+
+/** Refuses recoding a proposal that is already posted or already replaced. */
+export function assertProposalReadyToSupersede(prop: Proposal, superseded: boolean): void {
+  if (prop.postedAs !== null) fail('NOT_ALLOWED', `proposal:${prop.id} is already posted`);
+  if (superseded) fail('DUPLICATE', `proposal:${prop.id} was already recoded`);
+}
+
 /** Summarizes counts and chain head for Books.status(). */
 export function readBooksStatus(store: Store, name: string, head: { seq: number; hash: string }): {
   name: string; head: { seq: number; hash: string }; actors: number; accounts: number; sources: number; openProposals: number; entries: number;
@@ -150,7 +180,10 @@ export function readBooksStatus(store: Store, name: string, head: { seq: number;
     actors: count('SELECT count(*) AS n FROM actors'),
     accounts: count('SELECT count(*) AS n FROM accounts'),
     sources: count('SELECT count(*) AS n FROM source_docs'),
-    openProposals: count('SELECT count(*) AS n FROM proposals p LEFT JOIN entries e ON e.proposal_id = p.id WHERE e.id IS NULL'),
+    openProposals: count(`SELECT count(*) AS n FROM proposals p LEFT JOIN entries e ON e.proposal_id = p.id
+      WHERE e.id IS NULL AND p.id NOT IN (
+        SELECT CAST(json_extract(payload, '$.proposalId') AS INTEGER) FROM journal WHERE type = 'proposal.superseded'
+      )`),
     entries: count('SELECT count(*) AS n FROM entries'),
   };
 }

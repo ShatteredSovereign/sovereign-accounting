@@ -211,10 +211,15 @@ intake FILE|FOLDER --as HANDLE [--bank-account N --offset-account N] [--profile 
 propose FILE --as HANDLE  proposals list [--all|--posted] [--csv]  proposals show N  show REF
 sign proposal:N|tb:DATE --as HUMAN --role approver|reviewer|preparer --statement TEXT [--key FILE]
 post N --as HUMAN         reverse N --date DATE --as HANDLE [--memo TEXT]
+recode [list|ID] --account N --as HANDLE [--pattern TEXT]
 tb [--as-of DATE]         gl [--account N] [--from DATE] [--to DATE]      verify [--head HASH]
+view [--port N]           interactive loopback workspace (journal, import, recode, license)
+ui [--port N]             same interactive workspace as view
+tax-handoff [--out FILE]  sovereign.tax-handoff.v1 JSON
+entity-profile init --file PATH
 ```
 
-Offline paid licenses: `sa license status`, `sa license activate <key>` (or `--key` / `--key-file`), and `sa license deactivate`. Verification uses the embedded Infinite Systems LLC Ed25519 public key; override with `--public-key-file` or `SOVEREIGN_LICENSE_PUBLIC_KEY`. Shared company identity: `sa entity-profile show --file entity-profile.json` (tax IDs masked).
+Offline paid licenses: `sa license status`, `sa license activate <key>` (or `--key` / `--key-file`), and `sa license deactivate`. Verification uses the embedded Infinite Systems LLC Ed25519 public key; override with `--public-key-file` or `SOVEREIGN_LICENSE_PUBLIC_KEY`. Shared company identity: `sa entity-profile init --file entity-profile.json` from existing books, or `sa entity-profile show --file entity-profile.json` (tax IDs masked). After bank CSV intake, `sa recode list` shows suspense proposals; `sa recode N --account 6100 --as me` recodes one onto a real account. `sa view` opens the local interactive workspace on 127.0.0.1.
 
 Every command takes `--books FILE` and `--json`. References look like `proposal:3`, `je:12`, `src:S-0001`, `acct:1000` and `tb:2025-12-31`. Signing a `tb:` reference approves the trial balance as of that date; if a back-dated entry later changes those numbers, `verify` warns that the sign-off is stale.
 

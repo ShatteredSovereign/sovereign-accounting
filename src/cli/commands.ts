@@ -4,9 +4,9 @@ import type { AccountClass, ActorKind, NormalSide, Provenance, SignRole } from '
 import { fail } from '../core/errors.ts';
 import { formatEntryNo, parseRef } from '../core/refs.ts';
 import { parseEntryJson } from './entry-json.ts';
-import { citeDetail, intakeCommand, proposalsList } from './intake-commands.ts';
+import { citeDetail, intakeCommand, proposalsList, recodeCommand } from './intake-commands.ts';
 import { arg, intArg, money, need, opt, print, table, type Ctx } from './context.ts';
-import { exportCommand } from './export-commands.ts';
+import { exportCommand, taxHandoffCommand } from './export-commands.ts';
 import { EXTENDED_COMMANDS } from './extendedCli.ts';
 import { binderExportCommand, EXCHANGE_USAGE, lockCommand, ROUND6_NO_BOOKS } from './round6Cli.ts';
 
@@ -178,6 +178,8 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   sources: (c) => print(c, c.books.sources(), () => table(['id', 'name', 'type', 'bytes', 'sha256'], c.books.sources().map((s) => [s.displayNo, s.originalName, s.mediaType, String(s.bytes), s.sha256.slice(0, 16)]), [3])),
   propose,
   intake: intakeCommand,
+  recode: recodeCommand,
+  'tax-handoff': taxHandoffCommand,
   proposals: proposalsList,
   'proposals list': proposalsList,
   'proposals show': (c) => show({ ...c, args: [`proposal:${String(intArg(c, 0, 'proposal number'))}`] }),

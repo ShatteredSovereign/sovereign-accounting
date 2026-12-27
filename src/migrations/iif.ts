@@ -72,7 +72,7 @@ function handleAccntRow(state: IifState, cols: readonly string[]): void {
   const code = cleanField(state, getCol(cols, state.accntHdr, 'ACCNUM'));
   const sourceType = cleanField(state, getCol(cols, state.accntHdr, 'ACCNTTYPE'));
   if (name !== '') {
-    state.accounts.push({ code, name, sourceType, suggestedClass: suggestAccountClass(sourceType, name) });
+    state.accounts.push({ code, name, sourceType, suggestedClass: suggestAccountClass(sourceType, name, code) });
   }
 }
 
