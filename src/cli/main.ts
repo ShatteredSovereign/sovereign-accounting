@@ -20,7 +20,7 @@ import {
   organizerGenerateNoBooks,
   organizerStatusNoBooks,
 } from './organizerCli.ts';
-import { entityProfileNoBooksCommand, licenseNoBooksCommand, proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firmCli.ts';
+import { ENTITY_PROFILE_HELP, entityProfileNoBooksCommand, licenseNoBooksCommand, proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firmCli.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
 
 export { UsageError, type Io } from './context.ts';
@@ -166,6 +166,14 @@ const OPTIONS = {
   address: { type: 'string' },
   'entity-type': { type: 'string' },
   'fiscal-year-end': { type: 'string' },
+  'legal-name': { type: 'string' },
+  street: { type: 'string' },
+  city: { type: 'string' },
+  state: { type: 'string' },
+  zip: { type: 'string' },
+  phone: { type: 'string' },
+  email: { type: 'string' },
+  'preserve-pl': { type: 'boolean', default: false },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -225,7 +233,9 @@ Support
   ${SUPPORT_INFO_HELP.trim()}
   ${BILLING_HELP.trim()}
   license [status|activate|deactivate]     Offline SOV1 license status, activation, and deactivation
-  entity-profile [show|write|init]        Canonical sovereign.entity-profile.v1 read/write/init helpers
+  entity-profile [show|write|init]        Canonical sovereign.entity-profile.v1 helpers
+                                         init flags: --file/--out PATH --legal-name NAME --entity-type TYPE
+                                         --ein EIN --address TEXT --street --city --state --zip --phone --email
   recode [list|ID] [--account N] [--pattern TEXT] --as HANDLE
                                          list or recode suspense proposals and posted suspense entries
   tax-handoff [--tax-year YYYY] [--out FILE]
@@ -259,8 +269,9 @@ Reports and checks
   ingest <file> | search <query> | suite-status  universal file intake, binder search, suite status
   kg-search | kg-neighbors | kg-verify | kg-rebuild | kg-promote  per-client Knowledge Graph (ADR 0016)
   payroll add-worker|list-workers|run|post|stub|worksheet         local W-2/1099 payroll, stubs & 941/940/W-2/1099 worksheets
-  migrate preview|import <file> --source qbo-iif|qbo-csv|xero-csv|wave-csv|trial-balance
+  migrate preview|import <file> --source qbo-iif|qbo-csv|xero-csv|wave-csv|trial-balance [--preserve-pl]
                                          zero-re-key accounting migration importers (idempotent)
+                                         trial-balance keeps client account codes/names and closes prior-year P&L on FY start
 
 Portable Exchange (v1.0 client-to-CPA handoff & AJE return)
   exchange export-handoff --out FILE [--year YYYY] [--date YYYY-MM-DD] [--entity NAME]
@@ -317,10 +328,14 @@ function parseCliArgs(argv: readonly string[], io: Io): { values: Ctx['opts']; p
   }
 }
 
-function maybeShowHelp(explicitHelp: boolean, positionalCount: number, io: Io): number | null {
-  if (!explicitHelp && positionalCount > 0) return null;
+function maybeShowHelp(explicitHelp: boolean, positionals: readonly string[], io: Io): number | null {
+  if (!explicitHelp && positionals.length > 0) return null;
+  if (explicitHelp && positionals[0] === 'entity-profile') {
+    io.out(ENTITY_PROFILE_HELP);
+    return 0;
+  }
   io.out(helpText(explicitHelp, io));
-  return positionalCount === 0 && !explicitHelp ? 2 : 0;
+  return positionals.length === 0 && !explicitHelp ? 2 : 0;
 }
 
 /** Executes the `sa` CLI with parsed arguments and injectable terminal I/O. */
@@ -328,7 +343,7 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
   const parsed = parseCliArgs(argv, io);
   if (parsed === null) return 2;
   const { values, positionals } = parsed;
-  const helpCode = maybeShowHelp(values.help === true, positionals.length, io);
+  const helpCode = maybeShowHelp(values.help === true, positionals, io);
   if (helpCode !== null) return helpCode;
   const resolved = resolveCommand(positionals);
   if (resolved === null) {

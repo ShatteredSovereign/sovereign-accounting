@@ -10,6 +10,7 @@ describe('database-level rules (triggers and constraints)', () => {
   function raw() {
     const { books, path, src } = smallBooks();
     postVia(books, rentDraft(src));
+    books.renameAccount('6100', 'Office Rent', 'alex');
     const open = books.propose(rentDraft(src), 'bot');
     books.recordExtraction({ source: src, extractor: 'test@1', profile: 'generic', rowCount: 1, proposals: { first: open.id, last: open.id }, checks: {} }, 'bot');
     books.closePeriod({ throughDate: '2024-12-31', reason: 'prior-year hard lock for schema test' }, 'alex');

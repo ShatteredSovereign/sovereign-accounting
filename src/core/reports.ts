@@ -8,6 +8,11 @@ import type { AccountClass, NormalSide } from './events.ts';
 import { big, num, str, type Row, type Store } from './store.ts';
 import { isoDate } from './validate.ts';
 
+/** SQL expression for the latest display name of an accounts row aliased as `alias`. */
+export function currentAccountNameSql(alias: string): string {
+  return `COALESCE((SELECT r.name FROM account_renames r WHERE r.account_id = ${alias}.id ORDER BY r.id DESC LIMIT 1), ${alias}.name)`;
+}
+
 /** One account in a trial balance. balanceCents is the net balance with debits positive; debitCents and creditCents split it into the column it belongs in. */
 export interface TrialBalanceRow {
   readonly account: string;
@@ -51,7 +56,8 @@ function trialBalanceFromSums(store: Store, asOf: string | null, sums: Map<strin
   const rows: TrialBalanceRow[] = [];
   let totalDebitCents = 0n;
   let totalCreditCents = 0n;
-  for (const a of store.all('SELECT number, name, class, normal FROM accounts ORDER BY number')) {
+  const nameSql = currentAccountNameSql('a');
+  for (const a of store.all(`SELECT a.number, ${nameSql} AS name, a.class, a.normal FROM accounts a ORDER BY a.number`)) {
     const balance = sums.get(str(a.number));
     if (balance === undefined || balance === 0n) continue;
     const row = toTrialBalanceRow(a, balance);
@@ -111,9 +117,10 @@ export interface LedgerQuery {
 export function generalLedger(store: Store, q: LedgerQuery = {}): LedgerAccount[] {
   const from = q.from === undefined ? null : isoDate(q.from, 'from');
   const to = q.to === undefined ? null : isoDate(q.to, 'to');
+  const nameSql = currentAccountNameSql('a');
   const accounts = q.account === undefined
-    ? store.all('SELECT id, number, name, normal FROM accounts WHERE id IN (SELECT DISTINCT account_id FROM lines) ORDER BY number')
-    : store.all('SELECT id, number, name, normal FROM accounts WHERE number = ?', q.account);
+    ? store.all(`SELECT a.id, a.number, ${nameSql} AS name, a.normal FROM accounts a WHERE a.id IN (SELECT DISTINCT account_id FROM lines) ORDER BY a.number`)
+    : store.all(`SELECT a.id, a.number, ${nameSql} AS name, a.normal FROM accounts a WHERE a.number = ?`, q.account);
   return accounts.map((a) => {
     const id = num(a.id);
     const opening = from === null ? 0n : sumBefore(store, id, from);

@@ -17,20 +17,18 @@ import { dirname, resolve } from 'node:path';
 import type { Json } from './canonical.ts';
 import { EXTRACTION_FORMAT, HASH_SHA256, SIG_ED25519, SIG_NONE, SIGNOFF_FORMAT, toHex } from './hash.ts';
 import { fail } from './errors.ts';
-import { checkDraft, checkReversalTarget, rawPublicKey, signatureFor, storeSourceFile, validateExtractionInput, type QuoteCache } from './books-draft.ts';
-import { appendEvent, assertProposalReadyToPost, assertProposalReadyToSupersede, buildReversalDraft, formatSourceNo, generalLedger, listAccounts, listActors, listProposalIds, listSignoffs, periodTrialBalance, proposalIsSuperseded, readActorByHandle, readBooksStatus, readExtractionRow, readHead, readProposal, readSource, subjectContent, trialBalance, type Account, type Actor, type BooksOptions, type EntryDraft, type Extraction, type LedgerAccount, type LedgerQuery, type PostedEntry, type Proposal, type Signoff, type SourceDoc, type TrialBalance } from './books-queries.ts';
+import { addAccountOnBooks, checkDraft, checkReversalTarget, configureBooks, rawPublicKey, renameAccountOnBooks, signatureFor, storeSourceFile, validateExtractionInput, type AccountAdminHost, type QuoteCache } from './books-draft.ts';
+import { appendEvent, accountHasPostings, assertProposalReadyToPost, assertProposalReadyToSupersede, buildReversalDraft, formatSourceNo, generalLedger, listAccounts, listActors, listProposalIds, listSignoffs, periodTrialBalance, proposalIsSuperseded, readActorByHandle, readBooksStatus, readConfiguredEntityType, readExtractionRow, readHead, readProposal, readSource, readSourceBySha256, subjectContent, trialBalance, type Account, type Actor, type BooksOptions, type EntryDraft, type Extraction, type LedgerAccount, type LedgerQuery, type PostedEntry, type Proposal, type Signoff, type SourceDoc, type TrialBalance } from './books-queries.ts';
 import { assertBooksPeriodAllows, closeBooksPeriod, readPeriodLockState, reopenBooksPeriod, type PeriodLockState } from './books-lock.ts';
 import { verifyBooks, type VerifyOptions, type VerifyReport } from './verify.ts';
 import {
-  applyEvent, nextId, type AccountClass, type AccountPayload, type ActorKind, type ActorPayload, type EventType, type ExtractionPayload, type NormalSide, type PostedPayload, type ProposalPayload, type Provenance,
+  applyEvent, nextId, type AccountClass, type ActorKind, type ActorPayload, type EventType, type ExtractionPayload, type NormalSide, type PostedPayload, type ProposalPayload, type Provenance,
   type ProposalSupersededPayload, type SignoffPayload, type SignRole, type SourcePayload,
 } from './events.ts';
 import { num, str, Store } from './store.ts';
 import * as v from './validate.ts';
 
 export type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './books-queries.ts';
-
-const CLASS_NORMAL: Record<AccountClass, NormalSide> = { A: 'D', X: 'D', L: 'C', E: 'C', R: 'C' };
 
 /** One open set of books: a SQLite file plus its sources folder. Create with Books.create, open with Books.open, and call close when done. Every write validates the request, appends a journal event and applies it, so nothing is edited or deleted in place. */
 export class Books {
@@ -92,6 +90,9 @@ export class Books {
     return row ? String((JSON.parse(str(row.payload)) as { name: unknown }).name) : '';
   }
 
+  /** Entity type recorded by the latest books.configured event, or null when none was stored. */
+  get entityType(): string | null { return readConfiguredEntityType(this.store); }
+
   head(): { seq: number; hash: string } {
     const h = readHead(this.store);
     return { seq: h.seq, hash: toHex(h.hash) };
@@ -129,22 +130,32 @@ export class Books {
   /** Add an account. The normal side defaults from the class (assets and expenses are debit-normal);
    *  pass `normal` for contra accounts such as accumulated depreciation. */
   addAccount(input: { number: string; name: string; class: AccountClass; normal?: NormalSide }, by: string): Account {
-    const number = v.accountNumber(input.number);
-    const name = v.text(input.name, 'account name', 200);
-    if (!Object.hasOwn(CLASS_NORMAL, input.class)) fail('INVALID_INPUT', 'class must be A (asset), L (liability), E (equity), R (revenue) or X (expense)');
-    const normal = input.normal ?? CLASS_NORMAL[input.class];
-    if (!['D', 'C'].includes(normal)) fail('INVALID_INPUT', 'normal must be D or C');
-    return this.store.tx(() => {
-      const actor = this.actorRow(by);
-      if (this.store.get('SELECT id FROM accounts WHERE number = ?', number)) fail('DUPLICATE', `account ${number} already exists`);
-      const p: AccountPayload = { id: nextId(this.store, 'accounts'), number, name, class: input.class, normal };
-      this.record(actor.id, 'account.added', `acct:${number}`, p);
-      return { id: p.id, number, name, class: input.class, normal };
-    });
+    return addAccountOnBooks(this.accountAdmin(), input, by);
   }
 
   accounts(): Account[] {
     return listAccounts(this.store);
+  }
+
+  /** True when the account already has posted ledger lines. */
+  accountHasPostings(number: string): boolean { return accountHasPostings(this.store, v.accountNumber(number)); }
+
+  /** Record a display-name override; reports read the latest rename. */
+  renameAccount(number: string, name: string, by: string): Account {
+    return renameAccountOnBooks(this.accountAdmin(), number, name, by);
+  }
+
+  /** Record the applied COA template and entity type on the journal. */
+  configure(input: { templateId: string; entityType: string }, by: string): void {
+    configureBooks(this.accountAdmin(), input, by);
+  }
+
+  private accountAdmin(): AccountAdminHost {
+    return {
+      store: this.store,
+      actorId: (handle) => this.actorRow(handle).id,
+      record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
+    };
   }
 
   // ---- source documents ---------------------------------------------------------------------
@@ -178,11 +189,7 @@ export class Books {
   }
 
   /** The source document with exactly these bytes (sha-256 as hex), or null if the books do not have it. */
-  sourceBySha256(hex: string): SourceDoc | null {
-    if (!/^[0-9a-f]{64}$/.test(hex)) fail('INVALID_INPUT', 'sha256 must be 64 lowercase hex characters');
-    const r = this.store.get('SELECT display_no FROM source_docs WHERE sha256 = ?', Buffer.from(hex, 'hex'));
-    return r ? this.source(str(r.display_no)) : null;
-  }
+  sourceBySha256(hex: string): SourceDoc | null { return readSourceBySha256(this.store, hex); }
 
   /** Sources that arrived under this original file name (used to flag a possible revision). */
   sourcesNamed(originalName: string): SourceDoc[] {

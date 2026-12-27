@@ -3,15 +3,15 @@
  * reversal targets, extraction payloads, and Ed25519 sign-off signatures.
  */
 import type { KeyObject } from 'node:crypto';
-import type { Actor, EntryDraft } from './books-types.ts';
+import type { Account, Actor, EntryDraft } from './books-types.ts';
 import { canonicalize, type Json } from './canonical.ts';
 import { fail, SaError } from './errors.ts';
-import type { EntryContent, EntryKind } from './events.ts';
+import { nextId, type AccountClass, type AccountPayload, type AccountRenamePayload, type BooksConfiguredPayload, type EntryContent, type EntryKind, type NormalSide } from './events.ts';
 import { toHex } from './hash.ts';
 import { assertCents, formatMoney } from './money.ts';
 import { rawPublicKey, signSignoff, type SignoffIds } from './signing.ts';
 import { readSourceText, TEXT_MEDIA_TYPES } from './source-docs.ts';
-import { bytesOrNull, str, type Store } from './store.ts';
+import { bytesOrNull, num, str, type Store } from './store.ts';
 import * as v from './validate.ts';
 
 const MAX_LINES = 500;
@@ -216,6 +216,77 @@ export function validateExtractionInput(input: {
     fail('INVALID_INPUT', 'proposals must have first <= last');
   }
   return { extractor, profile, first, last };
+}
+
+const CLASS_NORMAL: Record<AccountClass, NormalSide> = { A: 'D', X: 'D', L: 'C', E: 'C', R: 'C' };
+
+/** Host methods Books exposes to the account-admin helpers. */
+export interface AccountAdminHost {
+  readonly store: Store;
+  actorId(handle: string): number;
+  record(
+    actorId: number,
+    type: 'account.added' | 'account.renamed' | 'books.configured',
+    ref: string,
+    payload: AccountPayload | AccountRenamePayload | BooksConfiguredPayload,
+  ): void;
+}
+
+function currentAccount(store: Store, number: string): Account | undefined {
+  const nameSql = `COALESCE((SELECT r.name FROM account_renames r WHERE r.account_id = a.id ORDER BY r.id DESC LIMIT 1), a.name)`;
+  const row = store.get(`SELECT a.id, a.number, ${nameSql} AS name, a.class, a.normal FROM accounts a WHERE a.number = ?`, number);
+  if (row === undefined) return undefined;
+  return {
+    id: num(row.id), number: str(row.number), name: str(row.name),
+    class: str(row.class) as AccountClass, normal: str(row.normal) as NormalSide,
+  };
+}
+
+/** Add an account. The normal side defaults from the class. */
+export function addAccountOnBooks(
+  host: AccountAdminHost,
+  input: { number: string; name: string; class: AccountClass; normal?: NormalSide },
+  by: string,
+): Account {
+  const number = v.accountNumber(input.number);
+  const name = v.text(input.name, 'account name', 200);
+  if (!Object.hasOwn(CLASS_NORMAL, input.class)) fail('INVALID_INPUT', 'class must be A (asset), L (liability), E (equity), R (revenue) or X (expense)');
+  const normal = input.normal ?? CLASS_NORMAL[input.class];
+  if (!['D', 'C'].includes(normal)) fail('INVALID_INPUT', 'normal must be D or C');
+  return host.store.tx(() => {
+    const actorId = host.actorId(by);
+    if (host.store.get('SELECT id FROM accounts WHERE number = ?', number)) fail('DUPLICATE', `account ${number} already exists`);
+    const p: AccountPayload = { id: nextId(host.store, 'accounts'), number, name, class: input.class, normal };
+    host.record(actorId, 'account.added', `acct:${number}`, p);
+    return { id: p.id, number, name, class: input.class, normal };
+  });
+}
+
+/** Record a display-name override without editing the original accounts row. */
+export function renameAccountOnBooks(host: AccountAdminHost, number: string, name: string, by: string): Account {
+  const acctNumber = v.accountNumber(number);
+  const nextName = v.text(name, 'account name', 200);
+  return host.store.tx(() => {
+    const actorId = host.actorId(by);
+    const current = currentAccount(host.store, acctNumber);
+    if (current === undefined) fail('NOT_FOUND', `account ${acctNumber} does not exist`);
+    if (current.name === nextName) return current;
+    const p: AccountRenamePayload = {
+      id: nextId(host.store, 'account_renames'), accountId: current.id, number: acctNumber,
+      previousName: current.name, name: nextName,
+    };
+    host.record(actorId, 'account.renamed', `acct:${acctNumber}`, p);
+    return { ...current, name: nextName };
+  });
+}
+
+/** Record the applied COA template and entity type on the journal. */
+export function configureBooks(host: AccountAdminHost, input: { templateId: string; entityType: string }, by: string): void {
+  const templateId = v.text(input.templateId, 'template id', 80);
+  const entityType = v.text(input.entityType, 'entity type', 40);
+  host.store.tx(() => {
+    host.record(host.actorId(by), 'books.configured', 'books', { templateId, entityType });
+  });
 }
 
 export { rawPublicKey } from './signing.ts';

@@ -31,6 +31,10 @@ export type SignRole = 'preparer' | 'reviewer' | 'approver';
 export type ActorPayload = { id: number; handle: string; kind: ActorKind; displayName: string; pubkey: string | null };
 export type BooksCreatedPayload = { name: string; schema: number; system: ActorPayload };
 export type AccountPayload = { id: number; number: string; name: string; class: AccountClass; normal: NormalSide };
+/** Append-only display-name override for an existing account. */
+export type AccountRenamePayload = { id: number; accountId: number; number: string; previousName: string; name: string };
+/** Journal-only books metadata such as the applied COA template and entity type. */
+export type BooksConfiguredPayload = { templateId: string; entityType: string };
 export type SourcePayload = {
   id: number; displayNo: string; sha256: string; bytes: number; mediaType: string;
   originalName: string; storedPath: string; provenance: Provenance; receivedBy: number;
@@ -65,7 +69,7 @@ export type ExtractionPayload = {
 export type EventType =
   | 'books.created' | 'actor.added' | 'account.added' | 'source.received'
   | 'proposal.created' | 'proposal.superseded' | 'signoff.added' | 'entry.posted' | 'extraction.recorded'
-  | 'period.closed' | 'period.reopened';
+  | 'period.closed' | 'period.reopened' | 'account.renamed' | 'books.configured';
 
 type Applier = (store: Store, seq: number, ts: string, payload: never) => void;
 
@@ -117,6 +121,15 @@ const APPLIERS: Record<EventType, Applier> = {
   },
   'period.reopened': (store, seq, ts, p: PeriodLockPayload) => {
     insertPeriodLockEvent(store, seq, ts, p);
+  },
+  'account.renamed': (store, seq, _ts, p: AccountRenamePayload) => {
+    store.run(
+      'INSERT INTO account_renames(id, account_id, previous_name, name, journal_seq) VALUES (?, ?, ?, ?, ?)',
+      p.id, p.accountId, p.previousName, p.name, seq,
+    );
+  },
+  'books.configured': () => {
+    // Journal-only: entity type and template id are read back from the latest such event.
   },
 };
 

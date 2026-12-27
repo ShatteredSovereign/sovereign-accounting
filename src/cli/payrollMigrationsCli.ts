@@ -234,7 +234,7 @@ export function migratePreviewCommand(c: Ctx): number {
   if (!filePath) throw new UsageError('Usage: sa migrate preview <file> --source qbo-iif|qbo-csv|xero-csv|wave-csv|trial-balance');
   const source = parseMigrationSource(c);
   const raw = readBoundedMigrationFile(filePath);
-  const report = previewMigration(c.books, source, raw, strOpt(c, 'date', '2026-01-01'));
+  const report = previewMigration(c.books, source, raw, { openingDate: strOpt(c, 'date', '2026-01-01'), preservePl: c.opts['preserve-pl'] === true });
   if (c.opts.json) { c.io.out(json(report)); return 0; }
   c.io.out(
     `Preview (${source}): ${report.transactionCount} transactions, ${report.mappedAccounts.length} mapped / ${report.unmappedAccounts.length} new accounts, debits ${formatMoney(report.totalDebitsCents)} == credits ${formatMoney(report.totalCreditsCents)} (balanced: ${String(report.balanced)})`,
@@ -252,6 +252,7 @@ export function migrateImportCommand(c: Ctx): number {
     booksPath: resolve(c.opts.books),
     actor: firstActor(c),
     openingDate: strOpt(c, 'date', '2026-01-01'),
+    preservePl: c.opts['preserve-pl'] === true,
   });
   if (c.opts.json) { c.io.out(json(report)); return 0; }
   c.io.out(

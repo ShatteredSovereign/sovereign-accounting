@@ -16,7 +16,8 @@ import { sha256, toHex } from './hash.ts';
 const P0_DOMAIN_TABLES = ['actors', 'accounts', 'source_docs', 'proposals', 'cites', 'signoffs', 'entries', 'lines'] as const;
 const P1_DOMAIN_TABLES = ['extractions'] as const;
 const P2_DOMAIN_TABLES = ['period_lock_events'] as const;
-export const DOMAIN_TABLES = [...P0_DOMAIN_TABLES, ...P1_DOMAIN_TABLES, ...P2_DOMAIN_TABLES] as const;
+const P3_DOMAIN_TABLES = ['account_renames'] as const;
+export const DOMAIN_TABLES = [...P0_DOMAIN_TABLES, ...P1_DOMAIN_TABLES, ...P2_DOMAIN_TABLES, ...P3_DOMAIN_TABLES] as const;
 export type DomainTable = (typeof DOMAIN_TABLES)[number];
 
 /** Primary key columns per table, used to order rows when the journal is replayed and compared. */
@@ -31,6 +32,7 @@ export const PRIMARY_KEYS: Record<DomainTable, readonly string[]> = {
   lines: ['entry_id', 'line_no'],
   extractions: ['id'],
   period_lock_events: ['id'],
+  account_renames: ['id'],
 };
 
 const P0_TABLES = `
@@ -231,6 +233,23 @@ CREATE TABLE period_lock_events(
 
 const P2_SQL = P2_TABLES + P2_DOMAIN_TABLES.map(appendOnlyTriggers).join('') + P2_DOMAIN_TABLES.map(sameTransactionTrigger).join('') + '\n';
 
+/**
+ * Append-only account display-name overrides. The original `accounts.name` row is never
+ * edited; reports read the latest rename so a trial-balance import can keep the client's
+ * own labels without rewriting history.
+ */
+const P3_TABLES = `
+CREATE TABLE account_renames(
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  previous_name TEXT NOT NULL,
+  name TEXT NOT NULL,
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq)
+) STRICT;
+`;
+
+const P3_SQL = P3_TABLES + P3_DOMAIN_TABLES.map(appendOnlyTriggers).join('') + P3_DOMAIN_TABLES.map(sameTransactionTrigger).join('') + '\n';
+
 /** Versioned SQLite schema migration applied once when opening or creating books. */
 export interface Migration {
   readonly id: number;
@@ -247,6 +266,7 @@ export const MIGRATIONS: readonly Migration[] = [
   migration(1, 'p0-bookkeeping-core', P0_SQL),
   migration(2, 'p1-intake-extractions', P1_SQL),
   migration(3, 'p2-period-lock-events', P2_SQL),
+  migration(4, 'p3-account-renames', P3_SQL),
 ];
 
 /** The migrations table is created before any migration runs and is append-only like the rest. */
