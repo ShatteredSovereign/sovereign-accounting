@@ -10,10 +10,12 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Books } from '../core/books.ts';
 import { decodeText } from '../core/csv.ts';
 import { fail } from '../core/errors.ts';
+import type { AccountClass } from '../core/events.ts';
 import { parseQboCsv, parseTrialBalanceCsv, parseWaveCsv, parseXeroCsv } from './csv-parsers.ts';
 import { parseQbdIif } from './iif.ts';
 import { applyImportedAccountRenames, resolveAccountMappings } from './account-map.ts';
 import { closePriorYearProfitAndLoss } from './opening-tb.ts';
+import { ensureDedicatedSuspenseAccount } from '../recode/recode.ts';
 import type {
   MigrationAccount,
   MigrationCommitReport,
@@ -234,6 +236,17 @@ function postAllMigrationTxs(
   return { entryNumbers, skippedDuplicateCount };
 }
 
+function refuseEmptyTrialBalanceCommit(source: MigrationSource, accountCount: number): void {
+  if (source !== 'trial-balance' || accountCount !== 0) return;
+  fail('INVALID_INPUT', 'Trial balance CSV imported 0 accounts; refusing to report a verified empty import');
+}
+
+function createUnmappedAccounts(books: Books, unmapped: readonly { suggestedCode: string; sourceName: string; suggestedClass: AccountClass }[], actor: string): void {
+  for (const u of unmapped) {
+    books.addAccount({ number: u.suggestedCode, name: u.sourceName, class: u.suggestedClass }, actor);
+  }
+}
+
 /** Commits a migration idempotently into Books and verifies the post-import trial balance. */
 export function commitMigration(
   books: Books,
@@ -243,12 +256,12 @@ export function commitMigration(
 ): MigrationCommitReport {
   const openingDate = opts.openingDate ?? '2026-01-01';
   const parsed = prepareParsedMigration(books, source, rawInput, { openingDate, preservePl: opts.preservePl === true });
+  refuseEmptyTrialBalanceCommit(source, parsed.accounts.length);
   const preserveCodes = source === 'trial-balance';
   const { unmapped, nameToNumber, codeToNumber, renames } = resolveAccountMappings(books, collectAllAccounts(parsed), preserveCodes);
-  for (const u of unmapped) {
-    books.addAccount({ number: u.suggestedCode, name: u.sourceName, class: u.suggestedClass }, opts.actor);
-  }
+  createUnmappedAccounts(books, unmapped, opts.actor);
   applyImportedAccountRenames(books, renames, opts.actor);
+  if (source === 'trial-balance') ensureDedicatedSuspenseAccount(books, opts.actor);
   const db = openMigrationDb(opts.booksPath);
   try {
     const sourceNo = parsed.transactions.length > 0 ? attachMigrationSource(books, source, parsed.transactions.length, opts.actor) : '';

@@ -13,7 +13,7 @@
  * common header names and its guesses are listed so a person can check them.
  */
 import { fail } from '../../core/errors.ts';
-import type { CsvRecord } from '../../core/csv.ts';
+import { normalizeCsvHeader, type CsvRecord } from '../../core/csv.ts';
 import type { DateOrder } from './dates.ts';
 
 /** How a profile finds the signed amount of a row: one signed column, separate out and in columns, or an unsigned column plus a type column. */
@@ -94,11 +94,6 @@ export interface Mapping {
 
 const SEARCH_ROWS = 30;
 
-/** Normalizes a CSV header cell by stripping BOM, trimming, lowercasing, and collapsing spaces. */
-export function normaliseHeader(cell: string): string {
-  return cell.replace(/^\uFEFF/u, '').trim().toLowerCase().replace(/\s+/gu, ' ');
-}
-
 function tryNamedProfile(records: readonly CsvRecord[], forced: string | undefined, limit: number): Mapping | null {
   if (forced === 'generic') return null;
   const candidates = forced === undefined ? PROFILES : PROFILES.filter((p) => p.id === forced);
@@ -153,7 +148,7 @@ function matchHeaderless(p: Profile, fields: readonly string[], index: number): 
 }
 
 function matchNamed(candidates: readonly Profile[], fields: readonly string[], index: number): Mapping | null {
-  const names = fields.map(normaliseHeader);
+  const names = fields.map(normalizeCsvHeader);
   let best: Mapping | null = null;
   for (const p of candidates) {
     const hl = matchHeaderless(p, fields, index);
@@ -200,7 +195,7 @@ function buildGenericRule(amount: string | null, out: string | null, inn: string
 }
 
 function genericMapping(fields: readonly string[], index: number): Mapping | null {
-  const names = fields.map(normaliseHeader);
+  const names = fields.map(normalizeCsvHeader);
   const date = firstOf(names, SYNONYMS.date);
   const amount = firstOf(names, SYNONYMS.amount);
   const out = firstOf(names, SYNONYMS.out);

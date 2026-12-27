@@ -28,6 +28,15 @@ export interface CsvLimits {
 
 export const DEFAULT_CSV_LIMITS: CsvLimits = { maxRecords: 200_000, maxFields: 200, maxFieldChars: 20_000 };
 
+/**
+ * Canonical CSV header key: strip BOM and a leading `*`, trim, lowercase, turn `_`/`-` into
+ * spaces, and collapse runs of whitespace so `account_code`, `account-code`, and `account code`
+ * all match the same alias.
+ */
+export function normalizeCsvHeader(cell: string): string {
+  return cell.replace(/^\uFEFF/u, '').replace(/^\*/, '').trim().toLowerCase().replace(/[_-]+/gu, ' ').replace(/\s+/gu, ' ').trim();
+}
+
 /** Decoded UTF-8/UTF-16/Latin-1 text and detected character encoding. */
 export interface DecodedText {
   readonly text: string;

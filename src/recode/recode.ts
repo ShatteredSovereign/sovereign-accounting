@@ -9,12 +9,29 @@ import type { Account, Books, EntryDraft, Proposal } from '../core/books.ts';
 import { fail } from '../core/errors.ts';
 import type { EntryContent } from '../core/events.ts';
 
-const SUSPENSE_NUMBERS = new Set(['6900', '6999', '9999']);
+/** Dedicated holding codes used when a client's own chart already claims 6900. */
+const DEDICATED_SUSPENSE_NUMBERS = new Set(['6999', '9999']);
 const SUSPENSE_NAME_RE = /suspense|uncategor/i;
+/** Fallback suspense account created after a trial-balance import claims 6900 as a real expense. */
+export const DEDICATED_SUSPENSE_NUMBER = '9999';
+export const DEDICATED_SUSPENSE_NAME = 'Uncategorized Suspense';
 
 /** True when the account is a suspense or uncategorized holding account. */
 export function isSuspenseAccount(account: Pick<Account, 'number' | 'name'>): boolean {
-  return SUSPENSE_NUMBERS.has(account.number) || SUSPENSE_NAME_RE.test(account.name);
+  if (SUSPENSE_NAME_RE.test(account.name)) return true;
+  return DEDICATED_SUSPENSE_NUMBERS.has(account.number);
+}
+
+/**
+ * After a trial-balance import, keep a dedicated suspense account when 6900 is a real
+ * named expense (for example Shop Supplies) rather than the template holding account.
+ */
+export function ensureDedicatedSuspenseAccount(books: Books, by: string): void {
+  const claimed = books.accounts().find((a) => a.number === '6900');
+  if (claimed === undefined || isSuspenseAccount(claimed)) return;
+  if (books.accounts().some((a) => isSuspenseAccount(a))) return;
+  if (books.accounts().some((a) => a.number === DEDICATED_SUSPENSE_NUMBER)) return;
+  books.addAccount({ number: DEDICATED_SUSPENSE_NUMBER, name: DEDICATED_SUSPENSE_NAME, class: 'X' }, by);
 }
 
 /** Account numbers currently treated as suspense in these books. */
