@@ -103,3 +103,32 @@ export const JS_PART_PLATFORM = [
   "    }",
   "  });",
 ].join('\n');
+
+/** Client-side JS for SimpleFIN BYO-Token claim and sync. The Setup Token is posted once and never written back. */
+export const JS_PART_BANK_FEED = [
+  "  document.addEventListener('click', function (ev) {",
+  "    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null;",
+  "    if (!btn) return;",
+  "    var act = btn.getAttribute('data-action');",
+  "    if (act === 'simplefin-claim') {",
+  "      var tokenEl = document.getElementById('sov-simplefin-token');",
+  "      var statusEl = document.getElementById('sov-simplefin-status');",
+  "      var token = tokenEl ? String(tokenEl.value || '') : '';",
+  "      postJson('/api/bank/simplefin/claim', { setupToken: token }).then(function (r) {",
+  "        if (tokenEl) tokenEl.value = '';",
+  "        if (!statusEl) return;",
+  "        statusEl.textContent = r.ok ? ('SimpleFIN claimed at ' + String(r.data.claimedAt || '')) : ((r.data && r.data.error) || 'Claim failed');",
+  "      });",
+  "    } else if (act === 'simplefin-sync') {",
+  "      var syncStatus = document.getElementById('sov-simplefin-status');",
+  "      postJson('/api/bank/simplefin/sync', {}).then(function (r) {",
+  "        if (!syncStatus) return;",
+  "        if (r.ok) {",
+  "          syncStatus.textContent = 'Imported ' + String(r.data.importedCount) + ', skipped ' + String(r.data.skippedDuplicateCount) + ' (' + String(r.data.batchId) + ')';",
+  "        } else {",
+  "          syncStatus.textContent = (r.data && r.data.error) || 'Sync failed';",
+  "        }",
+  "      });",
+  "    }",
+  "  });",
+].join('\n');

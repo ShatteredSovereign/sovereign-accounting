@@ -160,6 +160,8 @@ const OPTIONS = {
   request: { type: 'string' },
   decision: { type: 'string' },
   scope: { type: 'string' },
+  token: { type: 'string' },
+  end: { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -248,6 +250,11 @@ Reports and checks
   payroll add-worker|list-workers|run|post|stub|worksheet         local W-2/1099 payroll, stubs & 941/940/W-2/1099 worksheets
   migrate preview|import <file> --source qbo-iif|qbo-csv|xero-csv|wave-csv|trial-balance
                                          zero-re-key accounting migration importers (idempotent)
+  bank simplefin claim --token TOKEN     claim a SimpleFIN Setup Token (BYO; encrypted locally)
+  bank simplefin sync --as H [--start D --end D]
+                                         pull SimpleFIN accounts and propose new rows (idempotent)
+  bank simplefin status                  show whether a SimpleFIN Access URL is stored
+  bank import <file> --as H              import .ofx .qfx .qbo or .csv with SHA-256 hash-dedupe
 
 Portable Exchange (v1.0 client-to-CPA handoff & AJE return)
   exchange export-handoff --out FILE [--year YYYY] [--date YYYY-MM-DD] [--entity NAME]
@@ -273,9 +280,10 @@ interface ResolvedCommand {
 }
 
 function resolveCommand(positionals: readonly string[]): { name: string; command: (c: Ctx) => number | Promise<number>; args: string[] } | null {
-  const [first = '', second = ''] = positionals;
+  const [first = '', second = '', third = ''] = positionals;
+  const threeWord = `${first} ${second} ${third}`;
   const twoWord = `${first} ${second}`;
-  const name = Object.hasOwn(COMMANDS, twoWord) ? twoWord : first;
+  const name = Object.hasOwn(COMMANDS, threeWord) ? threeWord : Object.hasOwn(COMMANDS, twoWord) ? twoWord : first;
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (command === undefined) return null;
   return { name, command, args: positionals.slice(name.split(' ').length) };

@@ -8,9 +8,15 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { Books, type EntryDraft } from '../core/index.ts';
+import { Books } from '../core/index.ts';
 import { ClientKnowledgeGraph } from '../kg/index.ts';
-import { ingestUniversalFile } from '../intake/universal.ts';
+import {
+  ensureBankFeedSource,
+  importBankFeedTransactions,
+  ingestUniversalFile,
+  type BankFeedSourceKind,
+  type BankFeedTransaction,
+} from '../intake/index.ts';
 import {
   buildBooksBinderIndex,
   buildTaxExportBridge,
@@ -27,7 +33,6 @@ import type { UiWorkspaceSession } from './workspace-state.ts';
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
 const HTTP_BAD_REQUEST = 400;
-const DEFAULT_OFFSET_ACCOUNT = '6999';
 
 function strField(data: Record<string, unknown>, key: string, fallback = ''): string {
   const val = data[key];
@@ -41,39 +46,24 @@ function firstHumanActor(books: Books): string {
   return 'owner';
 }
 
-function ensureAccount(
-  books: Books,
-  spec: { readonly number: string; readonly name: string; readonly cls: 'A' | 'R' | 'X' },
-  by: string,
-): void {
-  if (!books.accounts().some((a) => a.number === spec.number)) {
-    books.addAccount({ number: spec.number, name: spec.name, class: spec.cls }, by);
-  }
+function sourceKindOf(kind: string): BankFeedSourceKind {
+  if (kind === 'ofx' || kind === 'qfx' || kind === 'qbo' || kind === 'csv') return kind;
+  return 'csv';
 }
 
-function proposeTransactions(
-  books: Books,
+function toBankFeedRows(
   txs: readonly SuiteBankTransaction[],
-  opts: { readonly bankAcct: string; readonly by: string; readonly sourceNo: string },
-): number[] {
-  if (txs.length === 0) return [];
-  ensureAccount(books, { number: opts.bankAcct, name: 'Operating Cash', cls: 'A' }, opts.by);
-  ensureAccount(books, { number: DEFAULT_OFFSET_ACCOUNT, name: 'Uncategorized Review', cls: 'X' }, opts.by);
-  const ids: number[] = [];
-  for (const tx of txs) {
-    if (tx.amountCents === 0n) continue;
-    const draft: EntryDraft = {
-      date: tx.date,
-      memo: tx.description,
-      cites: [{ source: opts.sourceNo }],
-      lines: [
-        { account: opts.bankAcct, amountCents: tx.amountCents },
-        { account: DEFAULT_OFFSET_ACCOUNT, amountCents: -tx.amountCents },
-      ],
-    };
-    ids.push(books.propose(draft, opts.by).id);
-  }
-  return ids;
+  accountKey: string,
+  kind: string,
+): BankFeedTransaction[] {
+  return txs.map((tx) => ({
+    accountKey,
+    postedDate: tx.date,
+    amountCents: tx.amountCents,
+    payeeOrMemo: tx.description,
+    externalId: tx.externalId ?? '',
+    sourceKind: sourceKindOf(kind),
+  }));
 }
 
 function formatIngestResponse(
@@ -111,6 +101,34 @@ function recordSessionBinderDoc(
   }
 }
 
+function proposeUniversalBankRows(
+  session: UiWorkspaceSession,
+  books: Books,
+  input: {
+    readonly result: Awaited<ReturnType<typeof ingestUniversalFile>>;
+    readonly bankAcct: string;
+    readonly by: string;
+    readonly sourceNo: string;
+  },
+): number[] {
+  const imported = importBankFeedTransactions(
+    toBankFeedRows(input.result.bankTransactions, input.bankAcct, input.result.kind),
+    {
+      books,
+      booksPath: session.activeBooksPath as string,
+      actor: input.by,
+      bankAccount: input.bankAcct,
+      sourceNo: input.sourceNo,
+    },
+  );
+  const proposalIds = [...imported.proposalIds];
+  if (proposalIds.length > 0) {
+    session.lastImportBatchId = imported.batchId;
+    session.lastImportProposalIds = proposalIds;
+  }
+  return proposalIds;
+}
+
 async function persistUniversalIngest(
   session: UiWorkspaceSession,
   input: { readonly filename: string; readonly bytes: Uint8Array; readonly bankAcct: string },
@@ -122,24 +140,18 @@ async function persistUniversalIngest(
     const by = firstHumanActor(books);
     const tmpDir = mkdtempSync(join(session.rootDir, '.sa-suite-'));
     const tmpFile = join(tmpDir, result.sniff.filename);
-    let src: ReturnType<Books['addSource']>;
+    let sourceNo: string;
     try {
       writeFileSync(tmpFile, input.bytes);
-      src = books.addSource({ path: tmpFile, provenance: 'client', mediaType: result.sniff.mime }, by);
+      sourceNo = ensureBankFeedSource(books, tmpFile, by);
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
-    const proposalIds = proposeTransactions(books, result.bankTransactions, {
-      bankAcct: input.bankAcct,
-      by,
-      sourceNo: src.displayNo,
+    const proposalIds = proposeUniversalBankRows(session, books, {
+      result, bankAcct: input.bankAcct, by, sourceNo,
     });
-    if (proposalIds.length > 0) {
-      session.lastImportBatchId = `suite-${Date.now()}`;
-      session.lastImportProposalIds = proposalIds;
-    }
     recordSessionBinderDoc(session, {
-      docId: `source:${src.displayNo}`,
+      docId: `source:${sourceNo}`,
       sourceFile: result.sniff.filename,
       sha256: result.sniff.sha256,
       pageOrSheet: result.kind,
@@ -152,7 +164,7 @@ async function persistUniversalIngest(
       fidelityScore: result.fidelityScore,
       proposals: proposalIds.length,
     });
-    return formatIngestResponse(src.displayNo, result, proposalIds.length);
+    return formatIngestResponse(sourceNo, result, proposalIds.length);
   } finally {
     books.close();
   }

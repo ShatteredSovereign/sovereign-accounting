@@ -76,5 +76,5 @@ Intake is safe to repeat. The same bytes are never stored twice and never produc
 - Layouts live in code. The design's human-approved mapping-profile table ([pipeline](pipeline.md) section 1.4) is not built yet; until then a person approves the reading by reviewing the proposals, and the generic profile states its guesses.
 - No statement-period or overlap check against earlier files yet, and no tie to a printed beginning or ending balance (the Bank of America summary block is skipped, not checked).
 - Proposals cannot be withdrawn yet. A wrong proposal stays open; do not approve it.
-- OFX, QFX, QIF and Excel files are not read. PDFs and images are stored and citable, not read.
+- QIF and Excel files are not read by `sa intake`. OFX, QFX, QBO, and CSV statements can be imported with `sa bank import`, and SimpleFIN Bridge sync is available through `sa bank simplefin`. PDFs and images are stored and citable, not read.
 - No watch folder or `--move`; intake is run by hand.

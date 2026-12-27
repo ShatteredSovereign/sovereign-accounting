@@ -11,6 +11,7 @@ inbox/
 sources/
 work/
 bundles/
+.sa-bank-feed/
 .env
 .env.*
 .DS_Store

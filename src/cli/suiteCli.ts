@@ -11,6 +11,12 @@ import { ingestUniversalFile } from '../intake/universal.ts';
 import { importGlBatch } from '../modules/index.ts';
 import { buildBooksBinderIndex, probeSuiteStatus } from '../suite/index.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
+export {
+  bankImportCommand,
+  bankSimpleFinClaimCommand,
+  bankSimpleFinStatusCommand,
+  bankSimpleFinSyncCommand,
+} from './bankCli.ts';
 
 /** Runs `sa ingest <file>` without requiring an open Books ledger. */
 export async function ingestNoBooksCommand(
