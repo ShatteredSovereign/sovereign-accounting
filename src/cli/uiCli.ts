@@ -41,6 +41,7 @@ function buildUiServerOptions(opts: Ctx['opts']): Parameters<typeof startSaUiSer
     ...(dataDirOpt && dataDirOpt.trim().length > 0 ? { dataDir: resolve(dataDirOpt) } : {}),
     ...(booksOpt === undefined ? {} : { booksPath: resolve(booksOpt) }),
     ...(debugLogPath === undefined ? {} : { debugLogPath }),
+    ...(process.env['SA_SIMPLEFIN_TEST_LOOPBACK'] === '1' ? { simpleFinAllowLoopback: true } : {}),
   };
 }
 

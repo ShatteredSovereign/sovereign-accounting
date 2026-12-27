@@ -51,6 +51,7 @@ This repository is the open-source core of a desktop-first accounting module. AI
 - The reader runs its own checks: running balance, totals, possible duplicate rows, formula-looking text. One unreadable amount or date and the file proposes nothing.
 - `sa proposals list` (with `--csv` for a spreadsheet-safe export) and `sa proposals show N`, which prints each citation's file hash and line.
 - Receipt PDFs and images are stored and citable. Their text is not read yet.
+- `sa bank simplefin claim --token <base64>` stores a user-owned SimpleFIN Access URL encrypted on disk. `sa bank simplefin sync --as <handle>` pulls accounts with Node's built-in `fetch`. `sa bank import <file> --as <handle>` reads `.ofx`, `.qfx`, `.qbo`, and `.csv` statements. All of those paths share one SHA-256 hash-dedupe engine, so a second sync or an overlapping statement skips duplicates instead of proposing them twice.
 
 Details and limits: [docs/intake.md](docs/intake.md).
 

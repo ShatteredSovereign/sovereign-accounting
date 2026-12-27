@@ -39,6 +39,7 @@ export interface SaUiServerOptions {
   readonly debugLogPath?: string;
   readonly byokAdapter?: ByokProviderAdapter;
   readonly licensePublicKey?: string;
+  readonly simpleFinAllowLoopback?: boolean;
 }
 
 /** Running server handle returned by `startSaUiServer`. */
@@ -179,6 +180,7 @@ export async function startSaUiServer(options: SaUiServerOptions = {}): Promise<
   const requestedPort = options.port ?? 0;
   const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath, options.dataDir, options.byokAdapter);
   if (options.licensePublicKey !== undefined) session.licensePublicKey = options.licensePublicKey;
+  if (options.simpleFinAllowLoopback === true) session.simpleFinAllowLoopback = true;
   const csrfToken = generateCsrfToken();
   const debugLogger = createUiDebugLogger(options.debugLogPath);
 

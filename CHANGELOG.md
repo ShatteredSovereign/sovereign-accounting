@@ -2,6 +2,7 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- SimpleFIN Bridge BYO-Token daily bank-feed sync (`sa bank simplefin claim|sync|status`) and unified OFX/QFX/QBO/CSV hash-dedupe (`sa bank import <file>`). Setup Tokens are claimed locally over HTTPS, Access URLs are stored AES-256-GCM encrypted beside the books, and credentials are redacted from errors and logs. Repeated SimpleFIN syncs and overlapping statement re-imports skip SHA-256 duplicates and report `importedCount`, `skippedDuplicateCount`, and `batchId`. Zero Infinite Systems server and zero telemetry.
 - Tax summaries (`sa export --format tax-summary-json --tax-year YYYY`) and other tax-year aggregations include only journal entries dated inside the requested year (`YYYY-01-01` through `YYYY-12-31`, or the requested period). A prior-year entry no longer inflates `totalExpenseCents`.
 - `sa lock [--year YYYY | --through YYYY-MM-DD] --as <human> --reason "..."` records a Prior-Year Hard Lock on the books journal. `sa lock` / `sa lock status` prints the cutoff. Ordinary book and opening entries dated on or before the lock are refused.
 - Package root export: `import { Books } from "sovereign-accounting"` resolves through `package.json` `exports["."]`.

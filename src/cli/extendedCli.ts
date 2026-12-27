@@ -15,7 +15,16 @@ import {
 import { mcpServeCommand } from './mcpCli.ts';
 import { checklistsEvaluateCommand } from './organizerCli.ts';
 import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
-import { importGlBatchCommand, ingestNoBooksCommand, searchBinderCommand, suiteStatusNoBooksCommand } from './suiteCli.ts';
+import {
+  bankImportCommand,
+  bankSimpleFinClaimCommand,
+  bankSimpleFinStatusCommand,
+  bankSimpleFinSyncCommand,
+  importGlBatchCommand,
+  ingestNoBooksCommand,
+  searchBinderCommand,
+  suiteStatusNoBooksCommand,
+} from './suiteCli.ts';
 import { viewCommand } from './viewerCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
 export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand };
@@ -61,5 +70,9 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'help-wiki list': () => 0,
   'help-wiki read': () => 0,
   'help-wiki search': () => 0,
+  'bank import': bankImportCommand,
+  'bank simplefin claim': bankSimpleFinClaimCommand,
+  'bank simplefin sync': bankSimpleFinSyncCommand,
+  'bank simplefin status': bankSimpleFinStatusCommand,
   ...ADVANCED_COMMANDS,
 };

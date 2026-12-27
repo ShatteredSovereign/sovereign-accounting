@@ -7,18 +7,25 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { createAuditBundle, verifyAuditBundle } from '../bundle/index.ts';
-import { Books, parseMoney, type EntryDraft } from '../core/index.ts';
+import { Books, parseMoney } from '../core/index.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
-import { assertPdfMagicBytes, extractPdfForIntake, parseBankCsv, parseOfxStatement } from '../intake/index.ts';
+import {
+  assertPdfMagicBytes,
+  bankFeedFromStatementFile,
+  ensureBankFeedSource,
+  extractPdfForIntake,
+  importBankFeedTransactions,
+  isBankStatementFilename,
+} from '../intake/index.ts';
 import { importXlsxEdits } from '../xlsx/index.ts';
 import type { UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
+import { handleBankFeedApiRoute } from './api-bank-feed.ts';
 import { setViewDensity, type UiWorkspaceSession } from './workspace-state.ts';
 
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
 const HTTP_BAD_REQUEST = 400;
-const DEFAULT_OFFSET_ACCOUNT = '6999';
 const VALID_CHECKLIST_ANSWERS: ReadonlySet<string> = new Set(['yes', 'no', 'na', 'needs-client-info']);
 
 interface ScreenRouteCtx {
@@ -44,38 +51,28 @@ function firstHumanActor(books: Books): string {
   return 'owner';
 }
 
-function ensureAccount(
+function proposeBankStatement(
   books: Books,
-  spec: { readonly number: string; readonly name: string; readonly cls: 'A' | 'R' | 'X' },
-  by: string,
-): void {
-  if (!books.accounts().some((a) => a.number === spec.number)) {
-    books.addAccount({ number: spec.number, name: spec.name, class: spec.cls }, by);
-  }
-}
-
-function proposeStatementRows(
-  books: Books,
-  opts: { readonly bankAccount: string; readonly sourceNo: string; readonly actor: string },
-  rows: readonly { readonly date: string; readonly description: string; readonly amountCents: bigint }[],
-): number[] {
-  ensureAccount(books, { number: opts.bankAccount, name: 'Checking / Bank', cls: 'A' }, opts.actor);
-  ensureAccount(books, { number: DEFAULT_OFFSET_ACCOUNT, name: 'Uncategorized Activity', cls: 'X' }, opts.actor);
-  const ids: number[] = [];
-  for (const row of rows) {
-    if (row.amountCents === 0n) continue;
-    const draft: EntryDraft = {
-      date: row.date,
-      memo: row.description || 'Imported bank transaction',
-      lines: [
-        { account: opts.bankAccount, amountCents: row.amountCents },
-        { account: DEFAULT_OFFSET_ACCOUNT, amountCents: -row.amountCents },
-      ],
-      cites: [{ source: opts.sourceNo }],
-    };
-    ids.push(books.propose(draft, opts.actor).id);
-  }
-  return ids;
+  booksPath: string,
+  rawBytes: Buffer,
+  opts: { readonly filename: string; readonly bankAccount: string; readonly sourceNo: string; readonly actor: string },
+): { readonly format: string; readonly proposedIds: number[]; readonly importedCount: number; readonly skippedDuplicateCount: number; readonly batchId: string } {
+  const rows = bankFeedFromStatementFile(rawBytes, opts.filename, opts.bankAccount);
+  const imported = importBankFeedTransactions(rows, {
+    books,
+    booksPath,
+    actor: opts.actor,
+    bankAccount: opts.bankAccount,
+    sourceNo: opts.sourceNo,
+  });
+  const format = opts.filename.toLowerCase().endsWith('.csv') ? 'csv' : 'ofx';
+  return {
+    format,
+    proposedIds: [...imported.proposalIds],
+    importedCount: imported.importedCount,
+    skippedDuplicateCount: imported.skippedDuplicateCount,
+    batchId: imported.batchId,
+  };
 }
 
 async function ingestPdfBytes(rawBytes: Buffer): Promise<{ readonly format: string; readonly proposedIds: number[] }> {
@@ -91,22 +88,23 @@ async function ingestPdfBytes(rawBytes: Buffer): Promise<{ readonly format: stri
 
 async function ingestByExtension(
   books: Books,
+  booksPath: string,
   rawBytes: Buffer,
-  opts: { readonly lowerName: string; readonly bankAccount: string; readonly sourceNo: string; readonly actor: string },
-): Promise<{ readonly format: string; readonly proposedIds: number[] }> {
-  if (opts.lowerName.endsWith('.ofx') || opts.lowerName.endsWith('.qfx')) {
-    const stmt = parseOfxStatement(rawBytes.toString('utf8'));
-    const rows = stmt.transactions.map((t) => ({ date: t.date, description: t.name || t.memo, amountCents: t.amountCents }));
-    return { format: 'ofx', proposedIds: proposeStatementRows(books, opts, rows) };
+  opts: { readonly filename: string; readonly lowerName: string; readonly bankAccount: string; readonly sourceNo: string; readonly actor: string },
+): Promise<{ readonly format: string; readonly proposedIds: number[]; readonly importedCount?: number; readonly skippedDuplicateCount?: number; readonly batchId?: string }> {
+  if (isBankStatementFilename(opts.filename)) {
+    return proposeBankStatement(books, booksPath, rawBytes, opts);
   }
   if (opts.lowerName.endsWith('.xlsx')) {
     const imported = importXlsxEdits(books, rawBytes, opts.actor);
     return { format: 'xlsx', proposedIds: imported.createdProposals.map((p) => p.id) };
   }
   if (opts.lowerName.endsWith('.pdf')) return ingestPdfBytes(rawBytes);
-  const stmt = parseBankCsv(rawBytes);
-  const rows = stmt.rows.map((r) => ({ date: r.date, description: r.description, amountCents: r.amountCents }));
-  return { format: 'csv', proposedIds: proposeStatementRows(books, opts, rows) };
+  return proposeBankStatement(books, booksPath, rawBytes, { ...opts, filename: csvFallbackName(opts.filename) });
+}
+
+function csvFallbackName(filename: string): string {
+  return filename.toLowerCase().endsWith('.csv') ? filename : `${filename}.csv`;
 }
 
 function stageUploadedBytes(rootDir: string, filename: string, rawBytes: Buffer): { readonly safeName: string; readonly filePath: string } {
@@ -132,17 +130,27 @@ async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
     const { safeName, filePath } = stageUploadedBytes(ctx.session.rootDir, filename, rawBytes);
     const lowerName = filename.toLowerCase();
     const ingested = lowerName.endsWith('.xlsx')
-      ? { format: 'xlsx', proposedIds: importXlsxEdits(books, rawBytes, actor).createdProposals.map((p) => p.id) }
-      : await ingestByExtension(books, rawBytes, {
+      ? { format: 'xlsx' as const, proposedIds: importXlsxEdits(books, rawBytes, actor).createdProposals.map((p) => p.id), batchId: undefined, importedCount: undefined, skippedDuplicateCount: undefined }
+      : await ingestByExtension(books, ctx.session.activeBooksPath, rawBytes, {
+          filename,
           lowerName,
           bankAccount,
-          sourceNo: books.addSource({ path: filePath, provenance: 'client' }, actor).displayNo,
+          sourceNo: ensureBankFeedSource(books, filePath, actor),
           actor,
         });
-    ctx.session.lastImportBatchId = `batch-${String(Date.now())}`;
+    ctx.session.lastImportBatchId = ingested.batchId ?? `batch-${String(Date.now())}`;
     ctx.session.lastImportProposalIds = ingested.proposedIds;
     ctx.debugLogger?.record('file_import', { filename: safeName, format: ingested.format, bytes: rawBytes.length, proposed: ingested.proposedIds.length });
-    sendJson(ctx.res, HTTP_CREATED, { ok: true, format: ingested.format, bytes: rawBytes.length, proposedCount: ingested.proposedIds.length, proposedIds: ingested.proposedIds });
+    sendJson(ctx.res, HTTP_CREATED, {
+      ok: true,
+      format: ingested.format,
+      bytes: rawBytes.length,
+      proposedCount: ingested.proposedIds.length,
+      proposedIds: ingested.proposedIds,
+      importedCount: ingested.importedCount ?? ingested.proposedIds.length,
+      skippedDuplicateCount: ingested.skippedDuplicateCount ?? 0,
+      batchId: ctx.session.lastImportBatchId,
+    });
   } finally {
     books.close();
   }
@@ -298,6 +306,7 @@ export async function handleScreenApiRoute(
   res: ServerResponse,
   route: { readonly pathname: string; readonly searchParams: URLSearchParams; readonly debugLogger: UiDebugLogger | null },
 ): Promise<boolean> {
+  if (await handleBankFeedApiRoute(session, req, res, route.pathname)) return true;
   const method = (req.method ?? 'GET').toUpperCase();
   const handler = SCREEN_ROUTES.get(`${method} ${route.pathname}`);
   if (handler === undefined) return false;

@@ -4,6 +4,7 @@
 import { Books, formatMoney, type Proposal } from '../../core/index.ts';
 import { escapeHtml, renderBadge, renderCard, renderSplitPane } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+import { renderSimpleFinCard } from './bank-feed-card.ts';
 
 function proposalTotalCents(p: Proposal): bigint {
   return p.entry.lines.reduce((acc, l) => { const c = BigInt(l.amountCents); return c > 0n ? acc + c : acc; }, 0n);
@@ -86,5 +87,5 @@ export function renderTransactionsScreen(session: UiWorkspaceSession, books: Boo
     bodyHtml: renderQueueTable(openProposals),
   });
   const split = renderSplitPane(queueCard, renderSourcePreviewPane(books));
-  return [`<div><h1 class="sov-h1">Transactions</h1>${subtitle}</div>`, renderImportCard(session), split].join('\n');
+  return [`<div><h1 class="sov-h1">Transactions</h1>${subtitle}</div>`, renderImportCard(session), renderSimpleFinCard(session.activeBooksPath), split].join('\n');
 }

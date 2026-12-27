@@ -76,3 +76,42 @@ export {
   type SubmitClientDropInput,
   type SubmitClientDropResult,
 } from './client-drop.ts';
+export {
+  computeTransactionDedupeHash,
+  computeTransactionFallbackHash,
+  normalizePayeeOrMemo,
+  selectNewBankFeedTransactions,
+  type TransactionDedupeFields,
+  type BankFeedLedgerRecord,
+} from './dedupe.ts';
+export {
+  importBankFeedTransactions,
+  defaultSimpleFinSyncWindow,
+  ensureBankFeedSource,
+  writeSimpleFinSnapshot,
+  type BankFeedImportOptions,
+} from './bank-feed/import.ts';
+export {
+  bankFeedFromCsv,
+  bankFeedFromOfx,
+  bankFeedFromStatementFile,
+  isBankStatementFilename,
+} from './bank-feed/normalize.ts';
+export { redactBankFeedSecrets, safeBankFeedErrorMessage } from './bank-feed/redact.ts';
+export { assertSafeSimpleFinUrl } from './bank-feed/ssrf.ts';
+export { decodeSimpleFinSetupToken } from './simplefin/token.ts';
+export { parseSimpleFinAccountsJson, flattenSimpleFinTransactions } from './simplefin/parse.ts';
+export { claimSimpleFinSetupToken, fetchSimpleFinAccounts, syncSimpleFinTransactions } from './simplefin/client.ts';
+export {
+  hasSimpleFinAccessUrl,
+  loadSimpleFinAccessUrl,
+  saveSimpleFinAccessUrl,
+  simpleFinClaimedAt,
+} from './simplefin/store.ts';
+export type {
+  BankFeedHttpTransport,
+  BankFeedImportResult,
+  BankFeedSourceKind,
+  BankFeedTransaction,
+  SimpleFinNetworkPolicy,
+} from './bank-feed/types.ts';
