@@ -138,11 +138,16 @@ describe('upgrading P0 books', () => {
   it('a books file made before migration 2 gets it on open and still verifies', () => {
     const { books: b, path, src } = smallBooks();
     b.close();
-    // Turn the file back into what P0 wrote: no extractions table, migration 2 not recorded.
+    // Turn the file back into what P0 wrote: later tables gone, later migrations not recorded.
     const db = new DatabaseSync(path);
-    for (const t of ['extractions_no_update', 'extractions_no_delete', 'extractions_with_event', 'migrations_no_delete']) db.exec('DROP TRIGGER ' + t);
+    for (const t of [
+      'extractions_no_update', 'extractions_no_delete', 'extractions_with_event',
+      'period_lock_events_no_update', 'period_lock_events_no_delete', 'period_lock_events_with_event',
+      'migrations_no_delete',
+    ]) db.exec('DROP TRIGGER ' + t);
     db.exec('DROP TABLE extractions');
-    db.exec('DELETE FROM migrations WHERE id = 2');
+    db.exec('DROP TABLE period_lock_events');
+    db.exec('DELETE FROM migrations WHERE id >= 2');
     db.exec("CREATE TRIGGER migrations_no_delete BEFORE DELETE ON migrations BEGIN SELECT RAISE(ABORT, 'append-only: migrations'); END");
     db.close();
     const reopened = Books.open(path);
@@ -151,7 +156,7 @@ describe('upgrading P0 books', () => {
     assert.equal(reopened.verify().ok, true);
     reopened.close();
     const check = new DatabaseSync(path);
-    assert.deepEqual(check.prepare('SELECT id, name FROM migrations ORDER BY id').all().map((m) => [Number(m.id), m.name]), [[1, 'p0-bookkeeping-core'], [2, 'p1-intake-extractions']]);
+    assert.deepEqual(check.prepare('SELECT id, name FROM migrations ORDER BY id').all().map((m) => [Number(m.id), m.name]), [[1, 'p0-bookkeeping-core'], [2, 'p1-intake-extractions'], [3, 'p2-period-lock-events']]);
     check.close();
   });
 });

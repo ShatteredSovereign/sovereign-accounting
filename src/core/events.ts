@@ -48,6 +48,10 @@ export type SignoffPayload = {
   signoffVer: number; hashAlg: string; sigAlg: string;
 };
 export type PostedPayload = { id: number; number: number; proposalId: number; signoffId: number; postedBy: number };
+/** One append-only period-close or reopen recorded on the journal. */
+export type PeriodLockPayload = {
+  id: number; action: 'close' | 'reopen'; throughDate: string; actorId: number; reason: string;
+};
 /** What an extractor read from a source document (P1). checks is the extractor's own report. */
 export type ExtractionPayload = {
   id: number; sourceDocId: number; extractor: string; profile: string; rowCount: number;
@@ -58,7 +62,8 @@ export type ExtractionPayload = {
 
 export type EventType =
   | 'books.created' | 'actor.added' | 'account.added' | 'source.received'
-  | 'proposal.created' | 'signoff.added' | 'entry.posted' | 'extraction.recorded';
+  | 'proposal.created' | 'signoff.added' | 'entry.posted' | 'extraction.recorded'
+  | 'period.closed' | 'period.reopened';
 
 type Applier = (store: Store, seq: number, ts: string, payload: never) => void;
 
@@ -102,7 +107,21 @@ const APPLIERS: Record<EventType, Applier> = {
       p.extractionVer, p.hashAlg, fromHex(p.sourceHash, SHA256_BYTES, 'sourceHash'), p.recordedBy, seq,
     );
   },
+  'period.closed': (store, seq, ts, p: PeriodLockPayload) => {
+    insertPeriodLockEvent(store, seq, ts, p);
+  },
+  'period.reopened': (store, seq, ts, p: PeriodLockPayload) => {
+    insertPeriodLockEvent(store, seq, ts, p);
+  },
 };
+
+function insertPeriodLockEvent(store: Store, seq: number, ts: string, p: PeriodLockPayload): void {
+  store.run(
+    `INSERT INTO period_lock_events(id, action, through_date, actor_id, reason, recorded_at, journal_seq)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    p.id, p.action, p.throughDate, p.actorId, p.reason, ts, seq,
+  );
+}
 
 /** Type guard verifying that a string is a known journal EventType. */
 export function isEventType(t: string): t is EventType {

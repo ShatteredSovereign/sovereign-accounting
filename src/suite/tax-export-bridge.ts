@@ -101,8 +101,16 @@ function buildTxfV042Preview(
   return out.join('\n');
 }
 
-function buildScheduleCLines(books: Books): readonly ScheduleCSummaryLine[] {
-  const income = buildIncomeStatement(books.trialBalance());
+function taxYearBounds(taxYear: number, asOf?: string): { from: string; to: string } {
+  const from = `${String(taxYear)}-01-01`;
+  const yearEnd = `${String(taxYear)}-12-31`;
+  const to = asOf !== undefined && asOf < yearEnd ? asOf : yearEnd;
+  return { from, to: to < from ? from : to };
+}
+
+function buildScheduleCLines(books: Books, taxYear: number, asOf?: string): readonly ScheduleCSummaryLine[] {
+  const bounds = taxYearBounds(taxYear, asOf);
+  const income = buildIncomeStatement(books.periodTrialBalance(bounds));
   const out: ScheduleCSummaryLine[] = [];
   for (const row of income.revenue) {
     out.push({
@@ -131,7 +139,7 @@ function buildScheduleCLines(books: Books): readonly ScheduleCSummaryLine[] {
  */
 function buildHandoffInput(books: Books, taxYear: number, asOf?: string) {
   const status = books.status();
-  const tb = books.trialBalance(asOf !== undefined ? { asOf } : {});
+  const tb = books.periodTrialBalance(taxYearBounds(taxYear, asOf));
   const income = buildIncomeStatement(tb);
   return {
     tier: 'business' as const,
@@ -164,7 +172,7 @@ export async function buildTaxExportBridge(
   const taxYear = options.taxYear ?? new Date().getUTCFullYear();
   const contractInput = buildHandoffInput(books, taxYear, options.asOf);
   const contract = buildTaxHandoffContract(contractInput);
-  const scheduleCSummary = buildScheduleCLines(books);
+  const scheduleCSummary = buildScheduleCLines(books, taxYear, options.asOf);
   const delegated = (await tryLoadSiblingModule('sovereign-tax-export')) !== null;
   return {
     schemaVersion: contract.schemaVersion,

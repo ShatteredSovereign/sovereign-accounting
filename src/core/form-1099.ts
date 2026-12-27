@@ -1,0 +1,173 @@
+/**
+ * US Form 1099-NEC and 1099-MISC reporting thresholds by tax year, plus Spec D
+ * filing classification: corporate exemptions with mandatory exceptions, §6050W
+ * card/TPN exclusion, missing W-9 flags, and 24% backup withholding.
+ * TY 2025 and prior: $600. TY 2026+: $2,000, except 1099-MISC Box 10 attorney
+ * gross proceeds (IRC §6045(f)), which stays at $600.
+ * Amounts are bigint cents. IRS Rev. Proc. 2025-32 / P.L. 119-21.
+ */
+import { fail } from './errors.ts';
+import { assertCents } from './money.ts';
+
+const MIN_TAX_YEAR = 1900;
+const MAX_TAX_YEAR = 2200;
+const TY_2026 = 2026;
+const BACKUP_WITHHOLDING_NUM = 24n;
+const BACKUP_WITHHOLDING_DEN = 100n;
+
+/** Form 1099-NEC Box 1 / 1099-MISC general threshold for tax years through 2025 ($600.00). */
+export const FORM_1099_THRESHOLD_CENTS_TY2025 = 60_000n;
+/** Form 1099-NEC Box 1a / 1099-MISC general threshold for tax year 2026 and later ($2,000.00). */
+export const FORM_1099_THRESHOLD_CENTS_TY2026 = 200_000n;
+/** Form 1099-MISC Box 10 attorney gross proceeds threshold; unchanged in TY 2026 ($600.00). */
+export const FORM_1099_MISC_BOX10_THRESHOLD_CENTS = 60_000n;
+
+/** Payee entity classification used for 1099 corporate-exemption rules. */
+export type Form1099EntityType =
+  | 'individual'
+  | 'sole-prop'
+  | 'llc-single'
+  | 'llc-disregarded'
+  | 'partnership'
+  | 'c-corp'
+  | 's-corp'
+  | 'other';
+
+/** Payment category that selects the IRS form, box, threshold, and corporate exception. */
+export type Form1099PaymentCategory =
+  | 'general_services'
+  | 'attorneys_fees'
+  | 'attorney_gross_proceeds'
+  | 'medical_health_care';
+
+/** One Spec D 1099 classification request for a payee and tax year. */
+export interface Form1099FilingInput {
+  readonly taxYear: number;
+  readonly entityType: Form1099EntityType;
+  readonly category: Form1099PaymentCategory;
+  readonly eligibleCents: bigint;
+  readonly excluded6050wCardCents?: bigint;
+  readonly w9OnFile?: boolean;
+}
+
+/** Deterministic Spec D 1099 filing result. */
+export interface Form1099FilingResult {
+  readonly taxYear: number;
+  readonly entityType: Form1099EntityType;
+  readonly category: Form1099PaymentCategory;
+  readonly form: '1099-NEC' | '1099-MISC';
+  readonly box: '1' | '1a' | '6' | '10';
+  readonly thresholdCents: bigint;
+  readonly eligibleCents: bigint;
+  readonly excluded6050wCardCents: bigint;
+  readonly reportedAmountCents: bigint;
+  readonly corpExemptApplied: boolean;
+  readonly reportable: boolean;
+  readonly missingW9Flag: boolean;
+  readonly backupWithholdingCents: bigint;
+}
+
+function assertTaxYear(taxYear: number): number {
+  if (!Number.isInteger(taxYear) || taxYear < MIN_TAX_YEAR || taxYear > MAX_TAX_YEAR) {
+    fail('INVALID_INPUT', `taxYear must be an integer between ${String(MIN_TAX_YEAR)} and ${String(MAX_TAX_YEAR)}`);
+  }
+  return taxYear;
+}
+
+function yearGeneralThresholdCents(taxYear: number): bigint {
+  return taxYear >= TY_2026 ? FORM_1099_THRESHOLD_CENTS_TY2026 : FORM_1099_THRESHOLD_CENTS_TY2025;
+}
+
+/** 1099-NEC Box 1 (TY 2025 and prior) or Box 1a (TY 2026+) filing threshold in cents. */
+export function form1099NecThresholdCents(taxYear: number): bigint {
+  const year = assertTaxYear(taxYear);
+  return year >= TY_2026 ? FORM_1099_THRESHOLD_CENTS_TY2026 : FORM_1099_THRESHOLD_CENTS_TY2025;
+}
+
+/** 1099-MISC general / Box 6 filing threshold in cents. */
+export function form1099MiscGeneralThresholdCents(taxYear: number): bigint {
+  const year = assertTaxYear(taxYear);
+  return year >= TY_2026 ? FORM_1099_THRESHOLD_CENTS_TY2026 : FORM_1099_THRESHOLD_CENTS_TY2025;
+}
+
+/** 1099-MISC Box 10 attorney gross proceeds (IRC §6045(f)) threshold in cents. Always $600. */
+export function form1099MiscBox10ThresholdCents(taxYear: number): bigint {
+  assertTaxYear(taxYear);
+  return FORM_1099_MISC_BOX10_THRESHOLD_CENTS;
+}
+
+function thresholdForBox(taxYear: number, box: 'nec' | 'misc' | 'misc-box10'): bigint {
+  if (box === 'misc-box10') return form1099MiscBox10ThresholdCents(taxYear);
+  return yearGeneralThresholdCents(assertTaxYear(taxYear));
+}
+
+/** True when a reportable total meets or exceeds the form/box threshold for the tax year. */
+export function meets1099Threshold(totalCents: bigint, taxYear: number, box: 'nec' | 'misc' | 'misc-box10' = 'nec'): boolean {
+  return totalCents >= thresholdForBox(taxYear, box);
+}
+
+function isCorporation(entityType: Form1099EntityType): boolean {
+  return entityType === 'c-corp' || entityType === 's-corp';
+}
+
+/** Corporate exemption applies only to general services (Treas. Reg. §1.6041-3(p)(1)). */
+export function corpExemptionApplies(entityType: Form1099EntityType, category: Form1099PaymentCategory): boolean {
+  return isCorporation(entityType) && category === 'general_services';
+}
+
+function formAndBox(taxYear: number, category: Form1099PaymentCategory): {
+  form: Form1099FilingResult['form'];
+  box: Form1099FilingResult['box'];
+  thresholdCents: bigint;
+} {
+  if (category === 'attorney_gross_proceeds') {
+    return { form: '1099-MISC', box: '10', thresholdCents: form1099MiscBox10ThresholdCents(taxYear) };
+  }
+  if (category === 'medical_health_care') {
+    return { form: '1099-MISC', box: '6', thresholdCents: form1099MiscGeneralThresholdCents(taxYear) };
+  }
+  const box = taxYear >= TY_2026 ? '1a' : '1';
+  return { form: '1099-NEC', box, thresholdCents: form1099NecThresholdCents(taxYear) };
+}
+
+/** 24% backup withholding on a reportable amount when the payee has no W-9. */
+export function backupWithholdingCentsFor(eligibleCents: bigint, missingW9: boolean): bigint {
+  if (!missingW9) return 0n;
+  return (eligibleCents * BACKUP_WITHHOLDING_NUM) / BACKUP_WITHHOLDING_DEN;
+}
+
+function requireNonNegativeCents(value: bigint, label: string): bigint {
+  assertCents(value, label);
+  if (value < 0n) fail('INVALID_INPUT', `${label} must be non-negative`);
+  return value;
+}
+
+/**
+ * Classify one payee for 1099-NEC / 1099-MISC. Card/TPN amounts are excluded from
+ * the eligible total so they are not double-counted with Form 1099-K.
+ */
+export function evaluate1099Filing(input: Form1099FilingInput): Form1099FilingResult {
+  const taxYear = assertTaxYear(input.taxYear);
+  const eligibleCents = requireNonNegativeCents(input.eligibleCents, 'eligibleCents');
+  const excluded6050wCardCents = requireNonNegativeCents(input.excluded6050wCardCents ?? 0n, 'excluded6050wCardCents');
+  const mapped = formAndBox(taxYear, input.category);
+  const corpExemptApplied = corpExemptionApplies(input.entityType, input.category);
+  const reportable = !corpExemptApplied && eligibleCents >= mapped.thresholdCents;
+  const missingW9Flag = reportable && input.w9OnFile !== true;
+  const backupWithholdingCents = backupWithholdingCentsFor(eligibleCents, missingW9Flag);
+  return {
+    taxYear,
+    entityType: input.entityType,
+    category: input.category,
+    form: mapped.form,
+    box: mapped.box,
+    thresholdCents: mapped.thresholdCents,
+    eligibleCents,
+    excluded6050wCardCents,
+    reportedAmountCents: reportable ? eligibleCents : 0n,
+    corpExemptApplied,
+    reportable,
+    missingW9Flag,
+    backupWithholdingCents,
+  };
+}

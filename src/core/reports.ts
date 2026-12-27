@@ -3,6 +3,7 @@
  * caller's job (the CLI prints them; later phases render workbooks and PDFs from the same data).
  * Sums are done in bigint in JS rather than SQL, so no total can overflow.
  */
+import { fail } from './errors.ts';
 import type { AccountClass, NormalSide } from './events.ts';
 import { big, num, str, type Row, type Store } from './store.ts';
 import { isoDate } from './validate.ts';
@@ -28,11 +29,11 @@ export interface TrialBalance {
   readonly balanced: boolean;
 }
 
-function accountSums(store: Store, asOf: string | null): Map<string, bigint> {
+function accountSums(store: Store, asOf: string | null, from: string | null = null): Map<string, bigint> {
   const sums = new Map<string, bigint>();
   const sql = `SELECT a.number, l.amount_cents FROM lines l JOIN entries e ON e.id = l.entry_id JOIN accounts a ON a.id = l.account_id
-               WHERE (?1 IS NULL OR e.entry_date <= ?1)`;
-  for (const r of store.stmt(sql).iterate(asOf)) {
+               WHERE (?1 IS NULL OR e.entry_date <= ?1) AND (?2 IS NULL OR e.entry_date >= ?2)`;
+  for (const r of store.stmt(sql).iterate(asOf, from)) {
     const k = str(r.number);
     sums.set(k, (sums.get(k) ?? 0n) + big(r.amount_cents));
   }
@@ -46,10 +47,7 @@ function toTrialBalanceRow(a: Row, balance: bigint): TrialBalanceRow {
   };
 }
 
-/** Computes a trial balance as of a date (or across all posted dates when asOf is null). */
-export function trialBalance(store: Store, asOf: string | null = null): TrialBalance {
-  if (asOf !== null) isoDate(asOf, 'asOf');
-  const sums = accountSums(store, asOf);
+function trialBalanceFromSums(store: Store, asOf: string | null, sums: Map<string, bigint>): TrialBalance {
   const rows: TrialBalanceRow[] = [];
   let totalDebitCents = 0n;
   let totalCreditCents = 0n;
@@ -62,6 +60,23 @@ export function trialBalance(store: Store, asOf: string | null = null): TrialBal
     rows.push(row);
   }
   return { asOf, rows, totalDebitCents, totalCreditCents, balanced: totalDebitCents === totalCreditCents };
+}
+
+/** Computes a trial balance as of a date (or across all posted dates when asOf is null). */
+export function trialBalance(store: Store, asOf: string | null = null): TrialBalance {
+  if (asOf !== null) isoDate(asOf, 'asOf');
+  return trialBalanceFromSums(store, asOf, accountSums(store, asOf));
+}
+
+/**
+ * Trial balance of posted entries whose dates fall in [from, to] inclusive.
+ * Used by tax-year reports so prior-year activity cannot leak into the requested year.
+ */
+export function periodTrialBalance(store: Store, from: string, to: string): TrialBalance {
+  const start = isoDate(from, 'from');
+  const end = isoDate(to, 'to');
+  if (start > end) fail('INVALID_INPUT', 'from must be on or before to');
+  return trialBalanceFromSums(store, end, accountSums(store, end, start));
 }
 
 /** One posting line in the general ledger. entry is the journal entry number, amountCents is debit positive, and balanceCents is the running balance after the line. */

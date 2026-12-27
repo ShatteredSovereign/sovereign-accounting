@@ -181,7 +181,7 @@ describe('Full Local Payroll (./payroll)', () => {
           name: 'Under Threshold LLC',
           kind: '1099',
           payType: 'flat',
-          payRateCents: 59_999n, // $599.99 -> below $600
+          payRateCents: 199_999n, // $1,999.99 -> below TY 2026 $2,000
           w9OnFile: true,
           tinLast4: '2222',
         });
@@ -190,7 +190,7 @@ describe('Full Local Payroll (./payroll)', () => {
           name: 'Over Threshold Consulting',
           kind: '1099',
           payType: 'flat',
-          payRateCents: 60_000n, // exactly $600.00 -> meets threshold, missing W-9!
+          payRateCents: 200_000n, // exactly $2,000.00 -> meets TY 2026 threshold, missing W-9!
           w9OnFile: false,
           tinLast4: '3333',
         });

@@ -7,7 +7,7 @@ import { fail } from '../core/errors.ts';
 import { formatMoney } from '../core/money.ts';
 import { escapeHtml } from '../ui/design-system/escape.ts';
 import type { PayrollStore } from './store.ts';
-import { FORM_1099_NEC_THRESHOLD_CENTS, getPayrollTaxTable } from './tax-tables.ts';
+import { form1099NecThresholdCents, getPayrollTaxTable } from './tax-tables.ts';
 import type {
   Form1099NecRow,
   Form1099NecWorksheet,
@@ -186,14 +186,15 @@ export function buildW2SummaryWorksheet(store: PayrollStore, taxYear: PayrollTax
   return { worksheetType: 'form-w2', disclaimer: WORKSHEET_DISCLAIMER, taxYear, employees };
 }
 
-/** Builds an annual 1099-NEC CPA/filing worksheet with $600 threshold and missing-W-9 flags. */
+/** Builds an annual 1099-NEC CPA/filing worksheet with the tax-year threshold and missing-W-9 flags. */
 export function buildForm1099NecWorksheet(store: PayrollStore, taxYear: PayrollTaxYear): Form1099NecWorksheet {
   const contractors: Form1099NecRow[] = [];
+  const filingThresholdCents = form1099NecThresholdCents(taxYear);
   for (const w of store.listWorkers('1099')) {
     const ytd = store.getYtdTotals(w.workerId, taxYear);
     if (ytd.grossPayCents === 0n) continue;
     const comp = ytd.taxableWagesCents;
-    const meetsFilingThreshold = comp >= FORM_1099_NEC_THRESHOLD_CENTS;
+    const meetsFilingThreshold = comp >= filingThresholdCents;
     contractors.push({
       workerId: w.workerId,
       name: w.name,
@@ -208,7 +209,7 @@ export function buildForm1099NecWorksheet(store: PayrollStore, taxYear: PayrollT
     worksheetType: 'form-1099-nec',
     disclaimer: WORKSHEET_DISCLAIMER,
     taxYear,
-    filingThresholdCents: FORM_1099_NEC_THRESHOLD_CENTS,
+    filingThresholdCents,
     contractors,
   };
 }

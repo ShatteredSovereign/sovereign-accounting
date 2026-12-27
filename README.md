@@ -360,3 +360,23 @@ sa export --books books.sqlite --format xero-csv --type aje --out xero-aje.csv
 sa export --books books.sqlite --format generic-csv --type tb --out tb.csv
 sa export --books books.sqlite --format tax-summary-json --type tax-summary --tax-year 2026 --out tax-summary.json
 ```
+
+`--tax-year` scopes the tax summary to journal entries dated `YYYY-01-01` through `YYYY-12-31` inclusive, so a prior-year entry cannot inflate the requested year's totals.
+
+## Prior-Year Hard Lock
+
+Close a fiscal year or period cutoff from the CLI. Ordinary `book` and `opening` entries dated on or before the lock are refused; adjusting and reversing entries stay available.
+
+```bash
+sa lock --year 2025 --as pat --reason "FY 2025 closed"
+sa lock --through 2026-03-31 --as pat --reason "Q1 close"
+sa lock status
+```
+
+Library users can import the root package:
+
+```js
+import { Books, form1099NecThresholdCents } from 'sovereign-accounting';
+```
+
+Form 1099-NEC Box 1 and 1099-MISC general thresholds are $600 for tax year 2025 and prior, and $2,000 for tax year 2026 and later. Form 1099-MISC Box 10 attorney gross proceeds stay at $600. C-Corp and S-Corp general services stay exempt; attorneys' fees, attorney gross proceeds, and medical/health care payments remain reportable. Payment-card and third-party network amounts under IRC §6050W are excluded from the 1099-NEC/MISC total.

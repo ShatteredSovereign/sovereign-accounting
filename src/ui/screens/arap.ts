@@ -1,7 +1,7 @@
 /**
  * P6 Invoices, Bills & 1099 Center wired to real `computeSubledgerAging` and `evaluate1099Compliance`.
  */
-import { computeSubledgerAging, evaluate1099Compliance, formatMoney, type AgingReport } from '../../core/index.ts';
+import { computeSubledgerAging, evaluate1099Compliance, form1099NecThresholdCents, formatMoney, type AgingReport } from '../../core/index.ts';
 import { escapeHtml, renderCard, renderDataTable, renderSplitPane } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 
@@ -38,7 +38,8 @@ function render1099Card(session: UiWorkspaceSession): string {
     amountCents: d.paidCents > 0n ? d.paidCents : d.totalCents,
     reportableCategory: true,
   }));
-  const compliance = evaluate1099Compliance(collectVendorProfiles(session), payments);
+  const taxYear = session.contextBus.getState().taxYear;
+  const compliance = evaluate1099Compliance(collectVendorProfiles(session), payments, form1099NecThresholdCents(taxYear), taxYear);
   const rows = compliance.map((row) => [
     { text: row.name },
     { text: formatMoney(row.totalPaidCents), numeric: true },

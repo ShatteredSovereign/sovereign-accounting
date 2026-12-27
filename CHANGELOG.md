@@ -2,6 +2,12 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Tax summaries (`sa export --format tax-summary-json --tax-year YYYY`) and other tax-year aggregations include only journal entries dated inside the requested year (`YYYY-01-01` through `YYYY-12-31`, or the requested period). A prior-year entry no longer inflates `totalExpenseCents`.
+- `sa lock [--year YYYY | --through YYYY-MM-DD] --as <human> --reason "..."` records a Prior-Year Hard Lock on the books journal. `sa lock` / `sa lock status` prints the cutoff. Ordinary book and opening entries dated on or before the lock are refused.
+- Package root export: `import { Books } from "sovereign-accounting"` resolves through `package.json` `exports["."]`.
+- Form 1099-NEC and 1099-MISC thresholds follow the tax year: $600 for TY 2025 and prior; $2,000 for TY 2026+ except 1099-MISC Box 10 attorney gross proceeds, which stays at $600.
+- 1099 classification no longer blindly exempts C-Corps and S-Corps: general services stay exempt, while attorneys' fees (1099-NEC), attorney gross proceeds (1099-MISC Box 10), and medical/health care payments (1099-MISC Box 6) remain reportable. §6050W card/TPN amounts are excluded from the eligible total. Missing W-9 on a reportable payee flags backup withholding at 24%.
+
 - Zero-PII Support Info: `support-info [--json] [--license-file <path> --public-key-file <path>]` prints app, exact package version, short build SHA, tax/rules pack version, entitlement tier, license type, entitled-through date, and OS/arch/Node only. The local Web UI gains a collapsed **Support Info** panel with **Copy Support Info** and an `mailto:support@infinitesystems.org` link carrying only that header. No telemetry, no network calls.
 - Offline Ed25519 license entitlement support (`src/support/licensing.ts`): verifies `SOV1.<payload>.<signature>` keys and reads `license_type`, `entitled_through`, and `snapshot_branch`; `isVersionEntitled(releaseDate, releaseSemver, entitlement)` allows releases dated on or before `entitled_through` plus critical patches on the same `major.minor` branch. The account email inside a signed key is never copied into Support Info.
 ### Added

@@ -336,4 +336,69 @@ describe('end-to-end Books adapter and CLI export command', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('excludes a 2019 entry from the 2026 tax summary while keeping 2026 activity', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sa-tax-year-'));
+    try {
+      const dbPath = join(dir, 'books.sqlite');
+      const srcPath = join(dir, 'support.txt');
+      writeFileSync(srcPath, 'synthetic support for tax-year scoping\n');
+      const books = Books.create(dbPath, { name: 'Tax Year Scope Co.' });
+      books.addActor({ handle: 'alice', kind: 'human', displayName: 'Alice CPA' });
+      books.addAccount({ number: '1000', name: 'Cash', class: 'A' }, 'alice');
+      books.addAccount({ number: '6100', name: 'Office Expense', class: 'X' }, 'alice');
+      const doc = books.addSource({ path: srcPath, provenance: 'firm' }, 'alice');
+      const postExpense = (date: string, cents: bigint, memo: string): void => {
+        const prop = books.propose(
+          {
+            date,
+            memo,
+            lines: [
+              { account: '6100', amountCents: cents },
+              { account: '1000', amountCents: -cents },
+            ],
+            cites: [{ source: doc.displayNo, line: 1 }],
+          },
+          'alice',
+        );
+        books.sign(
+          {
+            subject: `proposal:${String(prop.id)}`,
+            role: 'approver',
+            statement: 'Approved synthetic expense',
+            contentHash: prop.contentHash,
+          },
+          'alice',
+        );
+        books.post(prop.id, 'alice');
+      };
+      postExpense('2026-03-15', 10_000n, 'TY 2026 office expense');
+      postExpense('2019-06-15', 1_000n, 'TY 2019 leaked expense');
+
+      const dataset = extractBooksExportDataset(books, { taxYear: 2026 });
+      assert.equal(dataset.taxSummary?.taxYear, 2026);
+      assert.equal(dataset.taxSummary?.periodStart, '2026-01-01');
+      assert.equal(dataset.taxSummary?.periodEnd, '2026-12-31');
+      const taxSummary = dataset.taxSummary;
+      assert.ok(taxSummary);
+      const summary = buildTaxSummaryJson(taxSummary);
+      assert.equal(summary.totals.totalExpenseCents, '10000');
+      assert.equal(summary.period.startDate, '2026-01-01');
+      assert.equal(summary.period.endDate, '2026-12-31');
+      books.close();
+
+      const outPath = join(dir, 'tax-summary.json');
+      const r = makeIo();
+      const code = await main(
+        ['export', '--books', dbPath, '--format', 'tax-summary-json', '--type', 'tax-summary', '--tax-year', '2026', '--out', outPath],
+        r.io,
+      );
+      assert.equal(code, 0);
+      const written = JSON.parse(readFileSync(outPath, 'utf8')) as { taxYear: number; totals: { totalExpenseCents: string } };
+      assert.equal(written.taxYear, 2026);
+      assert.equal(written.totals.totalExpenseCents, '10000');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

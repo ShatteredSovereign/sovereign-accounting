@@ -1,8 +1,29 @@
 /**
- * Convenience barrel for library users: re-exports the Sovereign Portable Exchange v1.0 API.
- * The package itself exposes each module through its own subpath (for example
- * `sovereign-accounting/exchange`); this file keeps one stable import surface for source users.
+ * Root package export (`import "sovereign-accounting"`).
+ * Re-exports the zero-dependency core bookkeeping API and the Portable Exchange surface.
  */
+export { Books } from './core/books.ts';
+export type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './core/books.ts';
+export { SaError, type ErrorCode } from './core/errors.ts';
+export { formatMoney, MAX_ABS_CENTS, parseMoney } from './core/money.ts';
+export {
+  FORM_1099_MISC_BOX10_THRESHOLD_CENTS,
+  FORM_1099_THRESHOLD_CENTS_TY2025,
+  FORM_1099_THRESHOLD_CENTS_TY2026,
+  backupWithholdingCentsFor,
+  corpExemptionApplies,
+  evaluate1099Filing,
+  form1099MiscBox10ThresholdCents,
+  form1099MiscGeneralThresholdCents,
+  form1099NecThresholdCents,
+  meets1099Threshold,
+  type Form1099EntityType,
+  type Form1099FilingInput,
+  type Form1099FilingResult,
+  type Form1099PaymentCategory,
+} from './core/form-1099.ts';
+export { evaluate1099Compliance, type Vendor1099ComplianceRow, type VendorProfile } from './core/subledgers.ts';
+export { periodTrialBalance } from './core/reports.ts';
 export {
   EXCHANGE_FORMAT,
   EXCHANGE_PRODUCER_APP,
