@@ -22,11 +22,24 @@ export {
   meets1099Threshold,
   corpExemptionApplies,
   evaluate1099Filing,
+  evaluate1099FromPayments,
+  classifyPaymentRail,
+  is1099kPaymentRail,
+  partition1099Payments,
   type Form1099EntityType,
   type Form1099FilingInput,
   type Form1099FilingResult,
   type Form1099PaymentCategory,
+  type Form1099PaymentRail,
+  type Form1099PaymentLine,
+  type Form1099PaymentsInput,
 } from './form-1099.ts';
+export {
+  FORM_1099_DIV_THRESHOLD_CENTS,
+  evaluate1099DivAep,
+  type Form1099DivAepInput,
+  type Form1099DivAepResult,
+} from './form-1099-div.ts';
 export {
   DEFAULT_1099_THRESHOLD_CENTS,
   buildBalanceSheet,

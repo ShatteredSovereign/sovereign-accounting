@@ -48,15 +48,16 @@ This repository is the open-source core of a desktop-first accounting module. AI
 
 - `sa intake <file or folder>`: each PDF, image and CSV is hashed, stored read-only in `sources/` and recorded as a source document. Exact duplicates (same bytes, any name) are skipped; the same name with different bytes is flagged as a possible revision. Symbolic links are never followed.
 - Bank and card CSVs from Chase, Bank of America, Wells Fargo and Capital One, plus a generic reader for other banks. Each row becomes a **proposed** entry (the bank or card account against an offset account you choose, usually suspense), citing the file and line. Nothing is posted until a person signs and posts it.
+- Multi-page credit-card PDF statements (Chase Ink, Umpqua Visa, and similar layouts) are read offline. Each row keeps transaction date and post date, overlapping statements are deduplicated by `transaction_id` or content hash, and `--tax-year` splits a Nov–Dec–Jan statement by `txn_date`.
 - The reader runs its own checks: running balance, totals, possible duplicate rows, formula-looking text. One unreadable amount or date and the file proposes nothing.
 - `sa proposals list` (with `--csv` for a spreadsheet-safe export) and `sa proposals show N`, which prints each citation's file hash and line.
-- Receipt PDFs and images are stored and citable. Their text is not read yet.
+- Receipt PDFs and images are stored and citable. Receipt OCR is not done yet.
 
 Details and limits: [docs/intake.md](docs/intake.md).
 
 ## What does not exist yet
 
-No reading of text from PDFs, QuickBooks reports or receipts (no OCR). No categorisation of bank rows. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.
+No receipt OCR, QuickBooks PDF reports, or image text. Credit-card statement PDFs are read. No categorisation of bank rows. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.
 
 ## Quickstart: run the synthetic demo
 

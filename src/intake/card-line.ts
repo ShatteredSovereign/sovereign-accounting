@@ -1,0 +1,208 @@
+/**
+ * Linear scanners for credit-card statement lines. Dates, amounts, and CR
+ * suffixes are read without backtracking regular expressions.
+ */
+import { parseBankAmount } from './bank-csv/amount.ts';
+import { parseBankDate } from './bank-csv/dates.ts';
+
+const ISO_DATE_LEN = 10;
+const CLOSING_DATE = /(?:statement closing date|closing date|period ending)[:\s]+(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})/i;
+const STATEMENT_DATE = /statement date[:\s]+(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})/i;
+const PERIOD_RANGE = /(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
+
+/** Tokens recovered from one card-statement line. */
+export interface CardLineBits {
+  readonly txnRaw: string;
+  readonly postRaw: string;
+  readonly description: string;
+  readonly amountRaw: string;
+}
+
+function isDigit(ch: string): boolean {
+  return ch >= '0' && ch <= '9';
+}
+
+function isSpace(ch: string): boolean {
+  return ch === ' ' || ch === '\t' || ch === '\f' || ch === '\v';
+}
+
+/** Advances past spaces and tabs. */
+export function skipSpaces(s: string, start: number): number {
+  let i = start;
+  while (i < s.length && isSpace(s[i] ?? '')) i += 1;
+  return i;
+}
+
+function trimEndSpaces(s: string): string {
+  let end = s.length;
+  while (end > 0 && isSpace(s[end - 1] ?? '')) end -= 1;
+  return s.slice(0, end);
+}
+
+/** Reads up to `max` digits starting at `start`. */
+export function readDigitRun(s: string, start: number, max: number): number {
+  let i = start;
+  while (i < s.length && i - start < max && isDigit(s[i] ?? '')) i += 1;
+  return i;
+}
+
+function readIsoDate(s: string, start: number): { value: string; next: number } | null {
+  if (start + ISO_DATE_LEN > s.length) return null;
+  const slice = s.slice(start, start + ISO_DATE_LEN);
+  if (slice[4] !== '-' || slice[7] !== '-') return null;
+  for (const idx of [0, 1, 2, 3, 5, 6, 8, 9]) {
+    if (!isDigit(slice[idx] ?? '')) return null;
+  }
+  return { value: slice, next: start + ISO_DATE_LEN };
+}
+
+function readUsDate(s: string, start: number): { value: string; next: number } | null {
+  const monthEnd = readDigitRun(s, start, 2);
+  if (monthEnd === start || s[monthEnd] !== '/') return null;
+  const dayStart = monthEnd + 1;
+  const dayEnd = readDigitRun(s, dayStart, 2);
+  if (dayEnd === dayStart) return null;
+  if (s[dayEnd] !== '/') return { value: s.slice(start, dayEnd), next: dayEnd };
+  const yearStart = dayEnd + 1;
+  const yearEnd = readDigitRun(s, yearStart, 4);
+  const yearLen = yearEnd - yearStart;
+  if (yearLen !== 2 && yearLen !== 4) return null;
+  return { value: s.slice(start, yearEnd), next: yearEnd };
+}
+
+/** Reads an ISO or US date token at `start`. */
+export function readDateToken(s: string, start: number): { value: string; next: number } | null {
+  return readIsoDate(s, start) ?? readUsDate(s, start);
+}
+
+function isCompleteIso(s: string): boolean {
+  return readIsoDate(s, 0)?.next === s.length;
+}
+
+function usPartCount(s: string): number {
+  return s.split('/').length;
+}
+
+function isCompleteUsDate(s: string): boolean {
+  return readUsDate(s, 0)?.next === s.length;
+}
+
+/** True when `value` is a complete YYYY-MM-DD token. */
+export function isoDateOk(value: string): boolean {
+  return value.length === ISO_DATE_LEN && readIsoDate(value, 0)?.next === ISO_DATE_LEN;
+}
+
+function parseLooseDate(raw: string, fallbackYear: number | null): string | null {
+  const s = raw.trim();
+  try {
+    if (isCompleteIso(s) || (isCompleteUsDate(s) && usPartCount(s) === 3)) return parseBankDate(s, 'mdy');
+    if (!isCompleteUsDate(s) || usPartCount(s) !== 2 || fallbackYear === null) return null;
+    return parseBankDate(`${s}/${String(fallbackYear)}`, 'mdy');
+  } catch {
+    // intentional-fallback: an unreadable date is reported as a row error, never guessed
+    return null;
+  }
+}
+
+function hasExplicitYear(raw: string): boolean {
+  const s = raw.trim();
+  return isCompleteIso(s) || (isCompleteUsDate(s) && usPartCount(s) === 3);
+}
+
+/** Assigns a year to MM/DD rows using the statement closing date. */
+export function inferYearlessDate(raw: string, closingDate: string | null): string | null {
+  const dated = parseLooseDate(raw, closingDate === null ? null : Number(closingDate.slice(0, 4)));
+  if (dated === null || closingDate === null || hasExplicitYear(raw)) return dated;
+  const closeMonth = Number(closingDate.slice(5, 7));
+  const txnMonth = Number(dated.slice(5, 7));
+  if (txnMonth <= closeMonth) return dated;
+  return `${String(Number(closingDate.slice(0, 4)) - 1)}${dated.slice(4)}`;
+}
+
+/** Reads the statement closing date used to assign years to MM/DD rows. */
+export function findStatementClosingDate(text: string): string | null {
+  const range = PERIOD_RANGE.exec(text);
+  if (range?.[2] !== undefined) return parseLooseDate(range[2], null);
+  const named = CLOSING_DATE.exec(text);
+  if (named?.[1] !== undefined) return parseLooseDate(named[1], null);
+  const statement = STATEMENT_DATE.exec(text);
+  if (statement?.[1] !== undefined) return parseLooseDate(statement[1], null);
+  return null;
+}
+
+/** Strips a trailing CR credit marker without a backtracking regex. */
+export function stripCreditSuffix(raw: string): { core: string; credit: boolean } {
+  const trimmed = trimEndSpaces(raw);
+  if (trimmed.length < 2) return { core: trimmed, credit: false };
+  if (trimmed.slice(-2).toLowerCase() !== 'cr') return { core: trimmed, credit: false };
+  return { core: trimEndSpaces(trimmed.slice(0, -2)), credit: true };
+}
+
+/** Parses a card amount token, including a trailing CR credit marker. */
+export function parseAmountToken(raw: string): bigint | null {
+  const stripped = stripCreditSuffix(raw);
+  try {
+    const cents = parseBankAmount(stripped.core);
+    if (cents === null) return null;
+    return stripped.credit ? (cents < 0n ? -cents : cents) : cents;
+  } catch {
+    // intentional-fallback: an unreadable amount is reported as a row error, never guessed
+    return null;
+  }
+}
+
+function amountStartsAt(s: string, i: number): boolean {
+  const ch = s[i] ?? '';
+  return ch === '-' || ch === '(' || ch === '$' || isDigit(ch);
+}
+
+function findAmountStart(s: string): number {
+  let i = s.length;
+  while (i > 0) {
+    i -= 1;
+    if (!isSpace(s[i] ?? '')) continue;
+    const after = skipSpaces(s, i + 1);
+    if (after < s.length && amountStartsAt(s, after)) return after;
+  }
+  return amountStartsAt(s, 0) ? 0 : -1;
+}
+
+function takeDate(line: string, start: number): { value: string; next: number } | null {
+  const token = readDateToken(line, start);
+  if (token === null) return null;
+  const after = skipSpaces(line, token.next);
+  if (after === token.next) return null;
+  return { value: token.value, next: after };
+}
+
+function splitDescriptionAmount(rest: string): { description: string; amountRaw: string } | null {
+  const trimmed = trimEndSpaces(rest);
+  const cr = stripCreditSuffix(trimmed);
+  const amountAt = findAmountStart(cr.core);
+  if (amountAt <= 0) return null;
+  const description = cr.core.slice(0, amountAt).trim();
+  if (description === '') return null;
+  const amountCore = cr.core.slice(amountAt).trim();
+  return { description, amountRaw: cr.credit ? `${amountCore} CR` : amountCore };
+}
+
+/** Matches one card line into dates, description, and amount, or null. */
+export function matchCardLine(line: string): CardLineBits | null {
+  const first = takeDate(line, 0);
+  if (first === null) return null;
+  const second = takeDate(line, first.next);
+  const restStart = second === null ? first.next : second.next;
+  const split = splitDescriptionAmount(line.slice(restStart));
+  if (split === null) return null;
+  return {
+    txnRaw: first.value,
+    postRaw: second === null ? first.value : second.value,
+    description: split.description,
+    amountRaw: split.amountRaw,
+  };
+}
+
+/** True when a line starts with a date token and therefore looks like a transaction. */
+export function looksLikeCardTxn(line: string): boolean {
+  return readDateToken(line, 0) !== null;
+}

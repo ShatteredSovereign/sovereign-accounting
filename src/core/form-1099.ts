@@ -38,7 +38,32 @@ export type Form1099PaymentCategory =
   | 'general_services'
   | 'attorneys_fees'
   | 'attorney_gross_proceeds'
-  | 'medical_health_care';
+  | 'medical_health_care'
+  | 'rents';
+
+/**
+ * Payment rail for Treas. Reg. §1.6041-1(a)(1)(iv) / §6050W. Card and third-party
+ * network rails are reported on Form 1099-K and excluded from 1099-NEC/MISC.
+ */
+export type Form1099PaymentRail =
+  | 'ach'
+  | 'check'
+  | 'wire'
+  | 'cash'
+  | 'credit_card'
+  | 'debit_card'
+  | 'paypal_goods_services'
+  | 'stripe_card'
+  | 'square'
+  | 'third_party_network'
+  | 'other';
+
+/** One payment whose rail decides whether it belongs on 1099-NEC/MISC or 1099-K. */
+export interface Form1099PaymentLine {
+  readonly amountCents: bigint;
+  readonly rail?: Form1099PaymentRail;
+  readonly description?: string;
+}
 
 /** One Spec D 1099 classification request for a payee and tax year. */
 export interface Form1099FilingInput {
@@ -110,9 +135,98 @@ function isCorporation(entityType: Form1099EntityType): boolean {
   return entityType === 'c-corp' || entityType === 's-corp';
 }
 
-/** Corporate exemption applies only to general services (Treas. Reg. §1.6041-3(p)(1)). */
+const CORP_EXCEPTION_CATEGORIES: ReadonlySet<Form1099PaymentCategory> = new Set([
+  'attorneys_fees',
+  'attorney_gross_proceeds',
+  'medical_health_care',
+]);
+
+/**
+ * Corporate exemption applies to general services and rents. Legal fees
+ * (§6045(f)) and medical/health care payments (1099-MISC Box 6) stay reportable.
+ */
 export function corpExemptionApplies(entityType: Form1099EntityType, category: Form1099PaymentCategory): boolean {
-  return isCorporation(entityType) && category === 'general_services';
+  return isCorporation(entityType) && !CORP_EXCEPTION_CATEGORIES.has(category);
+}
+
+function textHas(haystack: string, needles: readonly string[]): boolean {
+  return needles.some((n) => haystack.includes(n));
+}
+
+function paypalGoodsRail(d: string): Form1099PaymentRail | null {
+  if (!d.includes('paypal')) return null;
+  return textHas(d, ['goods', 'g&s', 'g & s', 'purchase', 'merchant']) ? 'paypal_goods_services' : null;
+}
+
+function cardOrSquareRail(d: string): Form1099PaymentRail | null {
+  if (d.includes('stripe')) return 'stripe_card';
+  if (/\bsquare\b/.test(d) || d.includes('sq *') || d.includes('square inc')) return 'square';
+  if (textHas(d, ['visa', 'mastercard', 'amex', 'credit card', 'debit card'])) return 'credit_card';
+  return null;
+}
+
+function bankRail(d: string): Form1099PaymentRail | null {
+  if (d.includes('ach')) return 'ach';
+  if (d.includes('wire')) return 'wire';
+  if (/\bcheck\b|\bcheque\b|\bchk\b/.test(d)) return 'check';
+  if (d.includes('cash')) return 'cash';
+  return null;
+}
+
+function railFromDescription(description: string): Form1099PaymentRail | null {
+  const d = description.toLowerCase();
+  return paypalGoodsRail(d) ?? cardOrSquareRail(d) ?? bankRail(d);
+}
+
+function isKnownRail(value: string): value is Form1099PaymentRail {
+  return [
+    'ach', 'check', 'wire', 'cash', 'credit_card', 'debit_card',
+    'paypal_goods_services', 'stripe_card', 'square', 'third_party_network', 'other',
+  ].includes(value);
+}
+
+/** Classifies a payment rail from an explicit rail name and/or a bank description. */
+export function classifyPaymentRail(input: { readonly rail?: string; readonly description?: string }): Form1099PaymentRail {
+  if (input.rail !== undefined && isKnownRail(input.rail)) return input.rail;
+  if (input.description !== undefined) {
+    const fromDesc = railFromDescription(input.description);
+    if (fromDesc !== null) return fromDesc;
+  }
+  return 'other';
+}
+
+/** True when the rail is a card or third-party network reportable on Form 1099-K. */
+export function is1099kPaymentRail(rail: Form1099PaymentRail): boolean {
+  switch (rail) {
+    case 'credit_card':
+    case 'debit_card':
+    case 'paypal_goods_services':
+    case 'stripe_card':
+    case 'square':
+    case 'third_party_network':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** Splits payment lines into 1099-NEC/MISC eligible cents and §6050W excluded cents. */
+export function partition1099Payments(payments: readonly Form1099PaymentLine[]): {
+  readonly eligibleCents: bigint;
+  readonly excluded6050wCardCents: bigint;
+} {
+  let eligibleCents = 0n;
+  let excluded6050wCardCents = 0n;
+  for (const payment of payments) {
+    const amount = requireNonNegativeCents(payment.amountCents, 'payment amountCents');
+    const rail = classifyPaymentRail({
+      ...(payment.rail === undefined ? {} : { rail: payment.rail }),
+      ...(payment.description === undefined ? {} : { description: payment.description }),
+    });
+    if (is1099kPaymentRail(rail)) excluded6050wCardCents += amount;
+    else eligibleCents += amount;
+  }
+  return { eligibleCents, excluded6050wCardCents };
 }
 
 function formAndBox(taxYear: number, category: Form1099PaymentCategory): {
@@ -125,6 +239,9 @@ function formAndBox(taxYear: number, category: Form1099PaymentCategory): {
   }
   if (category === 'medical_health_care') {
     return { form: '1099-MISC', box: '6', thresholdCents: form1099MiscGeneralThresholdCents(taxYear) };
+  }
+  if (category === 'rents') {
+    return { form: '1099-MISC', box: '1', thresholdCents: form1099MiscGeneralThresholdCents(taxYear) };
   }
   const box = taxYear >= TY_2026 ? '1a' : '1';
   return { form: '1099-NEC', box, thresholdCents: form1099NecThresholdCents(taxYear) };
@@ -170,4 +287,29 @@ export function evaluate1099Filing(input: Form1099FilingInput): Form1099FilingRe
     missingW9Flag,
     backupWithholdingCents,
   };
+}
+
+/** Input for year-aware 1099 evaluation from individual payment rails. */
+export interface Form1099PaymentsInput {
+  readonly taxYear: number;
+  readonly entityType: Form1099EntityType;
+  readonly category: Form1099PaymentCategory;
+  readonly payments: readonly Form1099PaymentLine[];
+  readonly w9OnFile?: boolean;
+}
+
+/**
+ * Aggregates payment rails, drops §6050W card/TPN amounts, then classifies the
+ * remaining eligible total for the tax year.
+ */
+export function evaluate1099FromPayments(input: Form1099PaymentsInput): Form1099FilingResult {
+  const parts = partition1099Payments(input.payments);
+  return evaluate1099Filing({
+    taxYear: input.taxYear,
+    entityType: input.entityType,
+    category: input.category,
+    eligibleCents: parts.eligibleCents,
+    excluded6050wCardCents: parts.excluded6050wCardCents,
+    ...(input.w9OnFile === undefined ? {} : { w9OnFile: input.w9OnFile }),
+  });
 }
