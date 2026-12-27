@@ -69,6 +69,8 @@ describe('Wave 3 tax-handoff embeds entityType from a sibling entity profile', (
       assert.equal(handoff.entityType, 's_corp');
       assert.equal(handoff.legalName, 'Buyer S-Corp LLC');
       assert.equal(handoff.taxIds?.ein, EIN);
+      assert.equal(handoff.ein, EIN);
+      assert.deepEqual(handoff.address, sCorpProfile().address);
       assert.equal(handoff.entity.entityType, 's_corp');
       assert.equal(verifyTaxHandoffIntegrity(handoff), true);
     } finally {

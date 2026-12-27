@@ -4,9 +4,11 @@
  */
 import type { Books, SourceDoc } from '../core/books.ts';
 import type { Json } from '../core/canonical.ts';
+import type { AccountClass } from '../core/events.ts';
 import { runChecks } from './bank-csv/checks.ts';
 import type { BankRow, BankStatement } from './bank-csv/parse.ts';
 import type { CardStatement, CardStatementRow } from './card-statement.ts';
+import { ledgerAmountForIntakeAccount } from './card-sign.ts';
 import { dedupeStatementRows, seenStatementIds } from './cross-file-dedupe.ts';
 import { splitRowsByTaxYear, taxYearSplitNotes, type TaxYearSplit } from './tax-year-split.ts';
 
@@ -185,23 +187,33 @@ export interface ProposeIntakeInput {
   readonly rows: readonly IntakeStatementRow[];
   readonly accounts: { readonly bank: string; readonly offset: string };
   readonly by: string;
+  readonly profile?: string;
+}
+
+function bankAccountClass(books: Books, number: string): AccountClass {
+  return books.accounts().find((a) => a.number === number)?.class ?? 'A';
 }
 
 /** Proposes one unposted entry per kept row, citing source line and PDF page when known. */
 export function proposeIntakeRows(input: ProposeIntakeInput): { first: number; last: number } {
-  const ids = input.rows.map((r) => input.books.propose({
-    date: r.date,
-    memo: r.description === '' ? '(no description)' : r.description,
-    lines: [
-      { account: input.accounts.bank, amountCents: r.amountCents },
-      { account: input.accounts.offset, amountCents: -r.amountCents, memo: 'uncategorised; re-code before approving' },
-    ],
-    cites: [{
-      source: input.src.displayNo,
-      line: r.line,
-      ...(r.page === null ? {} : { page: r.page }),
-      ...(r.quote === null ? {} : { quote: r.quote }),
-    }],
-  }, input.by).id);
+  const accountClass = bankAccountClass(input.books, input.accounts.bank);
+  const profile = input.profile ?? 'generic';
+  const ids = input.rows.map((r) => {
+    const ledgerCents = ledgerAmountForIntakeAccount(r.amountCents, accountClass, profile);
+    return input.books.propose({
+      date: r.date,
+      memo: r.description === '' ? '(no description)' : r.description,
+      lines: [
+        { account: input.accounts.bank, amountCents: ledgerCents },
+        { account: input.accounts.offset, amountCents: -ledgerCents, memo: 'uncategorised; re-code before approving' },
+      ],
+      cites: [{
+        source: input.src.displayNo,
+        line: r.line,
+        ...(r.page === null ? {} : { page: r.page }),
+        ...(r.quote === null ? {} : { quote: r.quote }),
+      }],
+    }, input.by).id;
+  });
   return { first: ids[0] ?? 0, last: ids[ids.length - 1] ?? 0 };
 }

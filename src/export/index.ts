@@ -14,10 +14,10 @@ export {
 export { exportBookkeeping } from './dispatch.ts';
 export { exportFreshbooksCsvAje, exportFreshbooksCsvCoa, exportFreshbooksCsvTb } from './freshbooks-csv.ts';
 export { exportGenericCsvAje, exportGenericCsvCoa, exportGenericCsvTb } from './generic-csv.ts';
-export { exportQbdIifAje, exportQbdIifCoa } from './qbd-iif.ts';
+export { exportQbdIifAje, exportQbdIifCoa, exportQbdIifTb } from './qbd-iif.ts';
 export { exportQboCsvAje, exportQboCsvCoa, exportQboCsvTb } from './qbo-csv.ts';
 export { exportWaveCsvAje, exportWaveCsvCoa, exportWaveCsvTb } from './wave-csv.ts';
-export { exportXeroCsvAje, exportXeroCsvCoa } from './xero-csv.ts';
+export { exportXeroCsvAje, exportXeroCsvCoa, exportXeroCsvTb } from './xero-csv.ts';
 export {
   assertSafeObjectKeys,
   escapeCsvCell,

@@ -1,6 +1,6 @@
 /**
  * Recode suspense proposals and posted suspense entries onto a real GL account.
- * Original facts stay on the journal; replacements are new proposals (and posts for humans).
+ * Original facts stay on the journal; replacements stay unposted until a human signs on a TTY.
  */
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -67,25 +67,35 @@ function citesFrom(entry: EntryContent): EntryDraft['cites'] {
   }));
 }
 
+const UNCATEGORISED_MEMO_RE = /uncategoris[e]?d|re-code before approving|review required/i;
+
+function cleanUncategorisedMemo(memo: string | null, target: string): string | undefined {
+  if (memo === null || memo.trim() === '') return undefined;
+  if (!UNCATEGORISED_MEMO_RE.test(memo)) return memo;
+  const stripped = memo.replace(UNCATEGORISED_MEMO_RE, '').replace(/^[\s;:,.-]+|[\s;:,.-]+$/g, '').trim();
+  return stripped === '' ? `Recoded to ${target}` : stripped;
+}
+
+function recodeMemo(original: string, sourceLabel: string, target: string): string {
+  const cleaned = cleanUncategorisedMemo(original, target) ?? original;
+  return `Recode ${sourceLabel}: ${cleaned}`;
+}
+
 function rewriteLines(entry: EntryContent, suspense: ReadonlySet<string>, target: string): EntryDraft['lines'] {
   if (!entry.lines.some((l) => suspense.has(l.account))) fail('INVALID_INPUT', 'entry has no suspense line to recode');
-  return entry.lines.map((l) => ({
-    account: suspense.has(l.account) ? target : l.account,
-    amountCents: BigInt(l.amountCents),
-    ...(l.memo === null ? {} : { memo: l.memo }),
-  }));
+  return entry.lines.map((l) => {
+    const memo = cleanUncategorisedMemo(l.memo, target);
+    return {
+      account: suspense.has(l.account) ? target : l.account,
+      amountCents: BigInt(l.amountCents),
+      ...(memo === undefined ? {} : { memo }),
+    };
+  });
 }
 
 function requireTarget(books: Books, target: string, suspense: ReadonlySet<string>): void {
   if (!books.accounts().some((a) => a.number === target)) fail('NOT_FOUND', `no account ${target}`);
   if (suspense.has(target)) fail('INVALID_INPUT', `target account ${target} is itself a suspense account`);
-}
-
-function maybePost(books: Books, proposalId: number, by: string): number | null {
-  if (books.actor(by).kind !== 'human') return null;
-  const subj = books.subject(`proposal:${String(proposalId)}`);
-  books.sign({ subject: subj.ref, role: 'approver', statement: `Recoded and approved proposal:${proposalId}`, contentHash: subj.contentHash }, by);
-  return books.post(proposalId, by).number;
 }
 
 interface RecodeCtx {
@@ -98,7 +108,7 @@ interface RecodeCtx {
 function recodeOpenProposal(ctx: RecodeCtx, prop: Proposal): RecodeResult {
   const draft: EntryDraft = {
     date: prop.entry.date,
-    memo: `Recode proposal:${prop.id}: ${prop.entry.memo}`,
+    memo: recodeMemo(prop.entry.memo, `proposal:${String(prop.id)}`, ctx.target),
     kind: prop.entry.kind,
     lines: rewriteLines(prop.entry, ctx.suspense, ctx.target),
     cites: citesFrom(prop.entry),
@@ -109,7 +119,7 @@ function recodeOpenProposal(ctx: RecodeCtx, prop: Proposal): RecodeResult {
     kind: 'proposal',
     sourceId: prop.id,
     replacementProposalId: replacement.id,
-    postedEntry: maybePost(ctx.books, replacement.id, ctx.by),
+    postedEntry: null,
     reversalEntry: null,
     targetAccount: ctx.target,
   };
@@ -117,11 +127,11 @@ function recodeOpenProposal(ctx: RecodeCtx, prop: Proposal): RecodeResult {
 
 function recodePosted(ctx: RecodeCtx, prop: Proposal): RecodeResult {
   if (prop.postedAs === null) fail('INVALID_INPUT', `proposal:${prop.id} is not posted`);
-  const reversal = ctx.books.propose(ctx.books.draftReversal(prop.postedAs, { date: prop.entry.date, memo: `Reverse je:${prop.postedAs} for recode to ${ctx.target}` }), ctx.by);
-  const reversalEntry = maybePost(ctx.books, reversal.id, ctx.by);
+  const reversalMemo = `Reverse je:${String(prop.postedAs)} for recode to ${ctx.target}`;
+  ctx.books.propose(ctx.books.draftReversal(prop.postedAs, { date: prop.entry.date, memo: reversalMemo }), ctx.by);
   const replacement = ctx.books.propose({
     date: prop.entry.date,
-    memo: `Recode je:${prop.postedAs}: ${prop.entry.memo}`,
+    memo: recodeMemo(prop.entry.memo, `je:${String(prop.postedAs)}`, ctx.target),
     kind: prop.entry.kind,
     lines: rewriteLines(prop.entry, ctx.suspense, ctx.target),
     cites: citesFrom(prop.entry),
@@ -130,8 +140,8 @@ function recodePosted(ctx: RecodeCtx, prop: Proposal): RecodeResult {
     kind: 'entry',
     sourceId: prop.postedAs,
     replacementProposalId: replacement.id,
-    postedEntry: maybePost(ctx.books, replacement.id, ctx.by),
-    reversalEntry,
+    postedEntry: null,
+    reversalEntry: null,
     targetAccount: ctx.target,
   };
 }
@@ -141,7 +151,7 @@ function suspenseOn(entry: EntryContent, suspense: ReadonlySet<string>): string[
 }
 
 function alreadyReversed(books: Books, entryNumber: number): boolean {
-  return books.proposals('posted').some((p) => p.entry.reversesEntry === entryNumber);
+  return books.proposals('all').some((p) => p.entry.reversesEntry === entryNumber);
 }
 
 function openSuspenseItems(books: Books, suspense: ReadonlySet<string>): SuspenseItem[] {

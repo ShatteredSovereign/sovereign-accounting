@@ -239,10 +239,10 @@ Support
                                          init flags: --file/--out PATH --legal-name NAME --entity-type TYPE
                                          --ein EIN --address TEXT --street --city --state --zip --phone --email
   recode [list|ID] [--account N] [--pattern TEXT] --as HANDLE
-                                         list or recode suspense proposals and posted suspense entries
+                                         list or recode suspense items; never posts (sign on a TTY, then post)
   tax-handoff [--tax-year YYYY] [--out FILE] [--entity-profile PATH]
                                          canonical sovereign.tax-handoff.v1 JSON for Tax Prep / Workpapers
-                                         embeds entityType from --entity-profile or a sibling/workspace profile
+                                         embeds entityType, ein, and address from --entity-profile or a sibling profile
 
 
   --version, -v                              print the version and exit

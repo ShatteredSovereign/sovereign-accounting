@@ -13,6 +13,7 @@ export interface TaxHandoffIdentityFields {
   readonly entityType: string;
   readonly legalName: string;
   readonly taxIds?: { readonly ein: string };
+  readonly ein?: string;
   readonly address?: TaxHandoffAddress;
 }
 
@@ -42,7 +43,7 @@ export function taxHandoffIdentityFromProfile(profile: EntityProfile): TaxHandof
   return {
     entityType: profile.entityType,
     legalName: profile.legalName,
-    ...(ein === undefined ? {} : { taxIds: { ein } }),
+    ...(ein === undefined ? {} : { taxIds: { ein }, ein }),
     ...(isBlankAddress(profile.address) ? {} : { address: profile.address }),
   };
 }

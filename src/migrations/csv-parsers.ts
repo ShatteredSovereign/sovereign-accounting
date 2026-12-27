@@ -31,9 +31,10 @@ interface CsvTable {
 
 const TB_NAME_ALIASES = ['name', 'account', 'account name', 'acct name'] as const;
 const TB_CODE_ALIASES = ['code', 'account code', 'account number', 'number', 'acctnum', 'acct code', 'acct number', 'acct'] as const;
+const TB_DEDICATED_NAME_ALIASES = ['name', 'account name', 'acct name'] as const;
 const TB_DEBIT_ALIASES = ['debit', 'debits', 'debit balance', 'debitbalance', 'ending debit'] as const;
 const TB_CREDIT_ALIASES = ['credit', 'credits', 'credit balance', 'creditbalance', 'ending credit'] as const;
-const TB_EXPECTED_COLUMNS = 'account code (account_code, acct_code, code), account name (account_name, acct_name, name), debit (debit_balance, ending_debit), and credit (credit_balance, ending_credit)';
+const TB_EXPECTED_COLUMNS = 'account code (account_code, acct_code, code, account), account name (account_name, acct_name, name), debit (debit, debit_balance, ending_debit), and credit (credit, credit_balance, ending_credit)';
 
 interface TxGroup {
   readonly externalRef: string;
@@ -85,10 +86,17 @@ interface TbRowParsed {
   readonly credit: bigint;
 }
 
+function pickTbCode(fields: readonly string[], map: ReadonlyMap<string, number>): string {
+  const dedicated = pickField(fields, map, TB_CODE_ALIASES);
+  if (dedicated !== '') return dedicated;
+  if (hasAnyHeader(map, TB_DEDICATED_NAME_ALIASES) && map.has('account')) return pickField(fields, map, ['account']);
+  return '';
+}
+
 function parseTbRow(row: CsvRow, map: ReadonlyMap<string, number>, counter: { count: number }): TbRowParsed | null {
   const name = cleanWithCount(pickField(row.fields, map, TB_NAME_ALIASES), counter);
   if (name === '' || name.toLowerCase() === 'total') return null;
-  const code = cleanWithCount(pickField(row.fields, map, TB_CODE_ALIASES), counter);
+  const code = cleanWithCount(pickTbCode(row.fields, map), counter);
   const srcType = cleanWithCount(pickField(row.fields, map, ['type', 'account type', 'class']), counter);
   const debit = parseMoneyCentsStrict(pickField(row.fields, map, TB_DEBIT_ALIASES), 'line ' + String(row.line) + ' debit');
   const credit = parseMoneyCentsStrict(pickField(row.fields, map, TB_CREDIT_ALIASES), 'line ' + String(row.line) + ' credit');
@@ -136,7 +144,7 @@ function parseCoaOnly(source: MigrationSource, table: CsvTable): ParsedMigration
   for (const row of table.rows) {
     const name = cleanWithCount(pickField(row.fields, table.headerMap, TB_NAME_ALIASES), counter);
     if (name === '') continue;
-    const code = cleanWithCount(pickField(row.fields, table.headerMap, TB_CODE_ALIASES), counter);
+    const code = cleanWithCount(pickTbCode(row.fields, table.headerMap), counter);
     const srcType = cleanWithCount(pickField(row.fields, table.headerMap, ['type', 'account type', 'detail type']), counter);
     accounts.push({ code, name, sourceType: srcType, suggestedClass: suggestAccountClass(srcType, name, code) });
   }

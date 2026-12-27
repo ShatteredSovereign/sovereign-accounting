@@ -1,6 +1,7 @@
 /**
- * QuickBooks Desktop (.iif) exporters for Adjusting Journal Entries (TRNS/SPL/ENDTRNS)
- * and Chart of Accounts (ACCNT). Enforces debit=credit balance and strict tab/newline escaping.
+ * QuickBooks Desktop (.iif) exporters for Adjusting Journal Entries (TRNS/SPL/ENDTRNS),
+ * Chart of Accounts (ACCNT), and Trial Balance (TRIALBAL). Enforces debit=credit balance
+ * and strict tab/newline escaping.
  */
 import type { AccountClass } from '../core/events.ts';
 import {
@@ -9,8 +10,9 @@ import {
   formatCentsDecimal,
   formatIifDate,
   validateBalancedEntry,
+  validateTrialBalance,
 } from './sanitize.ts';
-import type { ExportAccount, ExportJournalEntry, ExportOutput } from './types.ts';
+import type { ExportAccount, ExportJournalEntry, ExportOutput, ExportTrialBalance } from './types.ts';
 
 const IIF_MIME = 'text/plain; charset=utf-8';
 const IIF_EXT = '.iif';
@@ -19,6 +21,7 @@ const TRNS_HEADER = '!TRNS\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tDOCNUM\tMEMO';
 const SPL_HEADER = '!SPL\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tDOCNUM\tMEMO';
 const ENDTRNS_HEADER = '!ENDTRNS';
 const ACCNT_HEADER = '!ACCNT\tNAME\tACCNTTYPE\tACCNUM\tDESC';
+const TB_HEADER = '!TRIALBAL\tACCNUM\tACCNT\tACCNTTYPE\tDEBIT\tCREDIT';
 
 const DEFAULT_IIF_ACCOUNT_TYPE: Readonly<Record<AccountClass, string>> = {
   A: 'OCASSET',
@@ -110,5 +113,36 @@ export function exportQbdIifCoa(accounts: readonly ExportAccount[]): ExportOutpu
     balanced: true,
     totalDebitCents: 0n,
     totalCreditCents: 0n,
+  };
+}
+
+/** Exports a balanced Trial Balance as a QuickBooks Desktop .iif TRIALBAL table. */
+export function exportQbdIifTb(
+  tb: ExportTrialBalance,
+  maxImbalanceCents = 0n,
+): ExportOutput {
+  const totals = validateTrialBalance(tb, maxImbalanceCents);
+  const rows: string[] = [TB_HEADER];
+  for (const row of tb.rows) {
+    const accntType = DEFAULT_IIF_ACCOUNT_TYPE[row.class];
+    rows.push([
+      'TRIALBAL',
+      escapeIifField(row.accountNumber),
+      escapeIifField(row.accountName),
+      escapeIifField(accntType),
+      escapeIifField(formatCentsDecimal(row.debitCents), true),
+      escapeIifField(formatCentsDecimal(row.creditCents), true),
+    ].join('\t'));
+  }
+  return {
+    format: 'qbd-iif',
+    type: 'tb',
+    mimeType: IIF_MIME,
+    extension: IIF_EXT,
+    content: `${rows.join('\n')}\n`,
+    recordCount: tb.rows.length,
+    balanced: totals.debitCents === totals.creditCents,
+    totalDebitCents: totals.debitCents,
+    totalCreditCents: totals.creditCents,
   };
 }

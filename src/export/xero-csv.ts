@@ -1,6 +1,6 @@
 /**
- * Xero (CSV) exporters for Manual Journals (Adjusting Journal Entries)
- * and Chart of Accounts.
+ * Xero (CSV) exporters for Manual Journals (Adjusting Journal Entries),
+ * Chart of Accounts, and Trial Balance.
  */
 import type { AccountClass } from '../core/events.ts';
 import {
@@ -9,8 +9,9 @@ import {
   formatCentsDecimal,
   formatCsvRow,
   validateBalancedEntry,
+  validateTrialBalance,
 } from './sanitize.ts';
-import type { ExportAccount, ExportJournalEntry, ExportOutput } from './types.ts';
+import type { ExportAccount, ExportJournalEntry, ExportOutput, ExportTrialBalance } from './types.ts';
 
 const CSV_MIME = 'text/csv; charset=utf-8';
 const CSV_EXT = '.csv';
@@ -18,6 +19,7 @@ const CSV_EXT = '.csv';
 const XERO_AJE_HEADER =
   '*Narration,*Date,Description,*AccountCode,*TaxRate,*Amount,TrackingName1,TrackingOption1';
 const XERO_COA_HEADER = '*Code,*Name,*Type,*Tax Code,Description';
+const XERO_TB_HEADER = '*AccountCode,*Account,Debit,Credit';
 const DEFAULT_XERO_TAX_RATE = 'Tax Exempt (0%)';
 
 const XERO_ACCOUNT_TYPE: Readonly<Record<AccountClass, string>> = {
@@ -98,5 +100,35 @@ export function exportXeroCsvCoa(accounts: readonly ExportAccount[]): ExportOutp
     balanced: true,
     totalDebitCents: 0n,
     totalCreditCents: 0n,
+  };
+}
+
+/** Exports a balanced Trial Balance in Xero CSV format. */
+export function exportXeroCsvTb(
+  tb: ExportTrialBalance,
+  maxImbalanceCents = 0n,
+): ExportOutput {
+  const totals = validateTrialBalance(tb, maxImbalanceCents);
+  const rows: string[] = [XERO_TB_HEADER];
+  for (const row of tb.rows) {
+    rows.push(
+      formatCsvRow([
+        escapeCsvCell(row.accountNumber),
+        escapeCsvCell(row.accountName),
+        escapeCsvCell(formatCentsDecimal(row.debitCents), true),
+        escapeCsvCell(formatCentsDecimal(row.creditCents), true),
+      ]),
+    );
+  }
+  return {
+    format: 'xero-csv',
+    type: 'tb',
+    mimeType: CSV_MIME,
+    extension: CSV_EXT,
+    content: `${rows.join('\n')}\n`,
+    recordCount: tb.rows.length,
+    balanced: totals.debitCents === totals.creditCents,
+    totalDebitCents: totals.debitCents,
+    totalCreditCents: totals.creditCents,
   };
 }

@@ -18,7 +18,7 @@ Credit-card statement PDFs (Chase Ink, Umpqua Visa, and similar two-date layouts
 
 ## Turning a bank row into a proposed entry
 
-Every layout is normalised to one sign convention: **positive is money into the account, negative is money out.** A deposit or a card payment is positive; a withdrawal or a card purchase is negative. Each row then becomes:
+Every named bank or card layout is normalised to one sign convention: **positive is money into the account, negative is money out.** A deposit or a card payment is positive; a withdrawal or a card purchase is negative. A generic CSV feed imported onto a liability account may list card charges as positive; intake then flips those signs so a charge credits the card. OFX and named card layouts keep their already-normalised signs. Each row then becomes:
 
 | line | account | amount |
 |---|---|---|
