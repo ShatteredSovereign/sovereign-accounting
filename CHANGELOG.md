@@ -2,6 +2,8 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- `sa tax-handoff` embeds top-level `entityType` (and `legalName` / `taxIds.ein` / address when present) from `--entity-profile` or a discovered sibling/workspace `sovereign.entity-profile.v1` file (`entity-profile.json` or `*-entity-profile.json`). Tax Prep can route an S-Corp packet to Form 1120-S without a separate `--entity-profile`. When no profile exists, `entityType` is omitted.
+- Trial-balance CSV import accepts `debit_balance` / `debitbalance` / `ending_debit` and `credit_balance` / `creditbalance` / `ending_credit` header aliases. A file that still yields 0 accounts continues to fail with a non-zero exit.
 - Trial-balance and bank CSV parsers normalize headers by trimming, lowercasing, turning `_` and `-` into spaces, and collapsing whitespace, so `account_code`, `account-code`, `acct_code`, and `account_name` import cleanly. A non-empty trial-balance CSV that yields 0 accounts now fails with the detected headers and expected columns instead of exiting 0 with `trial balance verified: true`.
 - Recode treats suspense by holding-account name or dedicated codes `6999`/`9999`. A client's real `6900 Shop Supplies` is never listed as uncategorized suspense; when a trial-balance import claims `6900` as a named expense, `9999 Uncategorized Suspense` is added if no other suspense account remains.
 - Trial-balance import keeps the client's own account codes and names. Unused template accounts at the same code are renamed through an append-only `account.renamed` journal event; a posted account is never silently relabeled. `1200 Accounts Receivable` is no longer remapped onto template `1100`.

@@ -14,5 +14,6 @@ export { maskEntityProfile, maskTaxId } from './mask.ts';
 export { parseEntityProfile, parseEntityProfileText } from './validate.ts';
 export { serializeEntityProfile, writeEntityProfile } from './write.ts';
 export { loadEntityProfileIfPresent, readEntityProfileFile, saveEntityProfile } from './io.ts';
+export { discoverEntityProfile } from './discover.ts';
 export { initEntityProfileFromBooks, type EntityProfileInitInput } from './init.ts';
 export { parseInitAddress, type AddressInitInput } from './address.ts';

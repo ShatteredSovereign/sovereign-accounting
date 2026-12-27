@@ -7,9 +7,12 @@ import {
   exportBookkeeping,
   exportTaxHandoffJson,
   extractBooksExportDataset,
+  taxHandoffEntityFromProfile,
+  taxHandoffIdentityFromProfile,
   type ExportDocumentType,
   type ExportFormat,
 } from '../export/index.ts';
+import { discoverEntityProfile } from '../profile/index.ts';
 import { buildProformaPackage } from '../firm/proforma.ts';
 import type { WorkspaceTier } from '../templates/coa-templates.ts';
 
@@ -66,9 +69,10 @@ export function renderContractArtifacts(input: {
     originalName: s.originalName,
     mediaType: s.mediaType,
   }));
+  const profile = discoverEntityProfile(input.books.dir);
   const taxHandoffJson = exportTaxHandoffJson({
     tier: input.tier,
-    entity: { name: status.name },
+    entity: profile === null ? { name: status.name } : taxHandoffEntityFromProfile(profile, status.name),
     taxYear: input.taxYear,
     generatedAt: input.generatedAt,
     booksHeadHash: status.head.hash,
@@ -77,6 +81,7 @@ export function renderContractArtifacts(input: {
     taxLineMappings: [],
     vendor1099Summary: [],
     sourceProvenance: provenance,
+    ...(profile === null ? {} : taxHandoffIdentityFromProfile(profile)),
   }).content;
   const proforma = buildProformaPackage({
     clientId: status.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'client',

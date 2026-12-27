@@ -16,6 +16,7 @@ import { sha256, toHex } from '../core/hash.ts';
 import { formatMoney } from '../core/money.ts';
 import type { CarryforwardParityReport } from '../core/reconciliation.ts';
 import type { WorkspaceTier } from '../templates/coa-templates.ts';
+import type { TaxHandoffAddress, TaxHandoffIdentityFields } from './handoff-identity.ts';
 import type { ExportOutput, TaxSummaryEntity } from './types.ts';
 
 /** Versioned schema identifier for the canonical tax-handoff contract. */
@@ -61,6 +62,10 @@ export interface TaxHandoffInput {
   readonly carryforwardParity?: CarryforwardParityReport;
   readonly sourceProvenance: readonly SourceProvenanceRef[];
   readonly checklistSignoffs?: readonly TaxHandoffChecklistItem[];
+  readonly entityType?: string;
+  readonly legalName?: string;
+  readonly taxIds?: TaxHandoffIdentityFields['taxIds'];
+  readonly address?: TaxHandoffAddress;
 }
 
 /** Serialized 6-column trial balance row in decimal strings plus numeric cents for Tax/Workpapers. */
@@ -130,6 +135,10 @@ export interface TaxHandoffContract {
   } | null;
   readonly sourceProvenance: readonly SourceProvenanceRef[];
   readonly checklistSignoffs?: readonly TaxHandoffChecklistItem[];
+  readonly entityType?: string;
+  readonly legalName?: string;
+  readonly taxIds?: TaxHandoffIdentityFields['taxIds'];
+  readonly address?: TaxHandoffAddress;
   readonly integrity: {
     readonly algorithm: 'rfc8785-sha256';
     readonly payloadSha256: string;
@@ -208,6 +217,15 @@ function serializeBridge(bridge: BookToTaxBridge): TaxHandoffContract['bookToTax
   };
 }
 
+function optionalIdentity(input: TaxHandoffInput): Pick<TaxHandoffContract, 'entityType' | 'legalName' | 'taxIds' | 'address'> {
+  return {
+    ...(input.entityType === undefined ? {} : { entityType: input.entityType }),
+    ...(input.legalName === undefined ? {} : { legalName: input.legalName }),
+    ...(input.taxIds === undefined ? {} : { taxIds: input.taxIds }),
+    ...(input.address === undefined ? {} : { address: input.address }),
+  };
+}
+
 function serializeCarryforward(
   cf: CarryforwardParityReport | undefined,
 ): TaxHandoffContract['carryforwardParity'] {
@@ -247,6 +265,7 @@ export function buildTaxHandoffContract(input: TaxHandoffInput): TaxHandoffContr
     carryforwardParity,
     sourceProvenance: [...input.sourceProvenance].sort((a, b) => a.source.localeCompare(b.source)),
     ...(input.checklistSignoffs === undefined ? {} : { checklistSignoffs: input.checklistSignoffs }),
+    ...optionalIdentity(input),
   };
   return {
     ...body,

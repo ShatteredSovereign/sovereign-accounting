@@ -5,6 +5,12 @@
  */
 export { extractBooksExportDataset, type BooksExportExtractOptions } from './books-export.ts';
 export { exportBooksTaxHandoff, type BooksTaxHandoffOptions } from './books-handoff.ts';
+export {
+  taxHandoffEntityFromProfile,
+  taxHandoffIdentityFromProfile,
+  type TaxHandoffAddress,
+  type TaxHandoffIdentityFields,
+} from './handoff-identity.ts';
 export { exportBookkeeping } from './dispatch.ts';
 export { exportFreshbooksCsvAje, exportFreshbooksCsvCoa, exportFreshbooksCsvTb } from './freshbooks-csv.ts';
 export { exportGenericCsvAje, exportGenericCsvCoa, exportGenericCsvTb } from './generic-csv.ts';

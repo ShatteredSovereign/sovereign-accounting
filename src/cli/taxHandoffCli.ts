@@ -11,10 +11,18 @@ function parseTaxYear(raw: string | undefined): number | undefined {
   return Number(raw);
 }
 
-/** Handles `sa tax-handoff [--tax-year YYYY] [--out FILE] [--json]`. */
-export function taxHandoffCommand(c: Ctx): number {
+function handoffOptions(c: Ctx): { taxYear?: number; entityProfilePath?: string } {
   const taxYear = parseTaxYear(opt(c, 'tax-year'));
-  const result = exportBooksTaxHandoff(c.books, taxYear === undefined ? {} : { taxYear });
+  const entityProfilePath = opt(c, 'entity-profile');
+  return {
+    ...(taxYear === undefined ? {} : { taxYear }),
+    ...(entityProfilePath === undefined ? {} : { entityProfilePath }),
+  };
+}
+
+/** Handles `sa tax-handoff [--tax-year YYYY] [--out FILE] [--entity-profile PATH] [--json]`. */
+export function taxHandoffCommand(c: Ctx): number {
+  const result = exportBooksTaxHandoff(c.books, handoffOptions(c));
   const outPath = opt(c, 'out');
   if (outPath !== undefined) writeTextAtomic(outPath, result.content);
   if (c.opts.json) {
