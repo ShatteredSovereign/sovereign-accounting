@@ -118,3 +118,6 @@ Known limits
 
 - Feedback redaction: the home directory's trailing `/` and `\` characters are now trimmed by a linear scan instead of a `/[\\/]+$/` replace, which CodeQL flagged as polynomial (`js/polynomial-redos`). Results are unchanged.
 
+## 0.2.0 - 2026-12-27
+
+- Clean Alpha release. Includes the Wave 1-3 fresh-buyer fixes: tax-handoff embeds entityType, legalName, and EIN from a sibling entity-profile.json; trial-balance import accepts debit_balance/credit_balance headers and underscore headers, keeps client account codes and names, and closes prior-year P&L; suspense recode no longer treats a real 6900 Shop Supplies as suspense.

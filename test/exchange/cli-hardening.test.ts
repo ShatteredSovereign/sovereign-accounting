@@ -60,8 +60,8 @@ describe('sa CLI hardening (P0-3, P1-2, P1-4)', () => {
 
   it('P1-2: package.json version is 0.1.0 and Portable Exchange stamps producerVersion 0.1.0', async () => {
     const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
-    assert.equal(pkg.version, '0.1.0');
-    assert.equal(packageVersion(), '0.1.0');
+    assert.equal(pkg.version, '0.2.0');
+    assert.equal(packageVersion(), '0.2.0');
 
     const dir = mkdtempSync(join(tmpdir(), 'sa-p12-'));
     try {
@@ -71,7 +71,7 @@ describe('sa CLI hardening (P0-3, P1-2, P1-4)', () => {
       const exp = await runSa(['exchange', 'export-handoff', '--books', join(booksDir, 'books.sqlite'), '--out', handoff]);
       assert.equal(exp.code, 0);
       const envelope = JSON.parse(readFileSync(handoff, 'utf8')) as { producerVersion: string };
-      assert.equal(envelope.producerVersion, '0.1.0');
+      assert.equal(envelope.producerVersion, '0.2.0');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
