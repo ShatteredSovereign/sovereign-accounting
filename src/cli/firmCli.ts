@@ -23,6 +23,8 @@ import {
 } from '../templates/index.ts';
 import { writeTextAtomic } from './atomicWriteCli.ts';
 import { arg, json, money, need, opt, print, table, UsageError, type Ctx, type Io } from './context.ts';
+export { licenseNoBooksCommand } from './licenseCli.ts';
+export { entityProfileNoBooksCommand } from './entityProfileCli.ts';
 
 const VALID_TIERS = new Set<string>(['personal', 'business', 'firm']);
 

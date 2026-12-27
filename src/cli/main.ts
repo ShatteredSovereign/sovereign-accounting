@@ -20,7 +20,7 @@ import {
   organizerGenerateNoBooks,
   organizerStatusNoBooks,
 } from './organizerCli.ts';
-import { proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firmCli.ts';
+import { entityProfileNoBooksCommand, licenseNoBooksCommand, proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firmCli.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
 
 export { UsageError, type Io } from './context.ts';
@@ -39,6 +39,8 @@ const OPTIONS = {
   statement: { type: 'string' },
   key: { type: 'string' },
   'public-key': { type: 'string' },
+  'public-key-file': { type: 'string' },
+  'key-file': { type: 'string' },
   'as-of': { type: 'string' },
   account: { type: 'string' },
   from: { type: 'string' },
@@ -218,6 +220,8 @@ Updates
 Support
   ${SUPPORT_INFO_HELP.trim()}
   ${BILLING_HELP.trim()}
+  license [status|activate|deactivate]     Offline SOV1 license status, activation, and deactivation
+  entity-profile [show|write]             Canonical sovereign.entity-profile.v1 read/write helpers
 
 
   --version, -v                              print the version and exit
@@ -361,6 +365,8 @@ const NO_BOOKS_COMMANDS: ReadonlyMap<string, NoBooksHandler> = new Map<string, N
   ['checklists list', checklistsListNoBooks],
   ['checklists signoff', checklistsSignoffNoBooks],
   ['ui', uiNoBooksCommand],
+  ['license', licenseNoBooksCommand],
+  ['entity-profile', entityProfileNoBooksCommand],
   ['ingest', ingestNoBooksCommand],
   ['suite-status', suiteStatusNoBooksCommand],
   ...ROUND5_NO_BOOKS,

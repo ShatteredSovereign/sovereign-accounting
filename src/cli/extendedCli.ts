@@ -45,6 +45,8 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'checklists evaluate': checklistsEvaluateCommand,
   'checklists signoff': () => 0,
   ui: () => 0,
+  license: () => 0,
+  'entity-profile': () => 0,
   ingest: () => 0,
   'suite-status': () => 0,
   search: searchBinderCommand,

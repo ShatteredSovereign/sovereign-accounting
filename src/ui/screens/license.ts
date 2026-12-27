@@ -9,9 +9,7 @@ import { escapeHtml, renderBadge, renderCard } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 
 function renderLicenseStatusSummary(session: UiWorkspaceSession): string {
-  const status = session.licensePublicKey === null
-    ? getActiveLicenseStatus(session.dataDir, '')
-    : getActiveLicenseStatus(session.dataDir, session.licensePublicKey);
+  const status = getActiveLicenseStatus(session.dataDir, session.licensePublicKey);
   const badgeTone = status.status === 'active' ? 'ok' : status.status === 'tampered' ? 'warn' : 'neutral';
   const links = buildBillingLinks('sovereign-accounting');
   return [

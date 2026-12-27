@@ -11,6 +11,7 @@ import { fail } from '../core/errors.ts';
 import { ensureSafeDir, readJsonFileOrNull, writeJsonAtomic } from '../modules/fs-atomic.ts';
 import { PERPETUAL_FALLBACK_NOTICE } from '../support/billing-links.ts';
 import { isIsoDate } from '../support/license-dates.ts';
+import { licenseSkuEntitlesAccounting } from '../support/product-entitlement.ts';
 import {
   verifyLicenseEntitlement,
   type EntitlementTier,
@@ -93,6 +94,9 @@ export function activateLicenseKey(
   if (!verified.ok) {
     fail('NOT_ALLOWED', `Offline Ed25519 license verification failed: ${verified.reason}`);
   }
+  if (!licenseSkuEntitlesAccounting(trimmed)) {
+    fail('NOT_ALLOWED', 'Offline Ed25519 license verification failed: sku_not_entitled');
+  }
   const safeDir = ensureSafeDir(dataDir);
   const record: StoredLicenseActivation = {
     schemaVersion: '1.0.0',
@@ -165,6 +169,9 @@ export function getActiveLicenseStatus(
   const verified = verifyLicenseEntitlement(fields.licenseKey, publicKey);
   if (!verified.ok) {
     return tamperedStatus(`Stored license key failed offline Ed25519 verification (${verified.reason}).`);
+  }
+  if (!licenseSkuEntitlesAccounting(fields.licenseKey)) {
+    return tamperedStatus('Stored license key is not entitled for Sovereign Accounting.');
   }
   return buildVerifiedStatus(fields, verified.entitlement, resolveTodayIso(todayIso));
 }

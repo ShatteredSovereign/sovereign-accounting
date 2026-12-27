@@ -7,7 +7,7 @@ import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { Books, type SubledgerDoc, type VendorProfile } from '../core/index.ts';
 import { kgPathsForBooks, ClientKnowledgeGraph } from '../kg/index.ts';
-import type { PreFilingAttestation } from '../compliance/index.ts';
+import { EMBEDDED_LICENSE_PUBLIC_KEY, type PreFilingAttestation } from '../compliance/index.ts';
 import { resolveUserDataDir } from '../ingestion/index.ts';
 import { SuiteContextBus } from '../modules/index.ts';
 import { ByokChatService, type BinderDocumentInput, type ByokProviderAdapter } from '../suite/index.ts';
@@ -50,7 +50,7 @@ export interface UiWorkspaceSession {
   checklistSignoffs: Map<string, UiChecklistSignoffRecord>;
   lastBundleDir: string | null;
   binderDocs: BinderDocumentInput[];
-  licensePublicKey: string | null;
+  licensePublicKey: string;
 }
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['personal', 'business', 'firm']);
@@ -156,7 +156,7 @@ export function createWorkspaceSession(
     checklistSignoffs: new Map<string, UiChecklistSignoffRecord>(),
     lastBundleDir: null,
     binderDocs: hydrateBinderDocsFromKg(activeBooksPath),
-    licensePublicKey: null,
+    licensePublicKey: EMBEDDED_LICENSE_PUBLIC_KEY,
   };
 }
 

@@ -12,6 +12,7 @@ import {
   readLicenseKeyFile,
   type SupportInfoOptions,
 } from '../support/support-info.ts';
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 
 export const SUPPORT_INFO_COMMAND = 'support-info';
 export const SUPPORT_INFO_HELP =
@@ -36,7 +37,10 @@ function flagValue(argv: readonly string[], flag: string): string | undefined {
 /** Renders the command output for the given arguments (arguments after `support-info`). */
 export function renderSupportInfoCommand(argv: readonly string[], options: SupportInfoCliOptions): string {
   const licenseKey = readFlagFile(argv, '--license-file');
-  const publicKey = readFlagFile(argv, '--public-key-file');
+  const publicKeyFile = flagValue(argv, '--public-key-file');
+  const publicKey = licenseKey === undefined
+    ? undefined
+    : resolveLicensePublicKey(publicKeyFile === undefined ? {} : { publicKeyFile });
   const infoOptions: SupportInfoOptions = {
     taxPackVersion: options.taxPackVersion,
     ...(licenseKey === undefined ? {} : { licenseKey }),

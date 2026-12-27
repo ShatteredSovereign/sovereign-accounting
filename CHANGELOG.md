@@ -2,6 +2,8 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Embedded Infinite Systems LLC production Ed25519 public key for offline `SOV1` license verification. `sa license status|activate|deactivate` and the local `sa ui` License panel work with zero config; `--public-key-file`, `SOVEREIGN_LICENSE_PUBLIC_KEY`, and explicit session/API overrides still win. Verification stays offline with no phone-home.
+- Canonical `sovereign.entity-profile.v1` reader, writer, validation, masking (`maskEntityProfile` / `maskTaxId`), and unknown-field round-trip. CLI: `sa entity-profile show|write`. Library: `sovereign-accounting/profile`.
 - Tax summaries (`sa export --format tax-summary-json --tax-year YYYY`) and other tax-year aggregations include only journal entries dated inside the requested year (`YYYY-01-01` through `YYYY-12-31`, or the requested period). A prior-year entry no longer inflates `totalExpenseCents`.
 - `sa lock [--year YYYY | --through YYYY-MM-DD] --as <human> --reason "..."` records a Prior-Year Hard Lock on the books journal. `sa lock` / `sa lock status` prints the cutoff. Ordinary book and opening entries dated on or before the lock are refused.
 - Package root export: `import { Books } from "sovereign-accounting"` resolves through `package.json` `exports["."]`.
