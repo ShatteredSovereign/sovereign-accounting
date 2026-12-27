@@ -104,6 +104,37 @@ function cutoffNotes(split: TaxYearSplit<IntakeStatementRow> | null): string[] {
   return split === null ? [] : taxYearSplitNotes(split);
 }
 
+function extraObject(extra: Json): object {
+  if (extra !== null && typeof extra === 'object' && !Array.isArray(extra)) return extra;
+  return {};
+}
+
+function splitCounts(prepared: PreparedRows): {
+  taxYear: number | null;
+  inYearCount: number;
+  priorYearCount: number;
+  laterYearCount: number;
+  priorYearCutoffCount: number;
+} {
+  const split = prepared.split;
+  if (split === null) {
+    return {
+      taxYear: null,
+      inYearCount: prepared.propose.length,
+      priorYearCount: 0,
+      laterYearCount: 0,
+      priorYearCutoffCount: 0,
+    };
+  }
+  return {
+    taxYear: split.taxYear,
+    inYearCount: split.inYear.length,
+    priorYearCount: split.priorYear.length,
+    laterYearCount: split.laterYear.length,
+    priorYearCutoffCount: split.priorYearCutoff.length,
+  };
+}
+
 /**
  * Drops rows already ingested from another file, then keeps only the requested
  * tax year when one is given. Identity lists cover every parsed row so a later
@@ -138,41 +169,39 @@ export function prepareStatementRows(
 
 /** JSON-safe extraction checks: identity lists plus the tax-year split counts. */
 export function identityChecks(prepared: PreparedRows, extra: Json): Json {
-  const split = prepared.split;
   return JSON.parse(JSON.stringify({
-    ...(extra !== null && typeof extra === 'object' && !Array.isArray(extra) ? extra : {}),
+    ...extraObject(extra),
     transactionIds: prepared.transactionIds,
     contentHashes: prepared.contentHashes,
     duplicateCount: prepared.duplicateCount,
-    taxYear: split?.taxYear ?? null,
-    inYearCount: split?.inYear.length ?? prepared.propose.length,
-    priorYearCount: split?.priorYear.length ?? 0,
-    laterYearCount: split?.laterYear.length ?? 0,
-    priorYearCutoffCount: split?.priorYearCutoff.length ?? 0,
+    ...splitCounts(prepared),
   })) as Json;
 }
 
+/** Inputs for proposing kept statement rows. */
+export interface ProposeIntakeInput {
+  readonly books: Books;
+  readonly src: SourceDoc;
+  readonly rows: readonly IntakeStatementRow[];
+  readonly accounts: { readonly bank: string; readonly offset: string };
+  readonly by: string;
+}
+
 /** Proposes one unposted entry per kept row, citing source line and PDF page when known. */
-export function proposeIntakeRows(
-  books: Books,
-  src: SourceDoc,
-  rows: readonly IntakeStatementRow[],
-  accounts: { readonly bank: string; readonly offset: string },
-  by: string,
-): { first: number; last: number } {
-  const ids = rows.map((r) => books.propose({
+export function proposeIntakeRows(input: ProposeIntakeInput): { first: number; last: number } {
+  const ids = input.rows.map((r) => input.books.propose({
     date: r.date,
     memo: r.description === '' ? '(no description)' : r.description,
     lines: [
-      { account: accounts.bank, amountCents: r.amountCents },
-      { account: accounts.offset, amountCents: -r.amountCents, memo: 'uncategorised; re-code before approving' },
+      { account: input.accounts.bank, amountCents: r.amountCents },
+      { account: input.accounts.offset, amountCents: -r.amountCents, memo: 'uncategorised; re-code before approving' },
     ],
     cites: [{
-      source: src.displayNo,
+      source: input.src.displayNo,
       line: r.line,
       ...(r.page === null ? {} : { page: r.page }),
       ...(r.quote === null ? {} : { quote: r.quote }),
     }],
-  }, by).id);
+  }, input.by).id);
   return { first: ids[0] ?? 0, last: ids[ids.length - 1] ?? 0 };
 }

@@ -173,31 +173,40 @@ function handleMissingAmount(balanceText: string, dateText: string): Outcome {
   throw new SaError('INVALID_INPUT', 'no amount');
 }
 
+function rowDates(rec: CsvRecord, m: Mapping, order: DateOrder, dateText: string): { txnDate: string; postDate: string } {
+  const postDate = parseOptionalDate(optionalCell(rec, m, m.profile.postDate ?? null), order) ?? parseBankDate(dateText, order);
+  const txnDate = parseOptionalDate(optionalCell(rec, m, m.profile.txnDate ?? null), order) ?? postDate;
+  return { txnDate, postDate };
+}
+
 function toRow(rec: CsvRecord, m: Mapping, order: DateOrder, quoteLines: readonly string[] | null): Outcome {
   if (rec.fields.every((f) => f.trim() === '')) return { skip: 'blank line' };
-  const p = m.profile;
-  const balanceText = optionalCell(rec, m, p.balance);
-  const amount = readAmount(rec, m, p.amount);
-  const dateText = cell(rec, m, p.date);
+  const balanceText = optionalCell(rec, m, m.profile.balance);
+  const amount = readAmount(rec, m, m.profile.amount);
+  const dateText = cell(rec, m, m.profile.date);
   if (amount === null) return handleMissingAmount(balanceText, dateText);
   if (amount === 0n) return { skip: 'zero amount' };
-  const description = cleanText(optionalCell(rec, m, p.description));
-  const postDate = parseOptionalDate(optionalCell(rec, m, p.postDate ?? null), order) ?? parseBankDate(dateText, order);
-  const txnDate = parseOptionalDate(optionalCell(rec, m, p.txnDate ?? null), order) ?? postDate;
-  const issuerRef = optionalCell(rec, m, p.reference ?? null).trim();
-  const contentHash = statementContentHash(txnDate, postDate, description, amount);
+  const description = cleanText(optionalCell(rec, m, m.profile.description));
+  const dates = rowDates(rec, m, order, dateText);
+  const issuerRef = optionalCell(rec, m, m.profile.reference ?? null).trim();
   return {
     line: rec.line,
     date: parseBankDate(dateText, order),
-    txnDate,
-    postDate,
+    txnDate: dates.txnDate,
+    postDate: dates.postDate,
     description,
     amountCents: amount,
     balanceCents: balanceText.trim() === '' ? null : parseBankAmount(balanceText),
     quote: quoteFor(description, rec.line, quoteLines),
     formulaLike: rec.fields.some((f) => looksLikeFormula(f) && parseOrNull(f) === null),
-    transactionId: statementTransactionId(issuerRef === '' ? null : issuerRef, txnDate, postDate, description, amount),
-    contentHash,
+    transactionId: statementTransactionId({
+      issuerRef: issuerRef === '' ? null : issuerRef,
+      txnDate: dates.txnDate,
+      postDate: dates.postDate,
+      description,
+      amountCents: amount,
+    }),
+    contentHash: statementContentHash(dates.txnDate, dates.postDate, description, amount),
   };
 }
 

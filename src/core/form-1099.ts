@@ -141,15 +141,6 @@ const CORP_EXCEPTION_CATEGORIES: ReadonlySet<Form1099PaymentCategory> = new Set(
   'medical_health_care',
 ]);
 
-const CARD_OR_TPN_RAILS: ReadonlySet<Form1099PaymentRail> = new Set([
-  'credit_card',
-  'debit_card',
-  'paypal_goods_services',
-  'stripe_card',
-  'square',
-  'third_party_network',
-]);
-
 /**
  * Corporate exemption applies to general services and rents. Legal fees
  * (§6045(f)) and medical/health care payments (1099-MISC Box 6) stay reportable.
@@ -162,19 +153,29 @@ function textHas(haystack: string, needles: readonly string[]): boolean {
   return needles.some((n) => haystack.includes(n));
 }
 
-function railFromDescription(description: string): Form1099PaymentRail | null {
-  const d = description.toLowerCase();
-  if (d.includes('paypal') && textHas(d, ['goods', 'g&s', 'g & s', 'purchase', 'merchant'])) {
-    return 'paypal_goods_services';
-  }
+function paypalGoodsRail(d: string): Form1099PaymentRail | null {
+  if (!d.includes('paypal')) return null;
+  return textHas(d, ['goods', 'g&s', 'g & s', 'purchase', 'merchant']) ? 'paypal_goods_services' : null;
+}
+
+function cardOrSquareRail(d: string): Form1099PaymentRail | null {
   if (d.includes('stripe')) return 'stripe_card';
   if (/\bsquare\b/.test(d) || d.includes('sq *') || d.includes('square inc')) return 'square';
   if (textHas(d, ['visa', 'mastercard', 'amex', 'credit card', 'debit card'])) return 'credit_card';
+  return null;
+}
+
+function bankRail(d: string): Form1099PaymentRail | null {
   if (d.includes('ach')) return 'ach';
   if (d.includes('wire')) return 'wire';
   if (/\bcheck\b|\bcheque\b|\bchk\b/.test(d)) return 'check';
   if (d.includes('cash')) return 'cash';
   return null;
+}
+
+function railFromDescription(description: string): Form1099PaymentRail | null {
+  const d = description.toLowerCase();
+  return paypalGoodsRail(d) ?? cardOrSquareRail(d) ?? bankRail(d);
 }
 
 function isKnownRail(value: string): value is Form1099PaymentRail {
@@ -196,7 +197,17 @@ export function classifyPaymentRail(input: { readonly rail?: string; readonly de
 
 /** True when the rail is a card or third-party network reportable on Form 1099-K. */
 export function is1099kPaymentRail(rail: Form1099PaymentRail): boolean {
-  return CARD_OR_TPN_RAILS.has(rail);
+  switch (rail) {
+    case 'credit_card':
+    case 'debit_card':
+    case 'paypal_goods_services':
+    case 'stripe_card':
+    case 'square':
+    case 'third_party_network':
+      return true;
+    default:
+      return false;
+  }
 }
 
 /** Splits payment lines into 1099-NEC/MISC eligible cents and §6050W excluded cents. */

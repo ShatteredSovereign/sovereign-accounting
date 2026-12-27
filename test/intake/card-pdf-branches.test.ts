@@ -42,6 +42,9 @@ describe('card PDF and 1099 branch coverage', () => {
     const cr = parseCardStatementText('Closing Date: 01/15/2026\n01/03 01/04 MERCHANT CREDIT 12.00 CR');
     assert.equal(cr.rows[0]?.amountCents, 1200n);
 
+    const padded = parseCardStatementText(`Closing Date: 01/15/2026\n01/03 01/04 MERCHANT CREDIT 12.00${'\t'.repeat(4000)}CR`);
+    assert.equal(padded.rows[0]?.amountCents, 1200n);
+
     const paren = parseCardStatementText('Closing Date: 01/15/2026\n01/03 01/04 CREDIT ADJUST (12.00)');
     assert.equal(paren.rows[0]?.amountCents, 1200n);
 

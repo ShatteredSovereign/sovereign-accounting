@@ -23,24 +23,26 @@ function dateOrder(c: Ctx): DateOrder | undefined {
   return v as DateOrder;
 }
 
-function buildIntakeOptions(c: Ctx, by: string): IntakeOptions {
-  const bank = opt(c, 'bank-account');
-  const offset = opt(c, 'offset-account');
-  const profile = opt(c, 'profile');
-  const prov = opt(c, 'provenance');
-  const order = dateOrder(c);
+function taxYearOption(c: Ctx): number | undefined {
   const taxYearRaw = opt(c, 'tax-year');
-  if (taxYearRaw !== undefined && !/^[0-9]{4}$/.test(taxYearRaw)) {
-    throw new UsageError('--tax-year must be a four-digit year');
-  }
+  if (taxYearRaw === undefined) return undefined;
+  if (!/^[0-9]{4}$/.test(taxYearRaw)) throw new UsageError('--tax-year must be a four-digit year');
+  return Number(taxYearRaw);
+}
+
+function optionalField<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
+  return value === undefined ? {} : { [key]: value } as Partial<Record<K, V>>;
+}
+
+function buildIntakeOptions(c: Ctx, by: string): IntakeOptions {
   return {
     by,
-    ...(bank === undefined ? {} : { bankAccount: bank }),
-    ...(offset === undefined ? {} : { offsetAccount: offset }),
-    ...(profile === undefined ? {} : { profile }),
-    ...(prov === undefined ? {} : { provenance: prov as Provenance }),
-    ...(order === undefined ? {} : { dateOrder: order }),
-    ...(taxYearRaw === undefined ? {} : { taxYear: Number(taxYearRaw) }),
+    ...optionalField('bankAccount', opt(c, 'bank-account')),
+    ...optionalField('offsetAccount', opt(c, 'offset-account')),
+    ...optionalField('profile', opt(c, 'profile')),
+    ...optionalField('provenance', opt(c, 'provenance') as Provenance | undefined),
+    ...optionalField('dateOrder', dateOrder(c)),
+    ...optionalField('taxYear', taxYearOption(c)),
   };
 }
 

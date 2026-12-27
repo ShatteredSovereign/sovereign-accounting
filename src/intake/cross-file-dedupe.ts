@@ -12,16 +12,19 @@ export interface DedupableRow {
   readonly contentHash: string;
 }
 
+function pushStringIds(value: unknown, out: string[]): void {
+  if (!Array.isArray(value)) return;
+  for (const id of value) {
+    if (typeof id === 'string' && id !== '') out.push(id);
+  }
+}
+
 function idsFromChecks(checks: Json): string[] {
   if (checks === null || typeof checks !== 'object' || Array.isArray(checks)) return [];
   const rec = checks as { readonly transactionIds?: unknown; readonly contentHashes?: unknown };
   const out: string[] = [];
-  if (Array.isArray(rec.transactionIds)) {
-    for (const id of rec.transactionIds) if (typeof id === 'string' && id !== '') out.push(id);
-  }
-  if (Array.isArray(rec.contentHashes)) {
-    for (const id of rec.contentHashes) if (typeof id === 'string' && id !== '') out.push(id);
-  }
+  pushStringIds(rec.transactionIds, out);
+  pushStringIds(rec.contentHashes, out);
   return out;
 }
 

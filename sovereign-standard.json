@@ -2,7 +2,8 @@
   "security": {
     "allowChildProcess": [
       "src/feedback/feedbackSystem.ts",
-      "src/cli/self-update.ts"
+      "src/cli/self-update.ts",
+      "src/intake/card-pdf.ts"
     ]
   },
   "quality": {
