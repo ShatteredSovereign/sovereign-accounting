@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { Books } from '../../src/core/index.ts';
@@ -23,6 +24,38 @@ import { counterClock, tempDir } from '../helpers.ts';
 function pdfWith(lines: readonly string[]): Uint8Array {
   const ops = lines.map((l) => `(${l.replaceAll('(', '\\(').replaceAll(')', '\\)')}) Tj`).join('\n');
   return new TextEncoder().encode(`%PDF-1.4\n1 0 obj\n<< /Length ${String(ops.length)} >>\nstream\n${ops}\nendstream\nendobj\n%%EOF\n`);
+}
+
+const FAKE_PDFTOTEXT_LINES = [
+  'UMPQUA BANK VISA',
+  'Closing Date: 01/12/2026',
+  '01/05/2026 01/06/2026 SYNTHETIC FUEL 42.00',
+] as const;
+
+function windowsCsc(): string {
+  const windir = process.env['SystemRoot'] ?? 'C:\\Windows';
+  const candidates = [
+    join(windir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+    join(windir, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe'),
+  ];
+  const found = candidates.find((path) => existsSync(path));
+  assert.ok(found, 'csc.exe is required to build the Windows pdftotext fixture');
+  return found;
+}
+
+function installFakePdftotext(bin: string): void {
+  if (process.platform !== 'win32') {
+    const script = join(bin, 'pdftotext');
+    const body = FAKE_PDFTOTEXT_LINES.map((line) => `echo "${line}"`).join('\n');
+    writeFileSync(script, `#!/bin/sh\n${body}\n`);
+    chmodSync(script, 0o755);
+    return;
+  }
+  const source = join(bin, 'pdftotext.cs');
+  const writes = FAKE_PDFTOTEXT_LINES.map((line) => `    Console.WriteLine("${line}");`).join('\r\n');
+  writeFileSync(source, `using System;\r\nclass Pdftotext {\r\n  static void Main() {\r\n${writes}\r\n  }\r\n}\r\n`);
+  const compiled = spawnSync(windowsCsc(), ['/nologo', `/out:${join(bin, 'pdftotext.exe')}`, source], { encoding: 'utf8' });
+  assert.equal(compiled.status, 0, `${compiled.stdout}${compiled.stderr}`);
 }
 
 describe('card PDF and 1099 branch coverage', () => {
@@ -76,15 +109,9 @@ describe('card PDF and 1099 branch coverage', () => {
     const dir = tempDir();
     const bin = join(dir, 'bin');
     mkdirSync(bin);
-    const stored = join(dir, 'stmt.pdf');
+    const stored = join(dir, 'stmt with spaces.pdf');
     writeFileSync(stored, emptyPdf);
-    if (process.platform === 'win32') {
-      writeFileSync(join(bin, 'pdftotext.cmd'), '@echo off\r\necho UMPQUA BANK VISA\r\necho Closing Date: 01/12/2026\r\necho 01/05/2026 01/06/2026 SYNTHETIC FUEL 42.00\r\n');
-    } else {
-      const script = join(bin, 'pdftotext');
-      writeFileSync(script, '#!/bin/sh\necho "UMPQUA BANK VISA"\necho "Closing Date: 01/12/2026"\necho "01/05/2026 01/06/2026 SYNTHETIC FUEL 42.00"\n');
-      chmodSync(script, 0o755);
-    }
+    installFakePdftotext(bin);
     const prev = process.env['PATH'];
     process.env['PATH'] = `${bin}${process.platform === 'win32' ? ';' : ':'}${prev ?? ''}`;
     try {

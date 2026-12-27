@@ -1,8 +1,8 @@
 /**
  * Offline PDF text extraction for credit-card statements. Uses the built-in
  * pure-JS extractor first, then local `pdftotext` when it is installed. No
- * network calls. Windows batch wrappers are invoked through cmd.exe because
- * Node refuses to spawn `.cmd` files without a shell.
+ * network calls. The binary is spawned with an argument list so the stored
+ * PDF path is never interpreted by a shell.
  */
 import { spawnSync } from 'node:child_process';
 import { fail } from '../core/errors.ts';
@@ -29,13 +29,9 @@ function stdoutIfOk(result: { error?: Error; status: number | null; stdout: stri
 }
 
 function spawnPdftotext(storedPath: string): string | null {
+  const bin = process.platform === 'win32' ? 'pdftotext.exe' : 'pdftotext';
   const args = [...PDFTOTEXT_ARGS_PREFIX, storedPath, '-'];
-  const direct = stdoutIfOk(spawnSync('pdftotext', args, {
-    encoding: 'utf8', timeout: PDFTOTEXT_TIMEOUT_MS, maxBuffer: PDFTOTEXT_MAX_BUFFER, windowsHide: true,
-  }));
-  if (direct !== null || process.platform !== 'win32') return direct;
-  // Node 24 refuses to spawn .cmd without a shell; cmd.exe is invoked with an argument list.
-  return stdoutIfOk(spawnSync('cmd.exe', ['/d', '/s', '/c', 'pdftotext.cmd', ...args], {
+  return stdoutIfOk(spawnSync(bin, args, {
     encoding: 'utf8', timeout: PDFTOTEXT_TIMEOUT_MS, maxBuffer: PDFTOTEXT_MAX_BUFFER, windowsHide: true,
   }));
 }
