@@ -7,6 +7,7 @@ import { formatEntryNo } from '../core/refs.ts';
 import { DATE_ORDERS, type DateOrder } from '../intake/bank-csv/dates.ts';
 import { intake, type IntakeItem, type IntakeOptions } from '../intake/intake.ts';
 import { json, money, opt, table, UsageError, type Ctx } from './context.ts';
+export { recodeCommand } from './recodeCli.ts';
 
 const MAX_MEMO_WIDTH = 40;
 const STATUS_PREFIX: Readonly<Record<IntakeItem['status'], string>> = {

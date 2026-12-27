@@ -162,6 +162,10 @@ const OPTIONS = {
   request: { type: 'string' },
   decision: { type: 'string' },
   scope: { type: 'string' },
+  ein: { type: 'string' },
+  address: { type: 'string' },
+  'entity-type': { type: 'string' },
+  'fiscal-year-end': { type: 'string' },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -221,7 +225,11 @@ Support
   ${SUPPORT_INFO_HELP.trim()}
   ${BILLING_HELP.trim()}
   license [status|activate|deactivate]     Offline SOV1 license status, activation, and deactivation
-  entity-profile [show|write]             Canonical sovereign.entity-profile.v1 read/write helpers
+  entity-profile [show|write|init]        Canonical sovereign.entity-profile.v1 read/write/init helpers
+  recode [list|ID] [--account N] [--pattern TEXT] --as HANDLE
+                                         list or recode suspense proposals and posted suspense entries
+  tax-handoff [--tax-year YYYY] [--out FILE]
+                                         canonical sovereign.tax-handoff.v1 JSON for Tax Prep / Workpapers
 
 
   --version, -v                              print the version and exit
@@ -245,7 +253,8 @@ Reports and checks
   assurance-init --profile P [--overall] initialize AR-C 80 / AR-C 90 / AU-C assurance profile
   sum-report [--tax-year YYYY]           AU-C 450 Summary of Uncorrected Misstatements (SUM)
   mcp-serve [--intake-dir D] [--staging-dir D]  airgapped stdio JSON-RPC 2.0 MCP server
-  view [--port N] [--as-of DATE] [--out FILE]   loopback read-only HTML viewer or static HTML export
+  view [--port N] [--as-of DATE] [--out FILE]   interactive loopback workspace, or static HTML export with --out
+  ui [--port N] [--dir WORKSPACE]              interactive loopback workspace (same UI as sa view)
   xlsx-export --out FILE | xlsx-diff FILE [--as H]  OOXML .xlsx edit round-trip (generates proposals)
   ingest <file> | search <query> | suite-status  universal file intake, binder search, suite status
   kg-search | kg-neighbors | kg-verify | kg-rebuild | kg-promote  per-client Knowledge Graph (ADR 0016)

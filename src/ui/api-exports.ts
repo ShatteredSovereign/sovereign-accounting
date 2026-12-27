@@ -3,10 +3,10 @@
  * Streams real engine output (Excel .xlsx, QBO/Xero/Wave/FreshBooks CSV, QBD IIF, Tax Handoff JSON, Organizer HTML).
  */
 import type { ServerResponse } from 'node:http';
-import { Books, buildBookToTaxBridge, buildIncomeStatement, buildSixColumnTrialBalance } from '../core/index.ts';
+import { Books } from '../core/index.ts';
 import {
   exportBookkeeping,
-  exportTaxHandoffJson,
+  exportBooksTaxHandoff,
   extractBooksExportDataset,
   type ExportFormat,
 } from '../export/index.ts';
@@ -74,29 +74,7 @@ function sendOrganizerExport(session: UiWorkspaceSession, books: Books, res: Ser
 
 function sendTaxHandoffExport(session: UiWorkspaceSession, books: Books, res: ServerResponse): void {
   const year = session.contextBus.getState().taxYear || new Date().getUTCFullYear();
-  const status = books.status();
-  const tb = books.periodTrialBalance({ from: `${String(year)}-01-01`, to: `${String(year)}-12-31` });
-  const six = buildSixColumnTrialBalance(tb, []);
-  const pnl = buildIncomeStatement(tb);
-  const bridge = buildBookToTaxBridge(pnl.netIncomeCents, []);
-  const out = exportTaxHandoffJson({
-    tier: session.activeTier,
-    entity: { name: status.name, accountingMethod: 'accrual' },
-    taxYear: year,
-    generatedAt: new Date().toISOString(),
-    booksHeadHash: status.head.hash,
-    sixColumnTrialBalance: six,
-    bookToTaxBridge: bridge,
-    taxLineMappings: [],
-    vendor1099Summary: [],
-    sourceProvenance: books.sources().map((s) => ({
-      source: s.displayNo,
-      sha256: s.sha256,
-      bytes: s.bytes,
-      originalName: s.originalName,
-      mediaType: s.mediaType,
-    })),
-  });
+  const out = exportBooksTaxHandoff(books, { taxYear: year, tier: session.activeTier });
   const payload = session.lastAttestation
     ? JSON.stringify({ ...JSON.parse(out.content), preFilingAttestation: session.lastAttestation }, null, 2)
     : out.content;

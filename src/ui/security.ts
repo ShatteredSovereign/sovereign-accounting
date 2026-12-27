@@ -66,8 +66,9 @@ export function isValidCsrfToken(provided: string | undefined, expected: string)
 
 /** Applies UI_SECURITY_HEADERS and sends a JSON payload with the given HTTP status. */
 export function sendJson(res: ServerResponse, status: number, payload: unknown): void {
+  const body = JSON.stringify(payload);
   res.writeHead(status, { ...UI_SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify(payload));
+  res.end(body);
 }
 
 /** Applies UI_SECURITY_HEADERS and sends a text/HTML/CSS/JS payload. */

@@ -63,9 +63,10 @@ export interface TaxHandoffInput {
   readonly checklistSignoffs?: readonly TaxHandoffChecklistItem[];
 }
 
-/** Serialized 6-column trial balance row in decimal strings + integer cents strings. */
+/** Serialized 6-column trial balance row in decimal strings plus numeric cents for Tax/Workpapers. */
 export interface SerializedSixColumnRow {
   readonly account: string;
+  readonly accountCode: string;
   readonly name: string;
   readonly class: string;
   readonly unadjusted: string;
@@ -74,6 +75,19 @@ export interface SerializedSixColumnRow {
   readonly tje: string;
   readonly adjusted: string;
   readonly tax: string;
+  readonly unadjustedCents: number;
+  readonly adjustedCents: number;
+  readonly taxCents: number;
+}
+
+/** Compact trial-balance row consumed by downstream Tax Prep and Workpapers. */
+export interface TaxHandoffTrialBalanceRow {
+  readonly accountCode: string;
+  readonly name: string;
+  readonly class: string;
+  readonly debitCents: number;
+  readonly creditCents: number;
+  readonly balanceCents: number;
 }
 
 /** Complete versioned Tax Handoff JSON contract with RFC 8785 canonical SHA-256 digest. */
@@ -91,6 +105,7 @@ export interface TaxHandoffContract {
     readonly taxBalanced: boolean;
     readonly rows: readonly SerializedSixColumnRow[];
   };
+  readonly trialBalance: readonly TaxHandoffTrialBalanceRow[];
   readonly bookToTaxBridge: {
     readonly bookNetIncome: string;
     readonly totalPermanent: string;
@@ -125,6 +140,12 @@ function moneyStr(cents: bigint): string {
   return formatMoney(cents, { grouping: false });
 }
 
+function centsNumber(cents: bigint): number {
+  const n = Number(cents);
+  if (!Number.isSafeInteger(n)) fail('INVALID_INPUT', 'trial balance cents exceed JSON safe integer range');
+  return n;
+}
+
 function computePayloadDigest(body: Omit<TaxHandoffContract, 'integrity'>): string {
   const canonical = canonicalize(JSON.parse(JSON.stringify(body)) as Json);
   return toHex(sha256(canonical));
@@ -141,6 +162,7 @@ function serializeSixColumn(tb: SixColumnTrialBalance): TaxHandoffContract['sixC
     taxBalanced: tb.taxBalanced,
     rows: tb.rows.map((r) => ({
       account: r.account,
+      accountCode: r.account,
       name: r.name,
       class: r.class,
       unadjusted: moneyStr(r.unadjustedCents),
@@ -149,8 +171,22 @@ function serializeSixColumn(tb: SixColumnTrialBalance): TaxHandoffContract['sixC
       tje: moneyStr(r.tjeCents),
       adjusted: moneyStr(r.adjustedCents),
       tax: moneyStr(r.taxCents),
+      unadjustedCents: centsNumber(r.unadjustedCents),
+      adjustedCents: centsNumber(r.adjustedCents),
+      taxCents: centsNumber(r.taxCents),
     })),
   };
+}
+
+function serializeTrialBalanceRows(tb: SixColumnTrialBalance): readonly TaxHandoffTrialBalanceRow[] {
+  return tb.rows.map((r) => ({
+    accountCode: r.account,
+    name: r.name,
+    class: r.class,
+    debitCents: centsNumber(r.taxCents > 0n ? r.taxCents : 0n),
+    creditCents: centsNumber(r.taxCents < 0n ? -r.taxCents : 0n),
+    balanceCents: centsNumber(r.taxCents),
+  }));
 }
 
 function serializeBridge(bridge: BookToTaxBridge): TaxHandoffContract['bookToTaxBridge'] {
@@ -198,6 +234,7 @@ export function buildTaxHandoffContract(input: TaxHandoffInput): TaxHandoffContr
     generatedAt: input.generatedAt,
     booksHeadHash: input.booksHeadHash,
     sixColumnTrialBalance: serializeSixColumn(input.sixColumnTrialBalance),
+    trialBalance: serializeTrialBalanceRows(input.sixColumnTrialBalance),
     bookToTaxBridge: serializeBridge(input.bookToTaxBridge),
     taxLineMappings: [...input.taxLineMappings].sort((a, b) => a.account.localeCompare(b.account)),
     vendor1099Summary: input.vendor1099Summary.map((v) => ({

@@ -11,6 +11,7 @@ import { Books, parseMoney, type EntryDraft } from '../core/index.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
 import { assertPdfMagicBytes, extractPdfForIntake, parseBankCsv, parseOfxStatement } from '../intake/index.ts';
 import { importXlsxEdits } from '../xlsx/index.ts';
+import { handleBuyerApiRoute, importTrialBalanceCsv, shouldImportTrialBalance } from './api-buyer.ts';
 import type { UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import { setViewDensity, type UiWorkspaceSession } from './workspace-state.ts';
@@ -118,7 +119,8 @@ function stageUploadedBytes(rootDir: string, filename: string, rawBytes: Buffer)
 }
 
 async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
-  if (ctx.session.activeBooksPath === null) { sendJson(ctx.res, HTTP_BAD_REQUEST, { error: 'No active books initialized' }); return; }
+  const booksPath = ctx.session.activeBooksPath;
+  if (booksPath === null) { sendJson(ctx.res, HTTP_BAD_REQUEST, { error: 'No active books initialized' }); return; }
   const parsed = await readJsonBody(ctx.req);
   if (!parsed.ok) { sendJson(ctx.res, parsed.status, { error: parsed.error }); return; }
   const filename = strField(parsed.data, 'filename', 'statement.csv');
@@ -126,11 +128,17 @@ async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
   const rawBytes = contentBase64 !== '' ? Buffer.from(contentBase64, 'base64') : Buffer.from(strField(parsed.data, 'content'), 'utf8');
   const bankAccount = strField(parsed.data, 'bankAccount', '1000');
 
-  const books = Books.open(ctx.session.activeBooksPath);
+  const books = Books.open(booksPath);
   try {
     const actor = firstHumanActor(books);
     const { safeName, filePath } = stageUploadedBytes(ctx.session.rootDir, filename, rawBytes);
     const lowerName = filename.toLowerCase();
+    const csvText = rawBytes.toString('utf8');
+    if (shouldImportTrialBalance(strField(parsed.data, 'kind', 'auto'), filename, csvText)) {
+      const imported = importTrialBalanceCsv(books, csvText, actor, booksPath);
+      sendJson(ctx.res, HTTP_CREATED, { ok: true, format: 'trial-balance', bytes: rawBytes.length, proposedCount: imported.importedCount, accountsCreated: imported.accountsCreated });
+      return;
+    }
     const ingested = lowerName.endsWith('.xlsx')
       ? { format: 'xlsx', proposedIds: importXlsxEdits(books, rawBytes, actor).createdProposals.map((p) => p.id) }
       : await ingestByExtension(books, rawBytes, {
@@ -298,6 +306,7 @@ export async function handleScreenApiRoute(
   res: ServerResponse,
   route: { readonly pathname: string; readonly searchParams: URLSearchParams; readonly debugLogger: UiDebugLogger | null },
 ): Promise<boolean> {
+  if (await handleBuyerApiRoute(session, req, res, route.pathname)) return true;
   const method = (req.method ?? 'GET').toUpperCase();
   const handler = SCREEN_ROUTES.get(`${method} ${route.pathname}`);
   if (handler === undefined) return false;

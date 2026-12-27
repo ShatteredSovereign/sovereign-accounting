@@ -1,10 +1,12 @@
 /**
  * CLI command `sa view [--port N] [--as-of DATE] [--out FILE]`.
- * Writes a static offline HTML file when --out is given, or starts a 127.0.0.1 read-only server.
+ * `--out` writes a static offline HTML file. Otherwise starts the interactive loopback UI.
  */
-import { resolve } from 'node:path';
-import { buildStaticViewerHtml, startLoopbackViewer, type ViewerServerHandle } from '../viewer/index.ts';
+import { dirname, resolve } from 'node:path';
+import { startSaUiServer, type SaUiServerHandle } from '../ui/server.ts';
+import { buildStaticViewerHtml } from '../viewer/index.ts';
 import { writeTextAtomic } from './atomicWriteCli.ts';
+import { cliLicensePublicKey } from './licenseCli.ts';
 import { opt, print, UsageError, type Ctx } from './context.ts';
 
 function parsePort(raw: string | undefined): number {
@@ -13,7 +15,7 @@ function parsePort(raw: string | undefined): number {
   return Number(raw);
 }
 
-function waitForStop(handle: ViewerServerHandle, stopSignal?: AbortSignal): Promise<void> {
+function waitForStop(handle: SaUiServerHandle, stopSignal?: AbortSignal): Promise<void> {
   return new Promise<void>((resolveStop) => {
     const stop = (): void => {
       void handle.close().finally(resolveStop);
@@ -41,8 +43,14 @@ export async function viewCommand(c: Ctx, stopSignal?: AbortSignal): Promise<num
     );
   }
   const port = parsePort(opt(c, 'port'));
-  const handle = await startLoopbackViewer(c.books, { port, ...(asOf === undefined ? {} : { asOf }) });
-  c.io.out(`Read-only viewer listening on ${handle.url}`);
+  const handle = await startSaUiServer({
+    host: '127.0.0.1',
+    port,
+    dir: dirname(c.books.path),
+    booksPath: c.books.path,
+    licensePublicKey: cliLicensePublicKey(opt(c, 'public-key-file')),
+  });
+  c.io.out(`Interactive workspace listening on ${handle.url}`);
   await waitForStop(handle, stopSignal);
   return 0;
 }

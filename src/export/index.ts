@@ -4,6 +4,7 @@
  * Xero (CSV), Wave (CSV), FreshBooks (CSV), Generic Balanced GL (CSV), and TaxSummaryJson.
  */
 export { extractBooksExportDataset, type BooksExportExtractOptions } from './books-export.ts';
+export { exportBooksTaxHandoff, type BooksTaxHandoffOptions } from './books-handoff.ts';
 export { exportBookkeeping } from './dispatch.ts';
 export { exportFreshbooksCsvAje, exportFreshbooksCsvCoa, exportFreshbooksCsvTb } from './freshbooks-csv.ts';
 export { exportGenericCsvAje, exportGenericCsvCoa, exportGenericCsvTb } from './generic-csv.ts';
@@ -29,6 +30,7 @@ export {
   type SerializedSixColumnRow,
   type SourceProvenanceRef,
   type TaxHandoffContract,
+  type TaxHandoffTrialBalanceRow,
   type TaxHandoffChecklistItem,
   type TaxHandoffInput,
   type TaxLineMapping,

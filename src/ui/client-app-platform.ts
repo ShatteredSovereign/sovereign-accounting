@@ -4,6 +4,8 @@
  * Manual Update Check, Redacted Feedback, and Pre-Filing Attestation.
  */
 
+import { JS_PART_BUYER } from './client-app-buyer.ts';
+
 export const JS_PART_PLATFORM = [
   "  function valById(id) { var el = document.getElementById(id); return el ? (el.value || '') : ''; }",
   "  function checkedById(id) { var el = document.getElementById(id); return !!(el && el.checked); }",
@@ -102,4 +104,4 @@ export const JS_PART_PLATFORM = [
   "      });",
   "    }",
   "  });",
-].join('\n');
+].join('\n') + '\n' + JS_PART_BUYER;

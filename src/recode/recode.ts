@@ -1,0 +1,181 @@
+/**
+ * Recode suspense proposals and posted suspense entries onto a real GL account.
+ * Original facts stay on the journal; replacements are new proposals (and posts for humans).
+ */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Account, Books, EntryDraft, Proposal } from '../core/books.ts';
+import { fail } from '../core/errors.ts';
+import type { EntryContent } from '../core/events.ts';
+
+const SUSPENSE_NUMBERS = new Set(['6900', '6999', '9999']);
+const SUSPENSE_NAME_RE = /suspense|uncategor/i;
+
+/** True when the account is a suspense or uncategorized holding account. */
+export function isSuspenseAccount(account: Pick<Account, 'number' | 'name'>): boolean {
+  return SUSPENSE_NUMBERS.has(account.number) || SUSPENSE_NAME_RE.test(account.name);
+}
+
+/** Account numbers currently treated as suspense in these books. */
+export function suspenseAccountNumbers(books: Books): ReadonlySet<string> {
+  return new Set(books.accounts().filter(isSuspenseAccount).map((a) => a.number));
+}
+
+/** One suspense item a buyer can recode. */
+export interface SuspenseItem {
+  readonly kind: 'proposal' | 'entry';
+  readonly id: number;
+  readonly date: string;
+  readonly memo: string;
+  readonly suspenseAccounts: readonly string[];
+}
+
+/** Result of one recode action. */
+export interface RecodeResult {
+  readonly kind: 'proposal' | 'entry';
+  readonly sourceId: number;
+  readonly replacementProposalId: number;
+  readonly postedEntry: number | null;
+  readonly reversalEntry: number | null;
+  readonly targetAccount: string;
+}
+
+function citesFrom(entry: EntryContent): EntryDraft['cites'] {
+  return entry.cites.map((c) => ({
+    source: c.source,
+    ...(c.page === null ? {} : { page: c.page }),
+    ...(c.line === null ? {} : { line: c.line }),
+    ...(c.quote === null ? {} : { quote: c.quote }),
+  }));
+}
+
+function rewriteLines(entry: EntryContent, suspense: ReadonlySet<string>, target: string): EntryDraft['lines'] {
+  if (!entry.lines.some((l) => suspense.has(l.account))) fail('INVALID_INPUT', 'entry has no suspense line to recode');
+  return entry.lines.map((l) => ({
+    account: suspense.has(l.account) ? target : l.account,
+    amountCents: BigInt(l.amountCents),
+    ...(l.memo === null ? {} : { memo: l.memo }),
+  }));
+}
+
+function requireTarget(books: Books, target: string, suspense: ReadonlySet<string>): void {
+  if (!books.accounts().some((a) => a.number === target)) fail('NOT_FOUND', `no account ${target}`);
+  if (suspense.has(target)) fail('INVALID_INPUT', `target account ${target} is itself a suspense account`);
+}
+
+function maybePost(books: Books, proposalId: number, by: string): number | null {
+  if (books.actor(by).kind !== 'human') return null;
+  const subj = books.subject(`proposal:${String(proposalId)}`);
+  books.sign({ subject: subj.ref, role: 'approver', statement: `Recoded and approved proposal:${proposalId}`, contentHash: subj.contentHash }, by);
+  return books.post(proposalId, by).number;
+}
+
+interface RecodeCtx {
+  readonly books: Books;
+  readonly target: string;
+  readonly by: string;
+  readonly suspense: ReadonlySet<string>;
+}
+
+function recodeOpenProposal(ctx: RecodeCtx, prop: Proposal): RecodeResult {
+  const draft: EntryDraft = {
+    date: prop.entry.date,
+    memo: `Recode proposal:${prop.id}: ${prop.entry.memo}`,
+    kind: prop.entry.kind,
+    lines: rewriteLines(prop.entry, ctx.suspense, ctx.target),
+    cites: citesFrom(prop.entry),
+  };
+  const replacement = ctx.books.propose(draft, ctx.by);
+  ctx.books.supersedeProposal(prop.id, replacement.id, ctx.by);
+  return {
+    kind: 'proposal',
+    sourceId: prop.id,
+    replacementProposalId: replacement.id,
+    postedEntry: maybePost(ctx.books, replacement.id, ctx.by),
+    reversalEntry: null,
+    targetAccount: ctx.target,
+  };
+}
+
+function recodePosted(ctx: RecodeCtx, prop: Proposal): RecodeResult {
+  if (prop.postedAs === null) fail('INVALID_INPUT', `proposal:${prop.id} is not posted`);
+  const reversal = ctx.books.propose(ctx.books.draftReversal(prop.postedAs, { date: prop.entry.date, memo: `Reverse je:${prop.postedAs} for recode to ${ctx.target}` }), ctx.by);
+  const reversalEntry = maybePost(ctx.books, reversal.id, ctx.by);
+  const replacement = ctx.books.propose({
+    date: prop.entry.date,
+    memo: `Recode je:${prop.postedAs}: ${prop.entry.memo}`,
+    kind: prop.entry.kind,
+    lines: rewriteLines(prop.entry, ctx.suspense, ctx.target),
+    cites: citesFrom(prop.entry),
+  }, ctx.by);
+  return {
+    kind: 'entry',
+    sourceId: prop.postedAs,
+    replacementProposalId: replacement.id,
+    postedEntry: maybePost(ctx.books, replacement.id, ctx.by),
+    reversalEntry,
+    targetAccount: ctx.target,
+  };
+}
+
+function suspenseOn(entry: EntryContent, suspense: ReadonlySet<string>): string[] {
+  return [...new Set(entry.lines.map((l) => l.account).filter((n) => suspense.has(n)))];
+}
+
+function alreadyReversed(books: Books, entryNumber: number): boolean {
+  return books.proposals('posted').some((p) => p.entry.reversesEntry === entryNumber);
+}
+
+function openSuspenseItems(books: Books, suspense: ReadonlySet<string>): SuspenseItem[] {
+  return books.proposals('open').flatMap((p) => {
+    const hits = suspenseOn(p.entry, suspense);
+    return hits.length === 0 ? [] : [{ kind: 'proposal' as const, id: p.id, date: p.entry.date, memo: p.entry.memo, suspenseAccounts: hits }];
+  });
+}
+
+function postedSuspenseItems(books: Books, suspense: ReadonlySet<string>): SuspenseItem[] {
+  return books.proposals('posted').flatMap((p) => {
+    if (p.postedAs === null || alreadyReversed(books, p.postedAs)) return [];
+    const hits = suspenseOn(p.entry, suspense);
+    return hits.length === 0 ? [] : [{ kind: 'entry' as const, id: p.postedAs, date: p.entry.date, memo: p.entry.memo, suspenseAccounts: hits }];
+  });
+}
+
+/** Lists open suspense proposals and posted suspense entries that still need a recode. */
+export function listSuspenseItems(books: Books): SuspenseItem[] {
+  const suspense = suspenseAccountNumbers(books);
+  return [...openSuspenseItems(books, suspense), ...postedSuspenseItems(books, suspense)];
+}
+
+/** Recodes one proposal or posted entry onto a valid GL account. */
+export function recodeItem(books: Books, input: { readonly kind: 'proposal' | 'entry'; readonly id: number; readonly targetAccount: string; readonly by: string }): RecodeResult {
+  const suspense = suspenseAccountNumbers(books);
+  requireTarget(books, input.targetAccount, suspense);
+  if (input.kind === 'proposal') {
+    const prop = books.proposal(input.id);
+    if (prop.postedAs !== null) fail('INVALID_INPUT', `proposal:${input.id} is already posted; recode je:${prop.postedAs}`);
+    return recodeOpenProposal({ books, target: input.targetAccount, by: input.by, suspense }, prop);
+  }
+  const posted = books.proposals('posted').find((p) => p.postedAs === input.id);
+  if (posted === undefined) fail('NOT_FOUND', `no posted entry je:${input.id}`);
+  if (alreadyReversed(books, input.id)) fail('DUPLICATE', `je:${input.id} was already reversed`);
+  return recodePosted({ books, target: input.targetAccount, by: input.by, suspense }, posted);
+}
+
+/** Recodes every listed suspense item whose memo matches a case-insensitive pattern. */
+export function recodeByPattern(books: Books, pattern: string, targetAccount: string, by: string): RecodeResult[] {
+  const needle = pattern.trim().toLowerCase();
+  if (needle === '') fail('INVALID_INPUT', 'recode pattern must not be empty');
+  return listSuspenseItems(books)
+    .filter((item) => item.memo.toLowerCase().includes(needle))
+    .map((item) => recodeItem(books, { kind: item.kind, id: item.id, targetAccount, by }));
+}
+
+/** Writes a short note file and records it as a citable source for a manual journal entry. */
+export function addNoteSource(books: Books, note: string, by: string): string {
+  const dir = mkdtempSync(join(tmpdir(), 'sa-note-'));
+  const path = join(dir, 'journal-note.txt');
+  writeFileSync(path, `${note.trim()}\n`, 'utf8');
+  return books.addSource({ path, provenance: 'firm' }, by).displayNo;
+}
