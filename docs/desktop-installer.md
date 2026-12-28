@@ -31,3 +31,7 @@ Signing certificates are **never** stored in this repository. Operators supply s
 - **Linux GPG:** `SIGN_GPG_KEY_ID`
 
 Until those external certificates/profiles are provisioned in the release environment, the staging script and CI workflow produce unsigned, checksum-verified staging bundles (`SHA256SUMS.txt` + `installer-manifest.json`).
+
+## Clean Alpha Windows `.exe`
+
+`installer/windows/` holds the self-contained Sovereign Suite installer: pinned module lockfile, hidden launcher, `START-HERE.txt`, and the Inno Setup script. `.github/workflows/build-windows-installer.yml` builds `Sovereign-Suite-Setup-0.2.0.exe` on `windows-latest` for `workflow_dispatch` and `installer-v*` tags. The existing `npm run package:installer` staging path is unchanged.

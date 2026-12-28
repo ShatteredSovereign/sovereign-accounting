@@ -174,7 +174,7 @@ const OPTIONS = {
   phone: { type: 'string' },
   email: { type: 'string' },
   'preserve-pl': { type: 'boolean', default: false },
-  'entity-profile': { type: 'string' },
+  'entity-profile': { type: 'string' }, once: { type: 'boolean', default: false },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -267,7 +267,7 @@ Reports and checks
   sum-report [--tax-year YYYY]           AU-C 450 Summary of Uncorrected Misstatements (SUM)
   mcp-serve [--intake-dir D] [--staging-dir D]  airgapped stdio JSON-RPC 2.0 MCP server
   view [--port N] [--as-of DATE] [--out FILE]   interactive loopback workspace, or static HTML export with --out
-  ui [--port N] [--dir WORKSPACE]              interactive loopback workspace (same UI as sa view)
+  ui [--port N] [--dir WORKSPACE] [--once]    interactive loopback workspace (same UI as sa view)
   xlsx-export --out FILE | xlsx-diff FILE [--as H]  OOXML .xlsx edit round-trip (generates proposals)
   ingest <file> | search <query> | suite-status  universal file intake, binder search, suite status
   kg-search | kg-neighbors | kg-verify | kg-rebuild | kg-promote  per-client Knowledge Graph (ADR 0016)

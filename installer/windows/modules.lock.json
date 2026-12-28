@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "sovereign.modules-lock.v1",
+  "suiteVersion": "0.2.0",
+  "node": {
+    "version": "24.24.0",
+    "windowsX64Zip": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip",
+    "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
+  },
+  "modules": [
+    {
+      "name": "sovereign-accounting",
+      "repo": "ShatteredSovereign/sovereign-accounting",
+      "commit": "4bc5f77",
+      "fullCommit": "4bc5f77a8f485849e8b95c911787ec523729ead9",
+      "useCheckedOutHead": true
+    },
+    {
+      "name": "sovereign-fixed-assets",
+      "repo": "ShatteredSovereign/sovereign-fixed-assets",
+      "commit": "0d07536",
+      "fullCommit": "0d07536e030146849aec7eb0af786894ecdea698",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-payroll",
+      "repo": "ShatteredSovereign/sovereign-payroll",
+      "commit": "e65f1e2",
+      "fullCommit": "e65f1e26fa563b049a1314de8ae2e13dd28f7b4a",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-sales-tax",
+      "repo": "ShatteredSovereign/sovereign-sales-tax",
+      "commit": "b80bd64",
+      "fullCommit": "b80bd6460ac1dc75917581e868d9d430f9375f72",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-tax-prep",
+      "repo": "ShatteredSovereign/sovereign-tax-prep",
+      "commit": "c134ca1",
+      "fullCommit": "c134ca15b2f61e290e97f37794308d3c869706a1",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-workpapers",
+      "repo": "ShatteredSovereign/sovereign-workpapers",
+      "commit": "f7f5f52",
+      "fullCommit": "f7f5f52f8464ab880fb83dd1ad90b71fa24f783a",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-time-billing",
+      "repo": "ShatteredSovereign/sovereign-time-billing",
+      "commit": "e1a2d8e",
+      "fullCommit": "e1a2d8ea668b2f85276961d8446d831fb2923053",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-file-intake",
+      "repo": "ShatteredSovereign/sovereign-file-intake",
+      "commit": "027d06b",
+      "fullCommit": "027d06b8367f4721874383c29f824953335116d8",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-eforms",
+      "repo": "ShatteredSovereign/sovereign-eforms",
+      "commit": "564464d",
+      "fullCommit": "564464d6969e00a7a75825af9ab94bfdf0edf73c",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-tax-research",
+      "repo": "ShatteredSovereign/sovereign-tax-research",
+      "commit": "b915d8f",
+      "fullCommit": "b915d8f1a4facbf1f89d5bb7d40bb0f31f0b1d36",
+      "useCheckedOutHead": false
+    },
+    {
+      "name": "sovereign-model-router",
+      "repo": "ShatteredSovereign/sovereign-model-router",
+      "commit": "0f97c21",
+      "fullCommit": "0f97c21df65add59940e87ceb17e1e4423f583e1",
+      "useCheckedOutHead": false
+    }
+  ]
+}

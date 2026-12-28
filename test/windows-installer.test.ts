@@ -1,0 +1,151 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  SETUP_MODES,
+  SETUP_SCHEMA_VERSION,
+  buildSetupJson,
+  validateSetupJson,
+} from '../installer/windows/setup-schema.mjs';
+import {
+  DEFAULT_UI_PORT,
+  MODULE_LAUNCH_SPECS,
+  buildAccountingUiCommand,
+  buildModuleCommand,
+  commandContainsHostFlag,
+  parseLauncherArgs,
+} from '../installer/windows/suite-launcher.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const LOCK_PATH = join(ROOT, 'installer/windows/modules.lock.json');
+const START_HERE = join(ROOT, 'installer/windows/START-HERE.txt');
+
+function readText(path: string): string {
+  return readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+}
+
+const EXPECTED_PINS: Readonly<Record<string, string>> = {
+  'sovereign-accounting': '4bc5f77',
+  'sovereign-fixed-assets': '0d07536',
+  'sovereign-payroll': 'e65f1e2',
+  'sovereign-sales-tax': 'b80bd64',
+  'sovereign-tax-prep': 'c134ca1',
+  'sovereign-workpapers': 'f7f5f52',
+  'sovereign-time-billing': 'e1a2d8e',
+  'sovereign-file-intake': '027d06b',
+  'sovereign-eforms': '564464d',
+  'sovereign-tax-research': 'b915d8f',
+  'sovereign-model-router': '0f97c21',
+};
+
+describe('Windows Sovereign Suite installer sources', () => {
+  it('pins all 11 suite modules in modules.lock.json to the Clean Alpha commits', () => {
+    const lock = JSON.parse(readText(LOCK_PATH)) as {
+      schemaVersion: string;
+      suiteVersion: string;
+      node: { version: string; windowsX64Zip: string; sha256: string };
+      modules: Array<{ name: string; repo: string; commit: string; fullCommit: string; useCheckedOutHead: boolean }>;
+    };
+    assert.equal(lock.schemaVersion, 'sovereign.modules-lock.v1');
+    assert.equal(lock.suiteVersion, '0.2.0');
+    assert.equal(lock.modules.length, 11);
+    assert.equal(lock.node.version, '24.24.0');
+    assert.equal(lock.node.windowsX64Zip, 'https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip');
+    assert.equal(lock.node.sha256, '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc');
+
+    const names = lock.modules.map((m) => m.name);
+    assert.deepEqual(names, Object.keys(EXPECTED_PINS));
+    for (const mod of lock.modules) {
+      const pin = EXPECTED_PINS[mod.name];
+      assert.equal(typeof pin, 'string');
+      assert.equal(mod.commit, pin);
+      assert.equal(mod.fullCommit.startsWith(pin!), true);
+      assert.equal(mod.repo, `ShatteredSovereign/${mod.name}`);
+    }
+    const accounting = lock.modules.find((m) => m.name === 'sovereign-accounting');
+    assert.equal(accounting?.useCheckedOutHead, true);
+    assert.equal(lock.modules.filter((m) => m.useCheckedOutHead).length, 1);
+  });
+
+  it('builds sa ui --port 4173 with no --host flag', () => {
+    const built = buildAccountingUiCommand({ installRoot: ROOT, port: DEFAULT_UI_PORT });
+    assert.equal(built.port, 4173);
+    assert.equal(built.url, 'http://127.0.0.1:4173/');
+    assert.equal(built.args.includes('ui'), true);
+    assert.equal(built.args.includes('--port'), true);
+    assert.equal(built.args.includes('4173'), true);
+    assert.equal(commandContainsHostFlag(built.args), false);
+    assert.equal(built.args.includes('--host'), false);
+    assert.equal(built.args.some((arg) => arg.includes('--host')), false);
+
+    const parsed = parseLauncherArgs(['--print-command', '--port', '4173', '--headless']);
+    assert.equal(parsed.port, 4173);
+    assert.equal(parsed.headless, true);
+    assert.equal(parsed.printCommand, true);
+
+    const payroll = buildModuleCommand({
+      installRoot: ROOT,
+      moduleName: 'sovereign-payroll',
+      extraArgs: ['ui', '--port', '3102', '--host', '127.0.0.1'],
+    });
+    assert.equal(payroll.args.includes('--host'), false);
+    assert.equal(MODULE_LAUNCH_SPECS.length, 11);
+  });
+
+  it('accepts a valid setup.json and rejects a bad mode or schema', () => {
+    const good = buildSetupJson({
+      mode: 'main-firm',
+      sharedFolder: null,
+      installedAt: '2026-12-28T00:00:00.000Z',
+    });
+    assert.equal(good.schemaVersion, SETUP_SCHEMA_VERSION);
+    assert.equal(validateSetupJson(good).ok, true);
+
+    const join = buildSetupJson({
+      mode: 'join-firm',
+      sharedFolder: 'D:\\FirmShare',
+      installedAt: '2026-12-28T00:00:00.000Z',
+    });
+    assert.equal(join.mode, 'join-firm');
+    assert.equal(join.sharedFolder, 'D:\\FirmShare');
+    assert.deepEqual([...SETUP_MODES], ['main-firm', 'join-firm']);
+
+    assert.equal(validateSetupJson(null).ok, false);
+    assert.equal(validateSetupJson({ schemaVersion: SETUP_SCHEMA_VERSION, mode: 'solo', sharedFolder: null, installedAt: 'x' }).ok, false);
+    assert.equal(validateSetupJson({ schemaVersion: 'nope', mode: 'main-firm', sharedFolder: null, installedAt: 'x' }).ok, false);
+    assert.equal(validateSetupJson({ schemaVersion: SETUP_SCHEMA_VERSION, mode: 'main-firm', sharedFolder: 12, installedAt: 'x' }).ok, false);
+  });
+
+  it('keeps START-HERE.txt plain and includes the SmartScreen note', () => {
+    const text = readText(START_HERE);
+    assert.equal(text.includes('Windows may say it protected your PC. Click More info, then Run anyway.'), true);
+    assert.equal(text.toLowerCase().includes('local ai'), false);
+    assert.equal(text.includes('Double-click'), true);
+  });
+
+  it('runs the Windows smoke test with silent Inno flags and an install log', () => {
+    const smoke = readText(join(ROOT, 'installer/windows/smoke-test.ps1'));
+    assert.equal(smoke.includes('/SP-'), true);
+    assert.equal(smoke.includes('/VERYSILENT'), true);
+    assert.equal(smoke.includes('/SUPPRESSMSGBOXES'), true);
+    assert.equal(smoke.includes('/NORESTART'), true);
+    assert.equal(smoke.includes('/CURRENTUSER'), true);
+    assert.equal(smoke.includes('/DIR='), true);
+    assert.equal(smoke.includes('inno-install.log'), true);
+    assert.equal(smoke.includes('/LOG='), true);
+    const iss = readText(join(ROOT, 'installer/windows/sovereign-suite.iss'));
+    assert.equal(iss.includes('skipifsilent'), true);
+    assert.equal(iss.includes('PrivilegesRequired=lowest'), true);
+    assert.equal(iss.includes('DisableStartupPrompt=yes'), true);
+  });
+
+  it('keeps the Windows installer workflow least-privilege except for the publish job', () => {
+    const workflow = readText(join(ROOT, '.github/workflows/build-windows-installer.yml'));
+    assert.equal(workflow.includes('permissions:\n  contents: read'), true);
+    assert.equal(/^permissions:\n {2}contents: write/m.test(workflow), false);
+    assert.equal(workflow.includes('publish-prerelease:'), true);
+    assert.equal(workflow.includes('contents: write'), true);
+  });
+});

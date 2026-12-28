@@ -63,13 +63,16 @@ export async function uiNoBooksCommand(
       io.out(`Debug JSONL log enabled: ${handle.debugLogPath}`);
     }
   }
-  if (!io.interactive || opts['once'] === true) {
+  // Hidden desktop launchers and CI have no TTY. Stay up until SIGINT/SIGTERM unless --once.
+  if (opts['once'] === true) {
     await handle.close();
     return 0;
   }
 
   await new Promise<void>((resolveWait) => {
     const shutdown = (): void => {
+      process.off('SIGINT', shutdown);
+      process.off('SIGTERM', shutdown);
       void handle.close().finally(resolveWait);
     };
     process.once('SIGINT', shutdown);

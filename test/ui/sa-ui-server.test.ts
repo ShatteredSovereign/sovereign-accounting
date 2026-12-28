@@ -220,16 +220,16 @@ describe('P5 Loopback-Only Interactive Workspace Shell (sa ui)', () => {
   it('starts and shuts down cleanly via sa ui CLI command', async () => {
     const dir = makeTmp();
     const c1 = captureIo();
-    assert.equal(await main(['ui', '--dir', dir, '--port', '0', '--json'], c1.io), 0);
+    assert.equal(await main(['ui', '--dir', dir, '--port', '0', '--json', '--once'], c1.io), 0);
     const out = JSON.parse(c1.out.join('')) as { url: string };
     assert.equal(out.url.startsWith('http://127.0.0.1:'), true);
 
     const cText = captureIo();
-    assert.equal(await main(['ui', '--dir', dir, '--port', '0'], cText.io), 0);
+    assert.equal(await main(['ui', '--dir', dir, '--port', '0', '--once'], cText.io), 0);
     assert.equal(cText.out.join('\n').includes('loopback-only'), true);
 
     const cDbg = captureIo();
-    assert.equal(await main(['ui', '--dir', dir, '--port', '0', '--debug-log', join(dir, 'cli-dbg.jsonl')], cDbg.io), 0);
+    assert.equal(await main(['ui', '--dir', dir, '--port', '0', '--once', '--debug-log', join(dir, 'cli-dbg.jsonl')], cDbg.io), 0);
     assert.equal(cDbg.out.join('\n').includes('Debug JSONL log enabled'), true);
 
     // Interactive mode waits for SIGINT and shuts down cleanly (deterministic, no sleep)
@@ -245,6 +245,20 @@ describe('P5 Loopback-Only Interactive Workspace Shell (sa ui)', () => {
     };
     assert.equal(await main(['ui', '--dir', dir, '--port', '0'], intIo), 0);
     assert.equal(intOut.some((s) => s.includes('listening at')), true);
+
+    // Hidden launchers have no TTY. sa ui must stay up until SIGTERM unless --once is set.
+    const hiddenOut: string[] = [];
+    const hiddenIo: Io = {
+      out: (s) => {
+        hiddenOut.push(s);
+        if (s.includes('listening at')) queueMicrotask(() => process.emit('SIGINT'));
+      },
+      err: () => undefined,
+      interactive: false,
+      prompt: () => Promise.resolve(''),
+    };
+    assert.equal(await main(['ui', '--dir', dir, '--port', '0'], hiddenIo), 0);
+    assert.equal(hiddenOut.some((s) => s.includes('listening at')), true);
 
     const cBad = captureIo();
     assert.equal(await main(['ui', '--dir', dir, '--port', '99999'], cBad.io), 2);
