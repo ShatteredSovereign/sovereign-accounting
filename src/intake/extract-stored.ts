@@ -9,7 +9,7 @@ import { SaError } from '../core/errors.ts';
 import { resolveStoredPath } from '../core/source-docs.ts';
 import type { DateOrder } from './bank-csv/dates.ts';
 import { parseBankCsv, type BankStatement } from './bank-csv/parse.ts';
-import { readCardPdfStatement } from './card-pdf.ts';
+import { looksLikeCardStatement, readCardPdfStatement } from './card-pdf.ts';
 import { scanStatementRows } from './sanitize-rows.ts';
 import {
   bankRowToIntake,
@@ -55,6 +55,15 @@ interface ProposeJob {
   readonly rows: readonly IntakeStatementRow[];
 }
 
+function extractionChecks(
+  st: BankStatement,
+  accounts: { readonly bank: string; readonly offset: string } | null,
+): Json {
+  const report = extractionReport(st);
+  if (accounts === null || report === null || typeof report !== 'object' || Array.isArray(report)) return report;
+  return { ...report, bankAccount: accounts.bank };
+}
+
 function referenceOnlyPdf(): StoredRead {
   return {
     proposals: null,
@@ -78,7 +87,9 @@ function parseStoredStatement(ctx: ExtractStoredCtx, src: SourceDoc): { st: Bank
 }
 
 function proposePreparedRows(job: ProposeJob): StoredRead {
-  const prepared = prepareStatementRows(job.ctx.books, job.rows, job.ctx.options.taxYear);
+  const prepared = prepareStatementRows(
+    job.ctx.books, job.rows, job.ctx.options.taxYear, job.ctx.accounts?.bank,
+  );
   const notes = [...prepared.notes];
   const accounts = job.ctx.accounts;
   const proposals = prepared.propose.length === 0 || accounts === null
@@ -94,7 +105,7 @@ function proposePreparedRows(job: ProposeJob): StoredRead {
       profile: job.st.profile,
       rowCount: job.st.rows.length,
       proposals,
-      checks: identityChecks(prepared, extractionReport(job.st)),
+      checks: identityChecks(prepared, extractionChecks(job.st, accounts)),
     },
     job.ctx.options.by,
   );
@@ -129,12 +140,17 @@ function extractCsv(ctx: ExtractStoredCtx, src: SourceDoc): StoredRead {
   return finishExtract({ ctx, src, st, extractor: EXTRACTOR_ID, rows: st.rows.map(bankRowToIntake) }, notes);
 }
 
+function unreadCardPdf(text: string, rowCount: number, errorCount: number): boolean {
+  if (!looksLikeCardStatement(text)) return true;
+  return rowCount === 0 && errorCount === 0;
+}
+
 function extractPdf(ctx: ExtractStoredCtx, src: SourceDoc): StoredRead {
   const stored = resolveStoredPath(ctx.books.dir, src.storedPath);
   try {
     const bytes = readFileSync(stored);
     const read = readCardPdfStatement(bytes, stored, undefined, ctx.options.cardSign ?? 'auto');
-    if (read.statement.rows.length === 0 && read.statement.errors.length === 0) return referenceOnlyPdf();
+    if (unreadCardPdf(read.text, read.statement.rows.length, read.statement.errors.length)) return referenceOnlyPdf();
     const st = cardStatementAsBank(read.statement);
     const notes = [
       ...st.assumptions,

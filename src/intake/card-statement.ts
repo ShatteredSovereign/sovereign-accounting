@@ -4,7 +4,8 @@
  * transaction_id, and uses integer cents only.
  */
 import { cleanText } from './bank-csv/parse.ts';
-import { detectCardSignConvention, type CardSignOption } from './card-sign.ts';
+import { reconstructCardTxnBlocks } from './card-blocks.ts';
+import { detectCardSignConvention, explicitCardSignFromText, type CardSignOption } from './card-sign.ts';
 import {
   findStatementClosingDate,
   inferYearlessDate,
@@ -161,7 +162,7 @@ function buildRow(
     line, page, txnDate, postDate, description: cleaned.description, amountCents,
     transactionId: '',
     contentHash: '',
-    issuerRef: cleaned.issuerRef,
+    issuerRef: bits.issuerRef ?? cleaned.issuerRef,
   };
 }
 
@@ -215,20 +216,24 @@ function collectParsedLine(acc: ParseAcc, raw: string, lineNo: number, page: num
  * should propose nothing from the file.
  */
 export function parseCardStatementText(text: string, cardSign: CardSignOption = 'auto'): CardStatement {
-  const profile = detectCardStatementProfile(text);
+  const reconstructed = reconstructCardTxnBlocks(text);
+  const profile = detectCardStatementProfile(reconstructed);
   const acc: ParseAcc = {
-    closingDate: findStatementClosingDate(text), rows: [], skipped: [], errors: [],
+    closingDate: findStatementClosingDate(reconstructed), rows: [], skipped: [], errors: [],
   };
-  const lines = text.split(/\r?\n/);
+  const lines = reconstructed.split(/\r?\n/);
   for (let i = 0; i < lines.length; i += 1) {
     const raw = (lines[i] ?? '').replaceAll('\f', '').trim();
     collectParsedLine(acc, raw, i + 1, pageOfLine(lines, i));
     if (acc.rows.length > MAX_CARD_ROWS) break;
   }
-  const convention = detectCardSignConvention(
-    acc.rows.map((r) => ({ amountCents: r.amountCents, description: r.description })),
-    cardSign,
-  );
+  const convention = cardSign !== 'auto'
+    ? cardSign
+    : (explicitCardSignFromText(reconstructed)
+      ?? detectCardSignConvention(
+        acc.rows.map((r) => ({ amountCents: r.amountCents, description: r.description })),
+        cardSign,
+      ));
   const rows = acc.rows.map((r) => finalizeRow(r, convention));
   return { profile, label: profileLabel(profile), closingDate: acc.closingDate, rows, skipped: acc.skipped, errors: acc.errors };
 }
@@ -279,18 +284,47 @@ function absorbStitchLine(st: StitchState, line: string): void {
  * transaction lines. Complete lines are left unchanged.
  */
 export function stitchFragmentedCardText(text: string): string {
+  const reconstructed = reconstructCardTxnBlocks(text);
   const st: StitchState = { out: [], buf: [] };
-  for (const line of text.split(/\r?\n/)) absorbStitchLine(st, line);
+  for (const line of reconstructed.split(/\r?\n/)) absorbStitchLine(st, line);
   flushStitch(st);
   return st.out.join('\n');
 }
 
+const NON_CARD_MARKERS = [
+  'section 1256', 'form 6781', 'brokerage', 'reimbursement schedule', 'bill of sale',
+  'amortization', 'term loan', 'tax notice', 'cp261', 'payroll summary',
+  'irs', 'loans', ' loan',
+] as const;
+
+function hasAnyMarker(lower: string, markers: readonly string[]): boolean {
+  return markers.some((m) => lower.includes(m));
+}
+
+function looksLikeLoanOrSaleDoc(lower: string): boolean {
+  return hasAnyMarker(lower, NON_CARD_MARKERS) || lower.startsWith('loan');
+}
+
+const CARD_ISSUERS = [
+  'credit card', 'visa', 'mastercard', 'american express', 'amex', 'discover', 'chase ink',
+] as const;
+
+function hasCardIssuer(lower: string): boolean {
+  if (hasAnyMarker(lower, CARD_ISSUERS)) return true;
+  return lower.includes('chase') && lower.includes('ink');
+}
+
+function hasCardStatementMarker(lower: string): boolean {
+  const markers = [
+    'statement', 'billing', 'charge', 'balance', 'closing date', 'opening/closing',
+    'credit limit', 'minimum payment', 'previous balance', 'new balance', 'payments',
+  ];
+  return markers.some((m) => lower.includes(m));
+}
+
 /** True when extracted PDF text looks like a credit-card statement rather than a receipt. */
 export function looksLikeCardStatement(text: string): boolean {
-  const parsed = parseCardStatementText(text);
-  if (parsed.rows.length > 0) return true;
   const lower = text.toLowerCase();
-  const issuer = lower.includes('credit card') || lower.includes('visa') || lower.includes('mastercard') || lower.includes('ink');
-  const body = lower.includes('transaction') || lower.includes('post date') || lower.includes('statement');
-  return issuer && body;
+  if (looksLikeLoanOrSaleDoc(lower)) return false;
+  return hasCardIssuer(lower) && hasCardStatementMarker(lower);
 }

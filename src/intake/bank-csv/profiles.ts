@@ -183,19 +183,25 @@ const SYNONYMS = {
   date: [
     'txn date', 'transaction date', 'trans date', 'trans. date', 'trade date', 'date', 'timestamp',
     'settlement date', 'posted date', 'posting date', 'post date', 'value date', 'booking date',
+    'date sold',
   ],
-  txnDate: ['txn date', 'transaction date', 'trans date', 'trans. date', 'trade date', 'timestamp'],
+  txnDate: ['txn date', 'transaction date', 'trans date', 'trans. date', 'trade date', 'timestamp', 'date sold'],
   postDate: ['posted date', 'posting date', 'post date', 'settlement date'],
   reference: [
-    'transaction id', 'txn id', 'fitid', 'reference id', 'id', 'tx hash', 'transaction hash',
+    'transaction id', 'txn id', 'sale txn id', 'fitid', 'reference id', 'id', 'tx hash', 'transaction hash',
     'reference number', 'reference', 'ref',
   ],
-  description: ['description', 'transaction description', 'payee', 'merchant', 'name', 'memo', 'narrative', 'details'],
-  amount: ['amount', 'transaction amount', 'amt', 'amount (usd)', 'net amount', 'total', 'usd value', 'fiat value'],
+  description: [
+    'description', 'transaction description', 'payee', 'merchant', 'name', 'memo', 'narrative', 'details', 'notes',
+  ],
+  amount: [
+    'amount', 'transaction amount', 'amt', 'amount (usd)', 'net amount', 'total', 'usd value', 'fiat value',
+    'net cash change usd', 'net usd cash change', 'proceeds box 1d', 'net proceeds box 1f',
+  ],
   out: ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'charges'],
   in: ['credit', 'credits', 'credit amount', 'deposit', 'deposits', 'deposit amount', 'money in', 'paid in', 'payments'],
   balance: ['balance', 'running balance', 'running bal.', 'running bal', 'closing balance', 'available balance'],
-  type: ['type', 'transaction type', 'trans type', 'action', 'side'],
+  type: ['type', 'transaction type', 'trans type', 'txn type', 'action', 'side'],
 } as const;
 
 function firstOf(names: readonly string[], options: readonly string[]): string | null {

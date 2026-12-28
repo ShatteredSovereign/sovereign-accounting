@@ -17,6 +17,7 @@ export interface CardLineBits {
   readonly postRaw: string;
   readonly description: string;
   readonly amountRaw: string;
+  readonly issuerRef: string | null;
 }
 
 function isDigit(ch: string): boolean {
@@ -205,23 +206,59 @@ function splitDescriptionAmount(rest: string): { description: string; amountRaw:
   return { description, amountRaw: cr.credit ? `${amountCore} CR` : amountCore };
 }
 
+function isTxnIdChar(ch: string): boolean {
+  return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '-';
+}
+
+function stripDashPrefix(line: string): string {
+  let i = 0;
+  while (i < line.length && (line[i] === '-' || line[i] === '–' || line[i] === '=')) i += 1;
+  return i === 0 ? line : line.slice(i).trim();
+}
+
+function issuerPrefixOk(token: string): boolean {
+  const upper = token.toUpperCase();
+  if (upper.startsWith('VIS-') || upper.startsWith('CIPAY-')) return true;
+  return upper.length >= 6 && upper.startsWith('CI') && upper[2] !== undefined && upper[2] >= '0' && upper[2] <= '9';
+}
+
+/** Reads a leading issuer transaction id such as VIS-0162, CI25-0143, or CIPAY-202511. */
+export function readIssuerTxnId(line: string): { readonly id: string; readonly rest: string } | null {
+  const trimmed = stripDashPrefix(line.trim());
+  if (trimmed === '') return null;
+  let i = 0;
+  while (i < trimmed.length && isTxnIdChar(trimmed[i] ?? '')) i += 1;
+  if (i < 6) return null;
+  const token = trimmed.slice(0, i);
+  if (!token.includes('-') || !issuerPrefixOk(token)) return null;
+  const rest = trimmed.slice(i).trim();
+  if (rest !== '' && readDateToken(rest, 0) === null) return null;
+  return { id: token, rest };
+}
+
 /** Matches one card line into dates, description, and amount, or null. */
 export function matchCardLine(line: string): CardLineBits | null {
-  const first = takeDate(line, 0);
+  const lead = readIssuerTxnId(line);
+  const body = lead === null ? stripDashPrefix(line.trim()) : lead.rest;
+  if (body === '') return null;
+  const first = takeDate(body, 0);
   if (first === null) return null;
-  const second = takeDate(line, first.next);
+  const second = takeDate(body, first.next);
   const restStart = second === null ? first.next : second.next;
-  const split = splitDescriptionAmount(line.slice(restStart));
+  const split = splitDescriptionAmount(body.slice(restStart));
   if (split === null) return null;
   return {
     txnRaw: first.value,
     postRaw: second === null ? first.value : second.value,
     description: split.description,
     amountRaw: split.amountRaw,
+    issuerRef: lead?.id ?? null,
   };
 }
 
-/** True when a line starts with a date token and therefore looks like a transaction. */
+/** True when a line starts with a date token or issuer id and therefore looks like a transaction. */
 export function looksLikeCardTxn(line: string): boolean {
-  return readDateToken(line, 0) !== null;
+  const lead = readIssuerTxnId(line);
+  if (lead !== null) return lead.rest === '' || readDateToken(lead.rest, 0) !== null;
+  return readDateToken(stripDashPrefix(line.trim()), 0) !== null;
 }

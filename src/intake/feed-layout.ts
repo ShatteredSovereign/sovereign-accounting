@@ -11,37 +11,63 @@ export interface FeedMemoSpec {
   readonly columns: readonly string[];
 }
 
-const BROKERAGE_MARKERS = ['symbol', 'quantity', 'qty', 'price', 'action', 'side'] as const;
-const CRYPTO_MARKERS = ['tx hash', 'transaction hash', 'token', 'usd value', 'fiat value', 'fee usd'] as const;
+const BROKERAGE_MARKERS = [
+  'symbol', 'quantity', 'qty', 'price', 'price usd', 'action', 'side',
+] as const;
+const CRYPTO_MARKERS = [
+  'tx hash', 'transaction hash', 'token', 'usd value', 'fiat value', 'fee usd',
+  'net usd cash change', 'digital asset', 'spot price usd',
+] as const;
 const MEMO_COLUMNS = [
-  'action', 'side', 'type', 'symbol', 'asset', 'token', 'quantity', 'qty', 'price',
+  'action', 'side', 'type', 'txn type', 'symbol', 'asset', 'digital asset', 'token',
+  'quantity', 'qty', 'units sold', 'price', 'price usd', 'spot price usd',
   'tx hash', 'transaction hash', 'fee usd', 'usd value', 'fiat value',
+  'notes', 'cost basis box 1e', 'cost basis box 1g', 'wash sale disallowed box 1g',
+  'date acquired', 'term', 'holding period',
+] as const;
+const CRYPTO_CASH_COLUMNS = [
+  'net usd cash change', 'usd value', 'fiat value', 'amount', 'net amount', 'total',
+  'net proceeds box 1f',
+] as const;
+const BROKERAGE_CASH_COLUMNS = [
+  'net cash change usd', 'amount', 'net amount', 'total', 'usd value', 'fiat value',
+  'proceeds box 1d',
 ] as const;
 
 function hasAny(names: readonly string[], markers: readonly string[]): boolean {
   return markers.some((m) => names.includes(m));
 }
 
-/** True when headers look like a brokerage trade, dividend, or cash export. */
+function looksLike1099BHeaders(names: readonly string[]): boolean {
+  return names.includes('sale txn id') && names.includes('date sold') && names.includes('proceeds box 1d');
+}
+
+function looksLike1099DaHeaders(names: readonly string[]): boolean {
+  return names.includes('sale txn id') && names.includes('date sold') && names.includes('net proceeds box 1f');
+}
+
+/** True when headers look like a brokerage trade, dividend, cash export, or 1099-B. */
 export function looksLikeBrokerageHeaders(names: readonly string[]): boolean {
+  if (looksLike1099BHeaders(names)) return true;
   const trade = names.includes('trade date') || names.includes('symbol') || names.includes('asset');
   return trade && hasAny(names, BROKERAGE_MARKERS);
 }
 
-/** True when headers look like an on-chain or crypto cash export. */
+/** True when headers look like an on-chain, crypto cash, or 1099-DA export. */
 export function looksLikeCryptoHeaders(names: readonly string[]): boolean {
+  if (looksLike1099DaHeaders(names)) return true;
   return hasAny(names, CRYPTO_MARKERS) || (names.includes('timestamp') && (names.includes('asset') || names.includes('token')));
+}
+
+function firstPresent(names: readonly string[], options: readonly string[]): string | null {
+  return options.find((c) => names.includes(c)) ?? null;
 }
 
 /** Preferred cash-amount column for a brokerage or crypto header row. */
 export function feedAmountColumn(names: readonly string[]): string | null {
-  if (looksLikeCryptoHeaders(names)) {
-    return ['usd value', 'fiat value', 'amount', 'net amount', 'total'].find((c) => names.includes(c)) ?? null;
-  }
-  if (looksLikeBrokerageHeaders(names)) {
-    return ['amount', 'net amount', 'total', 'usd value', 'fiat value'].find((c) => names.includes(c)) ?? null;
-  }
-  return null;
+  if (looksLikeCryptoHeaders(names)) return firstPresent(names, CRYPTO_CASH_COLUMNS);
+  if (looksLikeBrokerageHeaders(names)) return firstPresent(names, BROKERAGE_CASH_COLUMNS);
+  return firstPresent(names, ['net cash change usd', 'net usd cash change']);
 }
 
 /** Memo columns present on a brokerage or crypto header, or null for a bank CSV. */

@@ -22,14 +22,20 @@ function pushStringIds(value: unknown, out: string[]): void {
   }
 }
 
-function idsFromChecks(checks: Json): string[] {
-  if (checks === null || typeof checks !== 'object' || Array.isArray(checks)) return [];
-  const rec = checks as { readonly transactionIds?: unknown; readonly contentHashes?: unknown; readonly dedupeKeys?: unknown };
-  const out: string[] = [];
-  pushStringIds(rec.transactionIds, out);
-  pushStringIds(rec.contentHashes, out);
-  pushStringIds(rec.dedupeKeys, out);
-  return out;
+function idsFromChecks(checks: Json): { readonly ids: string[]; readonly bankAccount: string | null } {
+  if (checks === null || typeof checks !== 'object' || Array.isArray(checks)) return { ids: [], bankAccount: null };
+  const rec = checks as {
+    readonly transactionIds?: unknown;
+    readonly contentHashes?: unknown;
+    readonly dedupeKeys?: unknown;
+    readonly bankAccount?: unknown;
+  };
+  const ids: string[] = [];
+  pushStringIds(rec.transactionIds, ids);
+  pushStringIds(rec.contentHashes, ids);
+  pushStringIds(rec.dedupeKeys, ids);
+  const bankAccount = typeof rec.bankAccount === 'string' && rec.bankAccount.trim() !== '' ? rec.bankAccount.trim() : null;
+  return { ids, bankAccount };
 }
 
 /** True when the row carries a non-empty issuer transaction id. */
@@ -45,11 +51,19 @@ function externalKey(row: DedupableRow): string {
   return row.transactionId;
 }
 
+function extractionMatchesAccount(recorded: string | null, account: string | undefined): boolean {
+  if (account === undefined || account === '') return true;
+  if (recorded === null) return true;
+  return recorded === account;
+}
+
 /** Transaction ids and content hashes already recorded on prior extractions. */
-export function seenStatementIds(books: Books): Set<string> {
+export function seenStatementIds(books: Books, bankAccount?: string): Set<string> {
   const seen = new Set<string>();
   for (const extraction of books.extractions()) {
-    for (const id of idsFromChecks(extraction.checks)) seen.add(id);
+    const found = idsFromChecks(extraction.checks);
+    if (!extractionMatchesAccount(found.bankAccount, bankAccount)) continue;
+    for (const id of found.ids) seen.add(id);
   }
   return seen;
 }

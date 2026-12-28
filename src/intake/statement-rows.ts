@@ -161,8 +161,9 @@ export function prepareStatementRows(
   books: Books,
   rows: readonly IntakeStatementRow[],
   taxYear: number | undefined,
+  bankAccount?: string,
 ): PreparedRows {
-  const seen = seenStatementIds(books);
+  const seen = seenStatementIds(books, bankAccount);
   const deduped = dedupeStatementRows(rows, seen);
   const notes: string[] = [];
   if (deduped.duplicates.length > 0) {

@@ -14,7 +14,7 @@ This is what `sa intake` does today (phase P1, first slice), how it reads a bank
 
 Each file is one transaction: it is recorded with all of its proposals, or not at all. One bad file in a folder does not stop the others.
 
-Credit-card statement PDFs (Chase Ink, Umpqua Visa, and similar two-date layouts) are read offline: the built-in PDF text extractor runs first, then local `pdftotext` if it is installed. Each line keeps `txn_date` and `post_date`, gets a deterministic `transaction_id`, and is proposed like a CSV row. Overlapping monthly or multi-year files are deduplicated by `transaction_id` (or a content hash when the issuer printed none). `--tax-year YYYY` proposes only rows whose `txn_date` falls in that year and lists prior-year cutoff items, including prior-year checks that clear after 1 January. Receipt PDFs and images are still stored and citable; receipt OCR is a later slice.
+Credit-card statement PDFs (Chase Ink, Umpqua Visa, and similar two-date layouts) are read offline: the built-in PDF text extractor runs first, then local `pdftotext` if it is installed. Multi-line and blank-line-separated `TXN_ID` / date / description / amount blocks are stitched back into rows. Each line keeps `txn_date` and `post_date`, gets a deterministic `transaction_id` from the issuer id when one is printed, and is proposed like a CSV row. An explicit sign-convention line (Umpqua: negative = purchase; Chase-style: positive = charge) is honoured. Overlapping monthly or multi-year files are deduplicated by `(account, transaction_id)` (or a content hash when the issuer printed none); two rows with different issuer ids are never collapsed because the merchant and date look alike. `--tax-year YYYY` proposes only rows whose `txn_date` falls in that year and lists prior-year cutoff items, including prior-year checks that clear after 1 January. Receipt PDFs and images are still stored and citable; receipt OCR is a later slice. A PDF is treated as a card statement only when it names a card issuer or network and a statement, billing, charge, or balance marker, and it is not a Section 1256/brokerage statement, loan or amortization schedule, bill of sale, reimbursement schedule, payroll summary, or IRS/tax notice.
 
 ## Turning a bank row into a proposed entry
 
@@ -41,7 +41,8 @@ The entry's date is the transaction date when the file has one, otherwise the po
 | `capital-one-card` | Transaction Date, Posted Date, Card No., Description, Category, Debit, Credit | Posted Date | Debit = out, Credit = in |
 | `capital-one-360` | Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance | M/D/YY | unsigned, with Debit / Credit type |
 | `generic` | any header with a date column and an amount column, or money-out and money-in columns | inferred | signed, or out / in |
-| brokerage / crypto | `trade_date` or `timestamp`, plus symbol/action/quantity or tx hash/asset/`usd_value` | inferred | cash `amount`, `net_amount`, `total`, `usd_value`, or `fiat_value` |
+| brokerage / crypto | `trade_date` or `timestamp`, plus symbol/action/quantity or tx hash/asset/`usd_value` | inferred | cash `amount`, `net_amount`, `total`, `usd_value`, `fiat_value`, `net_cash_change_usd`, or `net_usd_cash_change` |
+| 1099-B / 1099-DA | `sale_txn_id` and `date_sold`, plus `proceeds_box_1d` or `net_proceeds_box_1f` | `date_sold` | proceeds as cash in |
 
 The named layouts are modelled on the column headers these banks' exports are publicly documented or commonly reported to use. **They were built and tested against synthetic look-alike files, not real statements**, and banks change their exports without notice. When no named layout matches, the generic profile picks columns by common header names and every guess it made is printed and stored with the extraction. Force a layout with `--profile`.
 
@@ -59,7 +60,7 @@ A whole file is refused (stored, but not read) when it is not text (NUL bytes), 
 
 - Totals in and out, and the date range.
 - **Running balance**: when there is a balance column, every row must move it by exactly its amount, read oldest-first or newest-first. Breaks are listed by line.
-- **Possible duplicates**: rows with the same date, amount and description are flagged, not dropped. Two coffees on one day are real. Cross-file overlap skips a repeated external id (`transaction_id`, `txn_id`, `fitid`, `id`, `reference_id`); two rows with different ids stay even when date, merchant, and amount match. Without an external id, overlap uses a content hash plus occurrence index.
+- **Possible duplicates**: rows with the same date, amount and description are flagged, not dropped. Two coffees on one day are real. Cross-file overlap skips a repeated external id (`transaction_id`, `txn_id`, `sale_txn_id`, `fitid`, `id`, `reference_id`) on the same bank or card account; two rows with different ids stay even when date, merchant, and amount match. Without an external id, overlap uses a content hash plus occurrence index.
 - **Formula-looking text**: cells starting with `=`, `+`, `-` or `@` (other than plain numbers) are kept as plain text and flagged.
 - Skipped lines (blank, summary, balance-only, zero amount) are listed with the reason.
 
