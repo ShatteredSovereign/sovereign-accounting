@@ -1,7 +1,7 @@
 # sovereign-accounting
 
 [![CI](https://github.com/ShatteredSovereign/sovereign-accounting/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-accounting/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: Source-Available](https://img.shields.io/badge/license-Source--Available-blue.svg)](LICENSE)
 [![Node 24+](https://img.shields.io/badge/node-24%2B-339933.svg)](https://nodejs.org/)
 [![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](package.json)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#limits)
@@ -30,7 +30,7 @@ This repository is the open-source core of a desktop-first accounting module. AI
 
 - **Local-first.** Your books are one SQLite file and a `sources/` folder on your own disk. No account, no server, no telemetry. Back up those two things together and you have everything.
 - **Double-entry.** Every entry is in whole cents and must balance to the cent. A mistake is fixed with a reversing entry, never an edit, so the history stays readable and checkable.
-- **Zero SaaS.** MIT licensed, no hosted product, no subscription, zero runtime dependencies (just Node's built-in `node:sqlite` and `node:crypto`). Agents can draft and cite. They cannot sign. A person does that, in a terminal.
+- **Zero SaaS.** Source-available (Infinite Systems Commercial License), no hosted product, no subscription, zero runtime dependencies (just Node's built-in `node:sqlite` and `node:crypto`). Agents can draft and cite. They cannot sign. A person does that, in a terminal.
 
 ## What works today (P0)
 
@@ -350,7 +350,9 @@ Versioned cross-language JSON conformance vectors live in [`conformance/`](confo
 
 ## License
 
-MIT. Copyright (c) 2026 Tyler Tolbert.
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).
 
 ## More from Tyler
 
