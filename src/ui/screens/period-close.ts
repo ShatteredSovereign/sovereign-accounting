@@ -8,6 +8,7 @@ import { formatMoney } from '../../core/money.ts';
 import { buildPeriodCloseReview, type PeriodCloseReview } from '../../workpapers/period-close-review.ts';
 import { activeSeatFromSession } from '../api-acl.ts';
 import { escapeHtml, renderBadge, renderBanner, renderCard } from '../design-system/index.ts';
+import { httpErrorMessage } from '../security.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 
 function moneyCell(cents: string): string {
@@ -102,10 +103,9 @@ function firstHumanHandle(books: Books): string {
   return books.actors().find((actor) => actor.kind === 'human')?.handle ?? 'owner';
 }
 
-function reviewInput(session: UiWorkspaceSession, throughDate?: string): { taxYear: number; throughDate?: string } {
-  const taxYear = session.contextBus.getState().taxYear;
-  if (throughDate === undefined || throughDate.trim() === '') return { taxYear };
-  return { taxYear, throughDate };
+function reviewInput(throughDate?: string): { throughDate?: string } {
+  if (throughDate === undefined || throughDate.trim() === '') return {};
+  return { throughDate };
 }
 
 function statusLineFor(review: PeriodCloseReview): string {
@@ -193,9 +193,9 @@ export function renderPeriodCloseScreen(
   throughDate?: string,
 ): string {
   try {
-    return renderPeriodCloseBody(session, books, buildPeriodCloseReview(books, reviewInput(session, throughDate)));
+    return renderPeriodCloseBody(session, books, buildPeriodCloseReview(books, reviewInput(throughDate)));
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = httpErrorMessage(err, 'Period close review failed');
     return `<div data-testid="period-close-screen"><h1 class="sov-h1">Period Close</h1>${renderBanner({ tone: 'danger', message })}</div>`;
   }
 }

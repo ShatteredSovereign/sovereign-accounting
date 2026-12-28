@@ -159,14 +159,17 @@ describe('Period Close adversarial guards', () => {
       assert.equal(csv.status, 200);
       assert.doesNotMatch(csv.body, /(^|,)=1\+1/m);
 
+      const payload = '<SCRIPT>alert(1)</SCRIPT>';
       const xss = await rawHttp({
         port: srv.port,
-        path: '/period-close?through=not-a-date',
+        path: `/period-close?through=${encodeURIComponent(payload)}`,
         headers: { Host: `127.0.0.1:${String(srv.port)}` },
       });
       assert.equal(xss.status, 200);
       assert.match(xss.body, /look like|calendar date|throughDate/);
-      assert.doesNotMatch(xss.body, /<script>/);
+      assert.doesNotMatch(xss.body, /<script>alert\(1\)<\/script>/i);
+      assert.equal(xss.body.includes(payload), false);
+      assert.doesNotMatch(xss.body, /<SCRIPT>alert\(1\)<\/SCRIPT>/);
     } finally {
       await srv.close();
     }

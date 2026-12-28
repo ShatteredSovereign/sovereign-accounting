@@ -195,9 +195,14 @@ export function buildPeriodCloseReview(
   const selectedThrough = input.throughDate === undefined || input.throughDate.trim() === ''
     ? defaultThroughDate(dates, asOfDate)
     : isoDate(input.throughDate, 'throughDate');
-  const taxYear = assertTaxYear(input.taxYear ?? Number(selectedThrough.slice(0, 4)));
+  if (input.taxYear !== undefined) assertTaxYear(input.taxYear);
+  const taxYear = assertTaxYear(Number(selectedThrough.slice(0, 4)));
   const lock = books.periodLock();
-  const scan = runForensicScan(books, { taxYear });
+  const scan = runForensicScan(books, {
+    taxYear,
+    fromDate: `${selectedThrough.slice(0, 4)}-01-01`,
+    asOfDate: selectedThrough,
+  });
   const forensicFindings = forensicItems(scan.findings);
   const rounding = roundingItems(scan.rounding);
   const blockers = collectBlockers(selectedThrough, exceptions, forensicFindings, rounding);

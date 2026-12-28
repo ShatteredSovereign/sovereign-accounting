@@ -42,7 +42,8 @@ function seatIdFromPayload(raw: string): string | null {
   try {
     parsed = JSON.parse(raw) as { seatId?: unknown };
   } catch (err) {
-    fail('SCHEMA', `period lock journal payload is not JSON: ${err instanceof Error ? err.message : String(err)}`);
+    const detail = err instanceof Error ? err.message : 'payload is not JSON';
+    fail('SCHEMA', `period lock journal payload is not JSON: ${detail}`);
   }
   return typeof parsed.seatId === 'string' && parsed.seatId.trim() !== '' ? parsed.seatId.trim() : null;
 }

@@ -5,7 +5,7 @@
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { fail } from '../core/errors.ts';
+import { fail, SaError } from '../core/errors.ts';
 
 /** Strict CSP and hardening headers applied to every `sa ui` HTTP response. */
 export const UI_SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -24,6 +24,40 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_FORBIDDEN = 403;
 const HTTP_TOO_LARGE = 413;
 const MUTATING_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
+const STACK_FRAME = /(?:^|[\r\n])\s*at\s+\S/;
+
+/** Generic JSON error text sent when a failure is not a client-safe SaError. */
+export const GENERIC_HTTP_ERROR = 'Request failed';
+
+/**
+ * Client-safe HTTP error text. SaError messages are written for people.
+ * Unexpected throws become a generic body so stacks never leave the server.
+ */
+export function httpErrorMessage(err: unknown, generic = GENERIC_HTTP_ERROR): string {
+  if (!(err instanceof SaError)) return generic;
+  const first = err.message.split('\n')[0];
+  if (first === undefined || first === '' || STACK_FRAME.test(first)) return generic;
+  return first;
+}
+
+/** Unexpected throws should be logged server-side; SaError refusals stay client-facing. */
+export function shouldLogServerError(err: unknown): boolean {
+  return !(err instanceof SaError);
+}
+
+function errorTextOf(payload: unknown): string | null {
+  if (typeof payload !== 'object' || payload === null || !('error' in payload)) return null;
+  const value = (payload as { readonly error: unknown }).error;
+  return typeof value === 'string' ? value : null;
+}
+
+function clientJsonText(payload: unknown): string {
+  const errorText = errorTextOf(payload);
+  if (errorText !== null && STACK_FRAME.test(errorText)) {
+    return JSON.stringify({ error: GENERIC_HTTP_ERROR });
+  }
+  return JSON.stringify(payload);
+}
 
 /** Parsed JSON body result returned by readJsonBody. */
 export type JsonBodyResult =
@@ -66,7 +100,7 @@ export function isValidCsrfToken(provided: string | undefined, expected: string)
 
 /** Applies UI_SECURITY_HEADERS and sends a JSON payload with the given HTTP status. */
 export function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  const body = JSON.stringify(payload);
+  const body = clientJsonText(payload);
   res.writeHead(status, { ...UI_SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' });
   res.end(body);
 }

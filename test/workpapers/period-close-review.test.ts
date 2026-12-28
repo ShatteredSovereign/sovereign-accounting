@@ -40,6 +40,31 @@ describe('period close review', () => {
     books.close();
   });
 
+  it('scopes forensic findings to the selected through-date rather than a later tax year', () => {
+    const { books, src } = smallBooks();
+    postVia(books, {
+      date: '2025-01-02',
+      memo: 'Customer deposit',
+      lines: [{ account: '1000', amountCents: 500_000n }, { account: '4000', amountCents: -500_000n }],
+      cites: [{ source: src }],
+    });
+    postVia(books, rentDraft(src, 10_000n, '2025-01-03'));
+    postVia(books, {
+      date: '2026-05-01',
+      memo: 'Overdraft rent',
+      lines: [{ account: '6100', amountCents: 2_000_000n }, { account: '1000', amountCents: -2_000_000n }],
+      cites: [{ source: src }],
+    });
+    const prior = buildPeriodCloseReview(books, { throughDate: '2025-12-31', taxYear: 2026 });
+    assert.equal(prior.forensicFindings.some((finding) => finding.kind === 'negative_cash'), false);
+    assert.equal(prior.forensicFindings.some((finding) => finding.summary.includes('2026')), false);
+    const midYear = buildPeriodCloseReview(books, { throughDate: '2026-01-31' });
+    assert.equal(midYear.forensicFindings.some((finding) => finding.kind === 'negative_cash'), false);
+    const current = buildPeriodCloseReview(books, { throughDate: '2026-12-31' });
+    assert.ok(current.forensicFindings.some((finding) => finding.kind === 'negative_cash'));
+    books.close();
+  });
+
   it('fails closed on a bad through-date or tax year', () => {
     const { books } = smallBooks();
     assert.throws(() => buildPeriodCloseReview(books, { throughDate: '2025-13-01' }), /calendar date|look like/);

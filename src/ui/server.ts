@@ -6,14 +6,16 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { handleCoreApiRoute } from './api.ts';
-import { createUiDebugLogger, type UiDebugLogger } from './debug-log.ts';
+import { createUiDebugLogger, logUiServerError, type UiDebugLogger } from './debug-log.ts';
 import { buildDesignSystemCss, renderSovereignEmblemSvg } from './design-system/index.ts';
 import {
   assertLoopbackBindHost,
   enforceRequestSecurity,
   generateCsrfToken,
+  httpErrorMessage,
   sendJson,
   sendText,
+  shouldLogServerError,
 } from './security.ts';
 import { proxySiblingHttpRequest } from '../modules/index.ts';
 import { parsePopoutParams } from '../workspace/index.ts';
@@ -164,8 +166,8 @@ async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: R
 
 function handleIncoming(req: IncomingMessage, res: ServerResponse, ctx: RequestContext): void {
   void dispatchRequest(req, res, ctx).catch((err: unknown) => {
-    const message = err instanceof Error ? err.message : String(err);
-    if (!res.headersSent) sendJson(res, HTTP_BAD_REQUEST, { error: message });
+    if (shouldLogServerError(err)) logUiServerError(ctx.debugLogger, err);
+    if (!res.headersSent) sendJson(res, HTTP_BAD_REQUEST, { error: httpErrorMessage(err) });
   });
 }
 
