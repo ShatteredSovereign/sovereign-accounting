@@ -2,6 +2,7 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- README public copy now names version 0.2.0, drops the stale unpublished-on-npm and pre-alpha/0.0.0 claims, points production updates at the Sovereign Suite desktop installer, and places the export and prior-year lock sections before License.
 - In-app Bug Report and Feature Request now POST only the live support allowlist (`kind`, `title`, `description`, `appVersion`, `platform`, `buildHash`, `contactEmail`). Nested `diagnostics`, `replyEmail`, and `telemetrySent` are not sent, because the support endpoint rejects unknown fields.
 - Settings and License Check for Updates now report the real installed version and installer tag, query the Infinite Systems update endpoint (GitHub `installer-v*` releases as fallback), and can download a SHA-256-verified installer. Feedback can be sent to support after local redaction. Windows installer upgrades keep `setup.json`, `data/`, and `license-activation.json` and write `installer-version.json`.
 - The workspace shell is locked to the viewport: the top bar and bottom disclaimer stay pinned, the sidebar scrolls on its own, and only the main pane scrolls long pages such as `/ingestion` and `/reports`. License & Billing links keep a visible gap, ingestion table headers stay sticky with an opaque background, and the ingestion status line reports the indexed document total, last-scan skips, and years found on indexed rows.
