@@ -125,22 +125,50 @@ function failedDelivery(preview: FeedbackPreviewResult, error: string): Feedback
   };
 }
 
+/** Top-level keys accepted by POST https://infinitesystems.org/api/feedback. Unknown keys are rejected. */
+export const FEEDBACK_PAYLOAD_KEYS = ['kind', 'title', 'description', 'appVersion', 'platform', 'buildHash', 'contactEmail'] as const;
+
+const FEEDBACK_KINDS = new Set(['bug', 'feature', 'general']);
+const APP_VERSION_MAX = 40;
+const PLATFORM_MAX = 80;
+const BUILD_HASH_MAX = 128;
+const TITLE_MAX = 200;
+const DESCRIPTION_MAX = 8000;
+
+function clip(value: string, max: number): string {
+  return value.length <= max ? value : value.slice(0, max);
+}
+
+function optionalField(key: string, value: string, max: number): Record<string, string> {
+  const clipped = clip(value.trim(), max);
+  return clipped === '' ? {} : { [key]: clipped };
+}
+
+function feedbackKind(kind: string): string {
+  return FEEDBACK_KINDS.has(kind) ? kind : 'general';
+}
+
+function platformField(options: FeedbackDeliveryOptions): string {
+  const platform = (options.platform ?? 'unknown').trim() || 'unknown';
+  const nodeVersion = (options.nodeVersion ?? '').trim();
+  if (nodeVersion === '' || nodeVersion === 'unknown') return clip(platform, PLATFORM_MAX);
+  return clip(`${platform}; node ${nodeVersion}`, PLATFORM_MAX);
+}
+
 function buildPayload(preview: FeedbackPreviewResult, input: FeedbackSubmitInput, options: FeedbackDeliveryOptions): Record<string, unknown> {
   const env = options.env ?? {};
   const installed = readInstalledRelease({ env });
   const email = replyEmail(input.replyEmail ?? '');
+  const title = clip(preview.redactedTitle, TITLE_MAX);
+  const description = clip(preview.redactedDescription === '' ? title || 'No description provided.' : preview.redactedDescription, DESCRIPTION_MAX);
   return {
-    kind: preview.kind,
-    title: preview.redactedTitle,
-    description: preview.redactedDescription,
-    ...(email === undefined ? {} : { replyEmail: email }),
-    diagnostics: {
-      appVersion: installed.version,
-      installerTag: installed.tag,
-      platform: options.platform ?? 'unknown',
-      nodeVersion: options.nodeVersion ?? 'unknown',
-    },
-    telemetrySent: false,
+    kind: feedbackKind(preview.kind),
+    title: title === '' ? 'Sovereign Accounting feedback' : title,
+    description,
+    ...optionalField('appVersion', installed.version, APP_VERSION_MAX),
+    ...optionalField('platform', platformField(options), PLATFORM_MAX),
+    ...optionalField('buildHash', installed.tag, BUILD_HASH_MAX),
+    ...(email === undefined ? {} : { contactEmail: email }),
   };
 }
 
@@ -162,7 +190,7 @@ function deliveredOk(status: number): boolean {
 }
 
 /**
- * Redacts title and description, attaches non-PII diagnostics, and POSTs to the support endpoint.
+ * Redacts title and description, and POSTs only the live support endpoint allowlisted fields.
  */
 export async function submitFeedback(
   input: FeedbackSubmitInput,

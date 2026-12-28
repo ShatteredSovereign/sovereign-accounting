@@ -448,15 +448,74 @@ describe('feedback preview and submit', () => {
       }
       assert.ok(received);
       assert.equal(String(received['title']).includes('/home/alice'), false);
-      const diagnostics = received['diagnostics'] as { appVersion: string; platform: string; nodeVersion: string };
-      assert.notEqual(diagnostics.appVersion, '0.0.0');
-      assert.equal(typeof diagnostics.platform, 'string');
-      assert.equal(typeof diagnostics.nodeVersion, 'string');
+      const allowed = new Set(['kind', 'title', 'description', 'appVersion', 'platform', 'buildHash', 'contactEmail']);
+      for (const key of Object.keys(received)) {
+        assert.equal(allowed.has(key), true, `unexpected feedback payload key: ${key}`);
+      }
+      assert.equal(Object.hasOwn(received, 'diagnostics'), false);
+      assert.equal(Object.hasOwn(received, 'replyEmail'), false);
+      assert.equal(Object.hasOwn(received, 'telemetrySent'), false);
+      assert.equal(received['contactEmail'], 'buyer@example.com');
+      assert.equal(received['kind'], 'bug');
+      assert.notEqual(received['appVersion'], '0.0.0');
+      assert.equal(typeof received['appVersion'], 'string');
+      assert.equal(typeof received['platform'], 'string');
+      assert.equal(typeof received['buildHash'], 'string');
     } finally {
       await server.close();
     }
   });
 
+
+  it('sends only the live support allowlist and maps replyEmail to contactEmail', async () => {
+    let received: Record<string, unknown> | null = null;
+    const server = await listen((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
+      req.on('end', () => {
+        received = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ticketId: 'ISYS-FB-ALLOW01' }));
+      });
+    });
+    try {
+      const result = await submitFeedback(
+        { kind: 'feature', title: 'Allowlist check', description: 'Payload keys', replyEmail: 'cpa@example.com' },
+        {
+          env: { SOVEREIGN_FEEDBACK_URL: `${server.url}/feedback` },
+          platform: 'linux',
+          nodeVersion: 'v24.24.0',
+        },
+      );
+      assert.equal(result.delivered, true);
+      assert.ok(received);
+      const allowed = ['kind', 'title', 'description', 'appVersion', 'platform', 'buildHash', 'contactEmail'];
+      const keys = Object.keys(received).sort();
+      for (const key of keys) {
+        assert.equal(allowed.includes(key), true, `unexpected feedback payload key: ${key}`);
+      }
+      assert.equal(keys.includes('diagnostics'), false);
+      assert.equal(keys.includes('replyEmail'), false);
+      assert.equal(received['contactEmail'], 'cpa@example.com');
+      assert.equal(received['kind'], 'feature');
+      assert.match(String(received['platform']), /linux/);
+
+      received = null;
+      const invalid = await submitFeedback(
+        { kind: 'bug', title: 'No reply address', description: 'Details', replyEmail: 'not-an-email' },
+        { env: { SOVEREIGN_FEEDBACK_URL: `${server.url}/feedback` } },
+      );
+      assert.equal(invalid.delivered, true);
+      assert.ok(received);
+      assert.equal(Object.hasOwn(received, 'contactEmail'), false);
+      assert.equal(Object.hasOwn(received, 'replyEmail'), false);
+      assert.equal(Object.hasOwn(received, 'diagnostics'), false);
+    } finally {
+      await server.close();
+    }
+  });
   it('returns a mailto fallback when the support endpoint is down', async () => {
     const result = await submitFeedback(
       { kind: 'feature', title: 'Need CSV export', description: 'Please add it' },
