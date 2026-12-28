@@ -44,6 +44,9 @@ function buildUiServerOptions(opts: Ctx['opts']): Parameters<typeof startSaUiSer
     ...(booksOpt === undefined ? {} : { booksPath: resolve(booksOpt) }),
     ...(debugLogPath === undefined ? {} : { debugLogPath }),
     licensePublicKey: cliLicensePublicKey(publicKeyFile),
+    env: process.env,
+    platform: process.platform,
+    nodeVersion: process.version,
   };
 }
 

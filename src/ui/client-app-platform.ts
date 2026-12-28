@@ -6,6 +6,7 @@
 
 import { JS_PART_BUYER } from './client-app-buyer.ts';
 import { JS_PART_MFA } from './client-app-mfa.ts';
+import { JS_PART_UPDATES } from './client-app-updates.ts';
 
 export const JS_PART_PLATFORM = [
   "  function valById(id) { var el = document.getElementById(id); return el ? (el.value || '') : ''; }",
@@ -85,10 +86,6 @@ export const JS_PART_PLATFORM = [
   "        appendChatTurn(chatPrompt, reply, r.ok ? (r.data.helpHref || '') : '');",
   "        setTextById('sov-ai-chat-output', r.ok ? '' : reply);",
   "      });",
-  "    } else if (act === 'check-updates') {",
-  "      postJson('/api/updates/check', {}).then(function (r) {",
-  "        setTextById('sov-update-status', r.ok ? ('Status: ' + (r.data.status || 'checked')) : (r.data.error || 'Update check failed'));",
-  "      });",
   "    } else if (act === 'import-gl-batch') {",
   "      var rawGl = valById('sov-gl-batch-json').trim();",
   "      if (!rawGl) { setTextById('sov-gl-batch-status', 'Paste a GL batch JSON payload first.'); return; }",
@@ -116,10 +113,6 @@ export const JS_PART_PLATFORM = [
   "        if (openNow) byokBox.classList.add('sov-byok-open'); else byokBox.classList.remove('sov-byok-open');",
   "        btn.setAttribute('aria-expanded', openNow ? 'true' : 'false');",
   "      }",
-  "    } else if (act === 'preview-feedback') {",
-  "      postJson('/api/feedback/preview', { kind: valById('sov-feedback-kind'), title: valById('sov-feedback-title') }).then(function (r) {",
-  "        setTextById('sov-feedback-status', r.ok ? ('Redacted: ' + r.data.redactedTitle + ' (zero telemetry sent)') : (r.data.error || 'Error'));",
-  "      });",
   "    }",
   "  });",
   "  function chatHistoryEl() { return document.getElementById('sov-ai-chat-history'); }",
@@ -291,4 +284,4 @@ export const JS_PART_PLATFORM = [
   "      if (sendBtn) sendBtn.click();",
   "    }",
   "  });",
-].join('\n') + '\n' + JS_PART_BUYER + '\n' + JS_PART_MFA;
+].join('\n') + '\n' + JS_PART_BUYER + '\n' + JS_PART_MFA + '\n' + JS_PART_UPDATES;

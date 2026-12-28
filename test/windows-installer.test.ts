@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -9,6 +10,7 @@ import {
   buildSetupJson,
   validateSetupJson,
 } from '../installer/windows/setup-schema.mjs';
+import { runPostInstall, snapshotUserData } from '../installer/windows/post-install.mjs';
 import {
   DEFAULT_UI_PORT,
   MODULE_LAUNCH_SPECS,
@@ -209,6 +211,78 @@ describe('Windows Sovereign Suite installer sources', () => {
     assert.equal(iss.includes('skipifsilent'), true);
     assert.equal(iss.includes('PrivilegesRequired=lowest'), true);
     assert.equal(iss.includes('DisableStartupPrompt=yes'), true);
+    assert.equal(iss.includes('ExistingSetupPresent'), true);
+    assert.equal(iss.includes('installer-version.json'), true);
+    assert.equal(iss.includes('Excludes:'), true);
+    assert.equal(iss.includes('post-install.mjs'), true);
+    assert.equal(stage.includes('post-install.mjs'), true);
+  });
+
+  it('preserves setup.json, data/, and license-activation.json across a simulated upgrade', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sov-upgrade-'));
+    const localApp = mkdtempSync(join(tmpdir(), 'sov-localapp-'));
+    try {
+      mkdirSync(join(root, 'data', 'sovereign-accounting'), { recursive: true });
+      const setupBody = `${JSON.stringify(buildSetupJson({
+        mode: 'join-firm',
+        sharedFolder: 'D:\\FirmShare',
+        installedAt: '2026-01-01T00:00:00.000Z',
+      }), null, 2)}\n`;
+      writeFileSync(join(root, 'setup.json'), setupBody, 'utf8');
+      writeFileSync(join(localApp, 'setup.json'), setupBody, 'utf8');
+      writeFileSync(join(root, 'license-activation.json'), '{"keep":"root-license"}\n', 'utf8');
+      writeFileSync(join(root, 'data', 'sovereign-accounting', 'license-activation.json'), '{"keep":"data-license"}\n', 'utf8');
+      writeFileSync(join(root, 'data', 'sovereign-accounting', 'books.sqlite'), 'preserve-books', 'utf8');
+      const before = snapshotUserData(root, localApp);
+
+      const first = runPostInstall({
+        installRoot: root,
+        localAppRoot: localApp,
+        tag: 'installer-v0.2.0',
+        version: '0.2.0',
+        mode: 'main-firm',
+        installedAt: '2026-12-28T00:00:00.000Z',
+      });
+      assert.equal(first.setup.wroteSetup, false);
+      const afterUpgrade = snapshotUserData(root, localApp);
+      assert.deepEqual(afterUpgrade, before);
+      const versionDoc = JSON.parse(readFileSync(join(root, 'installer-version.json'), 'utf8')) as { tag: string; version: string };
+      assert.equal(versionDoc.tag, 'installer-v0.2.0');
+      assert.equal(versionDoc.version, '0.2.0');
+
+      const upgraded = runPostInstall({
+        installRoot: root,
+        localAppRoot: localApp,
+        tag: 'installer-v0.2.1',
+        version: '0.2.0',
+        mode: 'main-firm',
+      });
+      assert.equal(upgraded.setup.wroteSetup, false);
+      assert.deepEqual(snapshotUserData(root, localApp), before);
+      const versionAfter = JSON.parse(readFileSync(join(root, 'installer-version.json'), 'utf8')) as { tag: string };
+      assert.equal(versionAfter.tag, 'installer-v0.2.1');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(localApp, { recursive: true, force: true });
+    }
+  });
+
+  it('writes a default setup.json only on a true fresh install', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sov-fresh-'));
+    try {
+      const result = runPostInstall({
+        installRoot: root,
+        tag: 'installer-v0.2.1',
+        version: '0.2.0',
+        mode: 'main-firm',
+        installedAt: '2026-12-28T00:00:00.000Z',
+      });
+      assert.equal(result.setup.wroteSetup, true);
+      const setup = JSON.parse(readFileSync(join(root, 'setup.json'), 'utf8')) as { mode: string };
+      assert.equal(setup.mode, 'main-firm');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('keeps the Windows installer workflow least-privilege except for the publish job', () => {

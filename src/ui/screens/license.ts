@@ -62,7 +62,7 @@ export function renderLicenseScreen(session: UiWorkspaceSession): string {
     renderCard({ title: 'Step 2 & 3 — Paid Checkout Handoff & Offline Ed25519 Activation', bodyHtml: renderCheckoutAndActivationBody() }),
     renderCard({
       title: 'Updates (manual only, zero background phone-home)',
-      bodyHtml: '<p class="sov-metric-sub">Sovereign Accounting never checks for updates in the background.</p><button type="button" class="sov-btn" data-testid="btn-check-updates" data-action="check-updates">Check for Updates</button><div id="sov-update-status" data-testid="update-status" class="sov-metric-sub" role="status"></div>',
+      bodyHtml: '<p class="sov-metric-sub">Sovereign Accounting never checks for updates in the background.</p><div class="sov-row"><button type="button" class="sov-btn" data-testid="btn-check-updates" data-action="check-updates">Check for Updates</button><button type="button" class="sov-btn sov-btn-primary" data-testid="btn-apply-update" data-action="apply-update" hidden>Download &amp; Install Update</button><a class="sov-btn" data-testid="link-download-update" href="#" target="_blank" rel="noopener noreferrer" hidden>Direct download</a></div><div id="sov-update-status" data-testid="update-status" class="sov-metric-sub" role="status"></div>',
     }),
   ].join('');
 }

@@ -40,6 +40,9 @@ export interface SaUiServerOptions {
   readonly debugLogPath?: string;
   readonly byokAdapter?: ByokProviderAdapter;
   readonly licensePublicKey?: string;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly platform?: string;
+  readonly nodeVersion?: string;
 }
 
 /** Running server handle returned by `startSaUiServer`. */
@@ -174,6 +177,12 @@ function closeServer(server: Server): Promise<void> {
   });
 }
 
+function applyRuntime(session: UiWorkspaceSession, options: SaUiServerOptions): void {
+  if (options.env !== undefined) session.runtimeEnv = options.env;
+  if (options.platform !== undefined) session.runtimePlatform = options.platform;
+  if (options.nodeVersion !== undefined) session.runtimeNodeVersion = options.nodeVersion;
+}
+
 /** Start the loopback-only `sa ui` local HTTP server and return its handle. */
 export async function startSaUiServer(options: SaUiServerOptions = {}): Promise<SaUiServerHandle> {
   const host = options.host ?? '127.0.0.1';
@@ -181,6 +190,7 @@ export async function startSaUiServer(options: SaUiServerOptions = {}): Promise<
   const requestedPort = options.port ?? 0;
   const session = createWorkspaceSession(options.dir ?? process.cwd(), options.booksPath, options.dataDir, options.byokAdapter);
   session.licensePublicKey = options.licensePublicKey ?? EMBEDDED_LICENSE_PUBLIC_KEY;
+  applyRuntime(session, options);
   const csrfToken = generateCsrfToken();
   const debugLogger = createUiDebugLogger(options.debugLogPath);
 

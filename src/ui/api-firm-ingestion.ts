@@ -18,6 +18,7 @@ import {
 } from '../firm-server/index.ts';
 import { addWorkpaperMount, loadStorageConfig, readIngestedIndex, runWholeFolderIngestion } from '../ingestion/index.ts';
 import { handleFirmMfaApiRoute } from './api-firm-mfa.ts';
+import { handleUpdatesFeedbackApiRoute } from './api-updates-feedback.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
 
@@ -199,6 +200,7 @@ export async function handleFirmIngestionApiRoute(
   pathname: string,
 ): Promise<boolean> {
   if (await handleFirmMfaApiRoute(session, req, res, pathname)) return true;
+  if (await handleUpdatesFeedbackApiRoute(session, req, res, pathname)) return true;
   const key = `${(req.method ?? 'GET').toUpperCase()} ${pathname}`;
   const handler = FIRM_INGESTION_ROUTES.get(key);
   if (handler === undefined) return false;

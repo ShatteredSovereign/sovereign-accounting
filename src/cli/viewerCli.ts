@@ -49,6 +49,9 @@ export async function viewCommand(c: Ctx, stopSignal?: AbortSignal): Promise<num
     dir: dirname(c.books.path),
     booksPath: c.books.path,
     licensePublicKey: cliLicensePublicKey(opt(c, 'public-key-file')),
+    env: process.env,
+    platform: process.platform,
+    nodeVersion: process.version,
   });
   c.io.out(`Interactive workspace listening on ${handle.url}`);
   await waitForStop(handle, stopSignal);
