@@ -84,6 +84,7 @@ Copy-Item (Join-Path $PSScriptRoot 'SovereignSuite.vbs') (Join-Path $StageDir 'S
 Copy-Item (Join-Path $PSScriptRoot 'suite-launcher.mjs') (Join-Path $StageDir 'suite-launcher.mjs') -Force
 Copy-Item (Join-Path $PSScriptRoot 'desktop-window.mjs') (Join-Path $StageDir 'desktop-window.mjs') -Force
 Copy-Item (Join-Path $PSScriptRoot 'setup-schema.mjs') (Join-Path $StageDir 'setup-schema.mjs') -Force
+Copy-Item (Join-Path $PSScriptRoot 'post-install.mjs') (Join-Path $StageDir 'post-install.mjs') -Force
 Copy-Item (Join-Path $PSScriptRoot 'START-HERE.txt') (Join-Path $StageDir 'START-HERE.txt') -Force
 Copy-Item $LockPath (Join-Path $StageDir 'modules.lock.json') -Force
 

@@ -52,6 +52,9 @@ export interface UiWorkspaceSession {
   lastBundleDir: string | null;
   binderDocs: BinderDocumentInput[];
   licensePublicKey: string;
+  runtimeEnv: NodeJS.ProcessEnv;
+  runtimePlatform: string;
+  runtimeNodeVersion: string;
 }
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['personal', 'business', 'firm']);
@@ -159,7 +162,12 @@ export function createWorkspaceSession(
     lastBundleDir: null,
     binderDocs: hydrateBinderDocsFromKg(activeBooksPath),
     licensePublicKey: EMBEDDED_LICENSE_PUBLIC_KEY,
+    ...blankRuntime(),
   };
+}
+
+function blankRuntime(): Pick<UiWorkspaceSession, 'runtimeEnv' | 'runtimePlatform' | 'runtimeNodeVersion'> {
+  return { runtimeEnv: {}, runtimePlatform: 'unknown', runtimeNodeVersion: 'unknown' };
 }
 
 /** Loads durable binder documents persisted in a client engagement's kg-authored store. */

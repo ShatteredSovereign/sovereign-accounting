@@ -11,7 +11,6 @@ import {
   TERMS_VERSION,
   checkTermsStatus,
   createPreFilingAttestation,
-  recordTermsAcceptance,
 } from '../compliance/index.ts';
 import { Books } from '../core/index.ts';
 import { importGlBatch, isModuleId, listModulesWithState, setModuleEnabled } from '../modules/index.ts';
@@ -21,7 +20,6 @@ import type { UiWorkspaceSession } from './workspace-state.ts';
 
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
-const APP_VERSION = '0.0.0';
 
 function strField(data: Record<string, unknown>, key: string): string {
   const v = data[key];
@@ -58,25 +56,6 @@ async function handleToggleModule(session: UiWorkspaceSession, req: IncomingMess
   }
 }
 
-async function handleAcceptTerms(session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const parsed = await readJsonBody(req);
-  if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
-  if (parsed.data['accepted'] !== true) {
-    sendJson(res, HTTP_BAD_REQUEST, { error: 'You must check the Terms acceptance box before continuing' });
-    return;
-  }
-  try {
-    const record = recordTermsAcceptance(session.dataDir, {
-      acceptedBy: strField(parsed.data, 'acceptedBy') || 'Local User',
-      firmName: strField(parsed.data, 'firmName'),
-      appVersion: APP_VERSION,
-    });
-    sendJson(res, HTTP_OK, { record, status: checkTermsStatus(session.dataDir) });
-  } catch (err) {
-    sendJson(res, HTTP_BAD_REQUEST, { error: (err as Error).message });
-  }
-}
-
 async function handleSaveAiSettings(session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const parsed = await readJsonBody(req);
   if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
@@ -91,33 +70,6 @@ async function handleSaveAiSettings(session: UiWorkspaceSession, req: IncomingMe
   } catch (err) {
     sendJson(res, HTTP_BAD_REQUEST, { error: (err as Error).message });
   }
-}
-
-function handleManualUpdateCheck(res: ServerResponse): void {
-  sendJson(res, HTTP_OK, {
-    status: 'manual-cli-ready',
-    currentVersion: APP_VERSION,
-    latestVersion: null,
-    updateAvailable: false,
-    command: 'sa check-update',
-    telemetrySent: false,
-  });
-}
-
-function redactFeedbackText(raw: string): string {
-  return raw
-    .replace(/[A-Za-z]:\\[^\s]+/g, '[REDACTED_PATH]')
-    .replace(/\/(?:Users|home|workspace)\/[^\s]+/g, '[REDACTED_PATH]')
-    .replace(/\b(?:sk|ghp|gho|xoxb|npm)_[A-Za-z0-9_-]{8,}\b/g, '[REDACTED_TOKEN]');
-}
-
-async function handleFeedbackPreview(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const parsed = await readJsonBody(req);
-  if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
-  const kind = strField(parsed.data, 'kind') || 'general';
-  const title = redactFeedbackText(strField(parsed.data, 'title').trim());
-  const issueUrl = `https://github.com/ShatteredSovereign/sovereign-accounting/issues/new?title=${encodeURIComponent(`[${kind}] ${title}`)}`;
-  sendJson(res, HTTP_OK, { redactedTitle: title, kind, issueUrl, telemetrySent: false });
 }
 
 async function handleExportAttest(session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -184,11 +136,8 @@ const PLATFORM_ROUTES: ReadonlyMap<string, RouteFn> = new Map<string, RouteFn>([
   ['POST /api/modules/toggle', handleToggleModule],
   ['POST /api/modules/import-gl-batch', handleImportGlBatch],
   ['GET /api/terms', (s, _q, r) => { sendJson(r, HTTP_OK, { termsVersion: TERMS_VERSION, text: BUNDLED_TERMS_TEXT, status: checkTermsStatus(s.dataDir) }); }],
-  ['POST /api/terms/accept', handleAcceptTerms],
   ['GET /api/ai/settings', (s, _q, r) => { sendJson(r, HTTP_OK, { settings: loadAiSettings(s.dataDir) }); }],
   ['POST /api/ai/settings', handleSaveAiSettings],
-  ['POST /api/updates/check', (_s, _q, r) => { handleManualUpdateCheck(r); }],
-  ['POST /api/feedback/preview', (_s, q, r) => handleFeedbackPreview(q, r)],
   ['POST /api/exports/attest', handleExportAttest],
 ]);
 
