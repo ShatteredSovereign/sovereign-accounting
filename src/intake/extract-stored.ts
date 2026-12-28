@@ -10,7 +10,6 @@ import { resolveStoredPath } from '../core/source-docs.ts';
 import type { DateOrder } from './bank-csv/dates.ts';
 import { parseBankCsv, type BankStatement } from './bank-csv/parse.ts';
 import { looksLikeCardStatement, readCardPdfStatement } from './card-pdf.ts';
-import { realizationCashNote } from './realization-feed.ts';
 import { scanStatementRows } from './sanitize-rows.ts';
 import {
   bankRowToIntake,
@@ -117,6 +116,11 @@ function proposePreparedRows(job: ProposeJob): StoredRead {
 function unreadRowsNote(st: BankStatement): string {
   const sample = st.errors.slice(0, MAX_REPORTED_ERRORS).map((e) => 'line ' + String(e.line) + ': ' + e.message).join('; ');
   return String(st.errorCount) + ' row(s) could not be read, so no entries were proposed from this file: ' + sample;
+}
+
+function realizationCashNote(lotCount: number): string {
+  return `${String(lotCount)} tax lot(s) read from a 1099-B/1099-DA realization report; `
+    + 'cash proposals come from the brokerage or exchange activity CSV, so these lots were not proposed to the cash account';
 }
 
 function recordRealizationExtract(job: ProposeJob, notes: string[]): StoredRead {

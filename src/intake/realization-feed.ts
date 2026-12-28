@@ -50,9 +50,3 @@ export function realizationLotExternalId(
   const units = firstCell(rec, header, ['quantity', 'units sold']);
   return `${kind}:${saleId}|acq:${acquired}|basis:${basis}|proceeds:${proceeds}|units:${units}|line:${String(rec.line)}`;
 }
-
-/** Note stored with a realization extract so reviewers know cash came from the activity CSV. */
-export function realizationCashNote(lotCount: number): string {
-  return `${String(lotCount)} tax lot(s) read from a 1099-B/1099-DA realization report; `
-    + 'cash proposals come from the brokerage or exchange activity CSV, so these lots were not proposed to the cash account';
-}
