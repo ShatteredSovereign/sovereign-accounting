@@ -15,16 +15,26 @@
 import { fail } from '../../core/errors.ts';
 import { normalizeCsvHeader, type CsvRecord } from '../../core/csv.ts';
 import { feedAmountColumn, looksLikeBrokerageHeaders, looksLikeCryptoHeaders } from '../feed-layout.ts';
+import { looksLikeOnchainHeaders } from '../onchain-ledger.ts';
+import { looksLikeRealizationHeaders } from '../realization-feed.ts';
 import type { DateOrder } from './dates.ts';
 
-/** How a profile finds the signed amount of a row: one signed column, separate out and in columns, or an unsigned column plus a type column. */
+/** How a profile finds the signed amount of a row: one signed column, separate out and in columns, an unsigned column plus a type column, or on-chain USDC principal plus fees. */
 export type AmountRule =
   /** One signed column; positive means money in. */
   | { readonly kind: 'signed'; readonly column: string }
   /** Separate money-out and money-in columns, each written as a positive number. */
   | { readonly kind: 'split'; readonly out: string; readonly in: string }
   /** One unsigned column and a type column whose words say which way the money went. */
-  | { readonly kind: 'typed'; readonly column: string; readonly type: string; readonly outWords: readonly string[]; readonly inWords: readonly string[] };
+  | { readonly kind: 'typed'; readonly column: string; readonly type: string; readonly outWords: readonly string[]; readonly inWords: readonly string[] }
+  /** On-chain ledger: signed USDC from principal, LP fee, gas fee, and action. */
+  | {
+    readonly kind: 'onchain';
+    readonly action: string;
+    readonly principal: string;
+    readonly lpFee: string;
+    readonly gasFee: string;
+  };
 
 /** A bank or card CSV layout: which columns hold the date, description, amount and balance, and the fixed date order if the bank always uses one. */
 export interface Profile {
@@ -45,6 +55,8 @@ export interface Profile {
   readonly type?: string | null;
   /** Brokerage or crypto memo enrichment; omitted for ordinary bank CSVs. */
   readonly feed?: 'brokerage' | 'crypto' | null;
+  /** True for 1099-B / 1099-DA tax-lot schedules that must not post cash. */
+  readonly realization?: boolean;
   /** Fixed date order, or null to infer it from the file. */
   readonly order: DateOrder | null;
   readonly description: string;
@@ -222,6 +234,9 @@ function buildGenericRule(amount: string | null, out: string | null, inn: string
 }
 
 function genericLabel(names: readonly string[]): string {
+  if (looksLikeOnchainHeaders(names)) return 'Generic on-chain CSV';
+  if (looksLikeRealizationHeaders(names) && looksLikeCryptoHeaders(names)) return 'Generic 1099-DA CSV';
+  if (looksLikeRealizationHeaders(names)) return 'Generic 1099-B CSV';
   if (looksLikeCryptoHeaders(names)) return 'Generic crypto CSV';
   if (looksLikeBrokerageHeaders(names)) return 'Generic brokerage CSV';
   return 'Generic bank CSV';
@@ -250,8 +265,33 @@ function genericAssumptions(
   return assumptions;
 }
 
+function onchainMapping(names: readonly string[], index: number): Mapping | null {
+  if (!looksLikeOnchainHeaders(names)) return null;
+  const date = firstOf(names, SYNONYMS.date);
+  if (date === null) return null;
+  const description = firstOf(names, SYNONYMS.description) ?? '';
+  const profile: Profile = {
+    id: 'generic', label: genericLabel(names), header: names.filter((n) => n !== ''), date, order: null, description,
+    amount: {
+      kind: 'onchain', action: 'onchain action', principal: 'swap principal usdc',
+      lpFee: 'dex lp fee usdc', gasFee: 'paymaster gas fee usdc',
+    },
+    balance: null, txnDate: firstOf(names, SYNONYMS.txnDate), postDate: firstOf(names, SYNONYMS.postDate),
+    reference: firstOf(names, SYNONYMS.reference), type: 'onchain action', feed: 'crypto',
+  };
+  return {
+    profile, headerIndex: index, columns: indexOf(names),
+    assumptions: [
+      'generic layout: no named bank profile matched, so columns were picked by header name',
+      'on-chain CSV: cash is the signed USDC principal after DEX LP and paymaster gas fees',
+    ],
+  };
+}
+
 function genericMapping(fields: readonly string[], index: number): Mapping | null {
   const names = fields.map(normalizeCsvHeader);
+  const onchain = onchainMapping(names, index);
+  if (onchain !== null) return onchain;
   const date = firstOf(names, SYNONYMS.date);
   const amount = genericAmountColumn(names);
   const out = firstOf(names, SYNONYMS.out);
@@ -259,14 +299,16 @@ function genericMapping(fields: readonly string[], index: number): Mapping | nul
   if (date === null || !genericHasAmount(amount, out, inn)) return null;
   const description = firstOf(names, SYNONYMS.description) ?? '';
   const feed = genericFeed(names);
+  const realization = looksLikeRealizationHeaders(names);
   const profile: Profile = {
     id: 'generic', label: genericLabel(names), header: names.filter((n) => n !== ''), date, order: null, description,
     amount: buildGenericRule(amount, out, inn), balance: firstOf(names, SYNONYMS.balance),
     txnDate: firstOf(names, SYNONYMS.txnDate), postDate: firstOf(names, SYNONYMS.postDate),
-    reference: firstOf(names, SYNONYMS.reference), type: firstOf(names, SYNONYMS.type), feed,
+    reference: firstOf(names, SYNONYMS.reference), type: firstOf(names, SYNONYMS.type), feed, realization,
   };
-  return {
-    profile, headerIndex: index, columns: indexOf(names),
-    assumptions: genericAssumptions({ amount, out, inn, description }, feed),
-  };
+  const assumptions = genericAssumptions({ amount, out, inn, description }, feed);
+  if (realization) {
+    assumptions.push('1099-B/1099-DA realization report: tax lots are read, and cash stays on the activity CSV');
+  }
+  return { profile, headerIndex: index, columns: indexOf(names), assumptions };
 }

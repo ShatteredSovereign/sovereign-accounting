@@ -152,20 +152,22 @@ describe('PLUG Case 04 brokerage crypto and 1099 CSV feeds', () => {
 
   it('reads 1099-B and 1099-DA realization CSVs from date_sold and proceeds', () => {
     const b = parseBankCsv(Buffer.from(FORM_1099B));
-    assert.equal(b.label, 'Generic brokerage CSV');
+    assert.equal(b.label, 'Generic 1099-B CSV');
+    assert.equal(b.realization, true);
     assert.equal(b.rows[0]?.date, '2026-01-07');
     assert.equal(b.rows[0]?.amountCents, 5200n);
-    assert.equal(b.rows[0]?.externalId, 'SB-4001');
+    assert.match(b.rows[0]?.externalId ?? '', /^1099-B:SB-4001\|/);
     assert.match(b.rows[0]?.description ?? '', /symbol SYN/);
     const da = parseBankCsv(Buffer.from(FORM_1099DA));
-    assert.equal(da.label, 'Generic crypto CSV');
+    assert.equal(da.label, 'Generic 1099-DA CSV');
+    assert.equal(da.realization, true);
     assert.equal(da.rows[0]?.date, '2026-01-06');
     assert.equal(da.rows[0]?.amountCents, 18320n);
-    assert.equal(da.rows[0]?.externalId, 'SD-5001');
+    assert.match(da.rows[0]?.externalId ?? '', /^1099-DA:SD-5001\|/);
     assert.match(da.rows[0]?.description ?? '', /digital asset BTC/);
   });
 
-  it('sa intake proposes Coinbase, Fidelity, 1099-B, and 1099-DA rows to brokerage cash', () => {
+  it('sa intake proposes Coinbase and Fidelity cash and keeps 1099 lots off the cash account', () => {
     const { b, drop } = books();
     writeFileSync(join(drop, 'coinbase.csv'), COINBASE);
     writeFileSync(join(drop, 'fidelity.csv'), FIDELITY);
@@ -173,9 +175,12 @@ describe('PLUG Case 04 brokerage crypto and 1099 CSV feeds', () => {
     writeFileSync(join(drop, '1099da.csv'), FORM_1099DA);
     const items = intake(b, drop, { by: 'bot', bankAccount: '1200', offsetAccount: '9999' });
     assert.equal(items.every((item) => item.statement !== null && item.statement.rows.length > 0), true);
-    assert.equal(b.proposals('open').length, 6);
+    assert.equal(b.proposals('open').length, 4);
     const cash = b.proposals('open').map((p) => p.entry.lines.find((l) => l.account === '1200')?.amountCents).sort();
-    assert.deepEqual(cash, ['-12500', '-45125', '18320', '18320', '5200', '5200']);
+    assert.deepEqual(cash, ['-12500', '-45125', '18320', '5200']);
+    const lots = items.filter((item) => item.path.startsWith('1099'));
+    assert.equal(lots.every((item) => item.proposals === null), true);
+    assert.equal(lots.every((item) => /tax lot/.test(item.notes.join('\n'))), true);
   });
 });
 

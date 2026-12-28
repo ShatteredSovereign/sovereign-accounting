@@ -13,6 +13,8 @@ import { runChecks, type BankChecks } from './checks.ts';
 import { inferDateOrder, parseBankDate, type DateOrder } from './dates.ts';
 import { detectProfile, type AmountRule, type Mapping } from './profiles.ts';
 import { enrichFeedMemo, feedMemoSpec } from '../feed-layout.ts';
+import { onchainCashCents } from '../onchain-ledger.ts';
+import { realizationLotExternalId } from '../realization-feed.ts';
 import { statementContentHash, statementTransactionId } from '../txn-id.ts';
 
 /** Larger CSVs are stored as source documents but not parsed; split them first. */
@@ -66,6 +68,8 @@ export interface BankStatement {
   readonly errors: readonly RowNote[];
   readonly errorCount: number;
   readonly checks: BankChecks;
+  /** True for 1099-B / 1099-DA tax-lot schedules that must not propose cash. */
+  readonly realization: boolean;
 }
 
 /** Options for parseBankCsv: force a profile by id, and force the date order instead of inferring it. */
@@ -132,6 +136,7 @@ export function parseBankCsv(bytes: Uint8Array, options: ParseOptions = {}): Ban
     errors: out.errors.slice(0, MAX_LISTED),
     errorCount: out.errors.length,
     checks: runChecks(out.rows),
+    realization: mapping.profile.realization === true,
   };
 }
 
@@ -192,7 +197,9 @@ function rowMemo(rec: CsvRecord, m: Mapping): { raw: string; description: string
 
 function optionalRef(rec: CsvRecord, m: Mapping): string | null {
   const issuerRef = optionalCell(rec, m, m.profile.reference ?? null).trim();
-  return issuerRef === '' ? null : issuerRef;
+  if (issuerRef === '') return null;
+  if (m.profile.realization === true) return realizationLotExternalId(issuerRef, rec, m.profile.header);
+  return issuerRef;
 }
 
 function parsedBalance(balanceText: string): bigint | null {
@@ -255,9 +262,19 @@ function readTypedAmount(rec: CsvRecord, m: Mapping, rule: Extract<AmountRule, {
   throw new SaError('INVALID_INPUT', 'unknown transaction type ' + JSON.stringify(type));
 }
 
+function readOnchainAmount(rec: CsvRecord, m: Mapping, rule: Extract<AmountRule, { kind: 'onchain' }>): bigint {
+  return onchainCashCents(
+    cell(rec, m, rule.action),
+    optionalCell(rec, m, rule.principal),
+    optionalCell(rec, m, rule.lpFee),
+    optionalCell(rec, m, rule.gasFee),
+  );
+}
+
 function readAmount(rec: CsvRecord, m: Mapping, rule: AmountRule): bigint | null {
   if (rule.kind === 'signed') return parseBankAmount(cell(rec, m, rule.column));
   if (rule.kind === 'split') return readSplitAmount(rec, m, rule);
+  if (rule.kind === 'onchain') return readOnchainAmount(rec, m, rule);
   return readTypedAmount(rec, m, rule);
 }
 

@@ -31,7 +31,7 @@ function ingestCsv(bytes: Uint8Array, sniff: SuiteSniffResult): UniversalExtract
   const raw = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
   const scanned = scanUntrustedText(raw);
   const parsed = parseBankCsv(new TextEncoder().encode(scanned.cleanText));
-  const txs: SuiteBankTransaction[] = parsed.rows.map((r) => ({
+  const txs: SuiteBankTransaction[] = parsed.realization ? [] : parsed.rows.map((r) => ({
     date: r.date,
     description: r.description,
     amountCents: r.amountCents,

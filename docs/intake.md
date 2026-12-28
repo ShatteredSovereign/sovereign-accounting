@@ -42,9 +42,12 @@ The entry's date is the transaction date when the file has one, otherwise the po
 | `capital-one-360` | Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance | M/D/YY | unsigned, with Debit / Credit type |
 | `generic` | any header with a date column and an amount column, or money-out and money-in columns | inferred | signed, or out / in |
 | brokerage / crypto | `trade_date` or `timestamp`, plus symbol/action/quantity or tx hash/asset/`usd_value` | inferred | cash `amount`, `net_amount`, `total`, `usd_value`, `fiat_value`, `net_cash_change_usd`, or `net_usd_cash_change` |
-| 1099-B / 1099-DA | `sale_txn_id` and `date_sold`, plus `proceeds_box_1d` or `net_proceeds_box_1f` | `date_sold` | proceeds as cash in |
+| 1099-B / 1099-DA | `sale_txn_id` and `date_sold`, plus `proceeds_box_1d` or `net_proceeds_box_1f` | `date_sold` | tax lots only; cash stays on the activity CSV |
+| on-chain ledger | `onchain_action` plus `swap_principal_usdc`, `dex_lp_fee_usdc`, and `paymaster_gas_fee_usdc` | `date` | signed USDC after LP and gas fees |
 
 The named layouts are modelled on the column headers these banks' exports are publicly documented or commonly reported to use. **They were built and tested against synthetic look-alike files, not real statements**, and banks change their exports without notice. When no named layout matches, the generic profile picks columns by common header names and every guess it made is printed and stored with the extraction. Force a layout with `--profile`.
+
+1099-B and 1099-DA files are realization schedules. Intake reads every tax lot, records the extraction, and does not propose those proceeds to the cash account. Brokerage and exchange activity CSVs (`*_activity.csv`) remain the cash ledger. An on-chain ledger CSV is read from `onchain_action`: a buy, `SWAP_OUT`, or outbound transfer spends `swap_principal_usdc + dex_lp_fee_usdc + paymaster_gas_fee_usdc`; a sell or `SWAP_IN` receives `swap_principal_usdc - dex_lp_fee_usdc - paymaster_gas_fee_usdc`; an inbound USDC transfer credits `swap_principal_usdc`. Zero-USDC rows such as a BTC cold-storage transfer are skipped and listed.
 
 What the reader handles: quoted fields with commas, doubled quotes and line breaks inside; a UTF-8 byte-order mark; CRLF, LF or lone CR line endings; UTF-16LE with a BOM; Windows-1252 exports; a trailing comma on every row (Chase); a summary block above the header (Bank of America); balance-only and blank lines. Amounts: `1,234.56`, `$1,234.56`, `-$45.00`, `$-45.00`, `(45.00)`, `45.00-`, `+12`, `12.5`. Everything becomes integer cents with string operations; no float touches an amount.
 
@@ -60,7 +63,7 @@ A whole file is refused (stored, but not read) when it is not text (NUL bytes), 
 
 - Totals in and out, and the date range.
 - **Running balance**: when there is a balance column, every row must move it by exactly its amount, read oldest-first or newest-first. Breaks are listed by line.
-- **Possible duplicates**: rows with the same date, amount and description are flagged, not dropped. Two coffees on one day are real. Cross-file overlap skips a repeated external id (`transaction_id`, `txn_id`, `sale_txn_id`, `fitid`, `id`, `reference_id`) on the same bank or card account; two rows with different ids stay even when date, merchant, and amount match. Without an external id, overlap uses a content hash plus occurrence index.
+- **Possible duplicates**: rows with the same date, amount and description are flagged, not dropped. Two coffees on one day are real. Cross-file overlap skips a repeated external id (`transaction_id`, `txn_id`, `fitid`, `id`, `reference_id`) on the same bank or card account; two rows with different ids stay even when date, merchant, and amount match. Without an external id, overlap uses a content hash plus occurrence index. A 1099-B or 1099-DA lot is identified by sale id plus acquired date, basis, proceeds, units, and line, so several lots that share one sale id are kept, and those lot ids never suppress the matching cash row on a Coinbase, Kraken, or Fidelity activity CSV.
 - **Formula-looking text**: cells starting with `=`, `+`, `-` or `@` (other than plain numbers) are kept as plain text and flagged.
 - Skipped lines (blank, summary, balance-only, zero amount) are listed with the reason.
 

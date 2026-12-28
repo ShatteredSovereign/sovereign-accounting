@@ -118,9 +118,42 @@ function unreadRowsNote(st: BankStatement): string {
   return String(st.errorCount) + ' row(s) could not be read, so no entries were proposed from this file: ' + sample;
 }
 
+function realizationCashNote(lotCount: number): string {
+  return `${String(lotCount)} tax lot(s) read from a 1099-B/1099-DA realization report; `
+    + 'cash proposals come from the brokerage or exchange activity CSV, so these lots were not proposed to the cash account';
+}
+
+function recordRealizationExtract(job: ProposeJob, notes: string[]): StoredRead {
+  const prepared = prepareStatementRows(
+    job.ctx.books, job.rows, job.ctx.options.taxYear, job.ctx.accounts?.bank,
+  );
+  job.ctx.books.recordExtraction(
+    {
+      source: job.src.displayNo,
+      extractor: job.extractor,
+      profile: job.st.profile,
+      rowCount: job.st.rows.length,
+      proposals: null,
+      checks: identityChecks(prepared, extractionChecks(job.st, job.ctx.accounts)),
+    },
+    job.ctx.options.by,
+  );
+  return {
+    proposals: null,
+    statement: job.st,
+    notes: [...notes, ...prepared.notes, realizationCashNote(job.st.rows.length)],
+  };
+}
+
 function finishExtract(job: ProposeJob, notes: string[]): StoredRead {
   if (job.st.errorCount > 0) return { proposals: null, statement: job.st, notes: [...notes, unreadRowsNote(job.st)] };
   if (job.st.rows.length === 0) return { proposals: null, statement: job.st, notes: [...notes, 'no transaction rows found'] };
+  if (job.st.realization) {
+    if (job.ctx.accounts === null) {
+      return { proposals: null, statement: job.st, notes: [...notes, realizationCashNote(job.st.rows.length)] };
+    }
+    return recordRealizationExtract(job, notes);
+  }
   if (job.ctx.accounts === null) {
     return {
       proposals: null,
