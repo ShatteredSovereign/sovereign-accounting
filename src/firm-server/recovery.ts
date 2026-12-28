@@ -2,7 +2,7 @@
  * One-time printed recovery codes and Partner local seat reset.
  * Recovery codes are stored only as salted SHA-256 hashes and burned after a single use.
  */
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { fail } from '../core/errors.ts';
 import { appendFirmAudit } from './audit.ts';
 import { hashPassword } from './auth.ts';
@@ -23,9 +23,7 @@ export interface IssuedRecoveryCodes {
 }
 
 function randomAlphabetChar(): string {
-  const idx = randomBytes(1)[0];
-  if (idx === undefined) fail('INVALID_INPUT', 'Unable to generate recovery code entropy');
-  const char = RECOVERY_ALPHABET[idx % RECOVERY_ALPHABET.length];
+  const char = RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)];
   if (char === undefined) fail('INVALID_INPUT', 'Recovery alphabet lookup failed');
   return char;
 }
