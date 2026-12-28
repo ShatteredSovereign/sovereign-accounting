@@ -18,7 +18,7 @@ Credit-card statement PDFs (Chase Ink, Umpqua Visa, and similar two-date layouts
 
 ## Turning a bank row into a proposed entry
 
-Every named bank or card layout is normalised to one sign convention: **positive is money into the account, negative is money out.** A deposit or a card payment is positive; a withdrawal or a card purchase is negative. A generic CSV feed imported onto a liability account may list card charges as positive; intake then flips those signs so a charge credits the card. OFX and named card layouts keep their already-normalised signs. Each row then becomes:
+Every named bank or card layout is normalised to one sign convention: **positive is money into the account, negative is money out.** A deposit or a card payment is positive; a withdrawal or a card purchase is negative. Generic credit-card CSV and PDF feeds arrive in two real-world conventions: charges negative (payments positive) or charges positive (payments negative). Intake inspects payment and credit wording, a `type`/`action` column, and the majority sign of purchase rows, then posts a charge as a credit to the card liability and a payment as a debit. Pass `--card-sign charge-negative` or `--card-sign charge-positive` to override the guess. OFX and named card layouts keep their already-normalised signs. Each row then becomes:
 
 | line | account | amount |
 |---|---|---|
@@ -41,12 +41,13 @@ The entry's date is the transaction date when the file has one, otherwise the po
 | `capital-one-card` | Transaction Date, Posted Date, Card No., Description, Category, Debit, Credit | Posted Date | Debit = out, Credit = in |
 | `capital-one-360` | Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance | M/D/YY | unsigned, with Debit / Credit type |
 | `generic` | any header with a date column and an amount column, or money-out and money-in columns | inferred | signed, or out / in |
+| brokerage / crypto | `trade_date` or `timestamp`, plus symbol/action/quantity or tx hash/asset/`usd_value` | inferred | cash `amount`, `net_amount`, `total`, `usd_value`, or `fiat_value` |
 
 The named layouts are modelled on the column headers these banks' exports are publicly documented or commonly reported to use. **They were built and tested against synthetic look-alike files, not real statements**, and banks change their exports without notice. When no named layout matches, the generic profile picks columns by common header names and every guess it made is printed and stored with the extraction. Force a layout with `--profile`.
 
 What the reader handles: quoted fields with commas, doubled quotes and line breaks inside; a UTF-8 byte-order mark; CRLF, LF or lone CR line endings; UTF-16LE with a BOM; Windows-1252 exports; a trailing comma on every row (Chase); a summary block above the header (Bank of America); balance-only and blank lines. Amounts: `1,234.56`, `$1,234.56`, `-$45.00`, `$-45.00`, `(45.00)`, `45.00-`, `+12`, `12.5`. Everything becomes integer cents with string operations; no float touches an amount.
 
-Dates: month/day/year, day/month/year and year-month-day, with two-digit years read as 20YY. The order is decided for the whole file. If no date in the file has a day over 12, month/day/year is assumed and the assumption is reported; pass `--date-format dmy` for a non-US bank.
+Dates: month/day/year, day/month/year and year-month-day, with two-digit years read as 20YY. Header names `date`, `txn_date`, `transaction_date`, `trans_date`, `post_date`, `posting_date`, `posted_date`, `trade_date`, `settlement_date`, and `timestamp` are accepted; an ISO timestamp keeps the calendar-day prefix. The order is decided for the whole file. If no date in the file has a day over 12, month/day/year is assumed and the assumption is reported; pass `--date-format dmy` for a non-US bank.
 
 ## What stops a file from producing proposals
 
@@ -58,7 +59,7 @@ A whole file is refused (stored, but not read) when it is not text (NUL bytes), 
 
 - Totals in and out, and the date range.
 - **Running balance**: when there is a balance column, every row must move it by exactly its amount, read oldest-first or newest-first. Breaks are listed by line.
-- **Possible duplicates**: rows with the same date, amount and description are flagged, not dropped. Two coffees on one day are real.
+- **Possible duplicates**: rows with the same date, amount and description are flagged, not dropped. Two coffees on one day are real. Cross-file overlap skips a repeated external id (`transaction_id`, `txn_id`, `fitid`, `id`, `reference_id`); two rows with different ids stay even when date, merchant, and amount match. Without an external id, overlap uses a content hash plus occurrence index.
 - **Formula-looking text**: cells starting with `=`, `+`, `-` or `@` (other than plain numbers) are kept as plain text and flagged.
 - Skipped lines (blank, summary, balance-only, zero amount) are listed with the reason.
 
@@ -74,7 +75,7 @@ Intake is safe to repeat. The same bytes are never stored twice and never produc
 
 - No categorisation: every row goes to the offset account. Rules and agent suggestions come later.
 - Layouts live in code. The design's human-approved mapping-profile table ([pipeline](pipeline.md) section 1.4) is not built yet; until then a person approves the reading by reviewing the proposals, and the generic profile states its guesses.
-- No tie to a printed beginning or ending balance (the Bank of America summary block is skipped, not checked). Cross-file overlap is dropped by `transaction_id` / content hash after the first file has been proposed.
+- No tie to a printed beginning or ending balance (the Bank of America summary block is skipped, not checked). Cross-file overlap is dropped by external `transaction_id` or by content hash plus occurrence after the first file has been proposed.
 - Proposals cannot be withdrawn yet. A wrong proposal stays open; do not approve it.
 - OFX, QFX, QIF and Excel files are not read by `sa intake`. Receipt PDFs and images are stored and citable, not OCR'd. Credit-card statement PDFs are read.
 - No watch folder or `--move`; intake is run by hand.

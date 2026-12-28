@@ -42,6 +42,7 @@ export interface ExtractStoredCtx {
     readonly profile?: string;
     readonly dateOrder?: DateOrder;
     readonly taxYear?: number;
+    readonly cardSign?: import('./card-sign.ts').CardSignOption;
   };
   readonly accounts: { readonly bank: string; readonly offset: string } | null;
 }
@@ -84,6 +85,7 @@ function proposePreparedRows(job: ProposeJob): StoredRead {
     ? null
     : proposeIntakeRows({
       books: job.ctx.books, src: job.src, rows: prepared.propose, accounts, by: job.ctx.options.by, profile: job.st.profile,
+      ...(job.ctx.options.cardSign === undefined ? {} : { cardSign: job.ctx.options.cardSign }),
     });
   job.ctx.books.recordExtraction(
     {
@@ -131,7 +133,7 @@ function extractPdf(ctx: ExtractStoredCtx, src: SourceDoc): StoredRead {
   const stored = resolveStoredPath(ctx.books.dir, src.storedPath);
   try {
     const bytes = readFileSync(stored);
-    const read = readCardPdfStatement(bytes, stored);
+    const read = readCardPdfStatement(bytes, stored, undefined, ctx.options.cardSign ?? 'auto');
     if (read.statement.rows.length === 0 && read.statement.errors.length === 0) return referenceOnlyPdf();
     const st = cardStatementAsBank(read.statement);
     const notes = [

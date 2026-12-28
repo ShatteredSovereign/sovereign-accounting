@@ -12,6 +12,7 @@ import { parseBankAmount } from './amount.ts';
 import { runChecks, type BankChecks } from './checks.ts';
 import { inferDateOrder, parseBankDate, type DateOrder } from './dates.ts';
 import { detectProfile, type AmountRule, type Mapping } from './profiles.ts';
+import { enrichFeedMemo, feedMemoSpec } from '../feed-layout.ts';
 import { statementContentHash, statementTransactionId } from '../txn-id.ts';
 
 /** Larger CSVs are stored as source documents but not parsed; split them first. */
@@ -38,6 +39,10 @@ export interface BankRow {
   /** Issuer reference or deterministic content-hash id used for cross-file dedupe. */
   readonly transactionId: string;
   readonly contentHash: string;
+  /** Raw type/action cell when the export has one; empty otherwise. */
+  readonly typeText: string;
+  /** External issuer id when the row carried one; null when identity is a content hash. */
+  readonly externalId: string | null;
 }
 
 /** A note about one line of a CSV: a skipped line or a row-level error, with the reason. */
@@ -179,6 +184,21 @@ function rowDates(rec: CsvRecord, m: Mapping, order: DateOrder, dateText: string
   return { txnDate, postDate };
 }
 
+function rowMemo(rec: CsvRecord, m: Mapping): { raw: string; description: string } {
+  const raw = cleanText(optionalCell(rec, m, m.profile.description));
+  const description = cleanText(enrichFeedMemo(raw, rec, m.profile.header, feedMemoSpec(m.profile.header)));
+  return { raw, description };
+}
+
+function optionalRef(rec: CsvRecord, m: Mapping): string | null {
+  const issuerRef = optionalCell(rec, m, m.profile.reference ?? null).trim();
+  return issuerRef === '' ? null : issuerRef;
+}
+
+function parsedBalance(balanceText: string): bigint | null {
+  return balanceText.trim() === '' ? null : parseBankAmount(balanceText);
+}
+
 function toRow(rec: CsvRecord, m: Mapping, order: DateOrder, quoteLines: readonly string[] | null): Outcome {
   if (rec.fields.every((f) => f.trim() === '')) return { skip: 'blank line' };
   const balanceText = optionalCell(rec, m, m.profile.balance);
@@ -186,27 +206,25 @@ function toRow(rec: CsvRecord, m: Mapping, order: DateOrder, quoteLines: readonl
   const dateText = cell(rec, m, m.profile.date);
   if (amount === null) return handleMissingAmount(balanceText, dateText);
   if (amount === 0n) return { skip: 'zero amount' };
-  const description = cleanText(optionalCell(rec, m, m.profile.description));
+  const memo = rowMemo(rec, m);
   const dates = rowDates(rec, m, order, dateText);
-  const issuerRef = optionalCell(rec, m, m.profile.reference ?? null).trim();
+  const issuerRef = optionalRef(rec, m);
   return {
     line: rec.line,
     date: parseBankDate(dateText, order),
     txnDate: dates.txnDate,
     postDate: dates.postDate,
-    description,
+    description: memo.description,
     amountCents: amount,
-    balanceCents: balanceText.trim() === '' ? null : parseBankAmount(balanceText),
-    quote: quoteFor(description, rec.line, quoteLines),
+    balanceCents: parsedBalance(balanceText),
+    quote: quoteFor(memo.raw, rec.line, quoteLines),
     formulaLike: rec.fields.some((f) => looksLikeFormula(f) && parseOrNull(f) === null),
     transactionId: statementTransactionId({
-      issuerRef: issuerRef === '' ? null : issuerRef,
-      txnDate: dates.txnDate,
-      postDate: dates.postDate,
-      description,
-      amountCents: amount,
+      issuerRef, txnDate: dates.txnDate, postDate: dates.postDate, description: memo.description, amountCents: amount,
     }),
-    contentHash: statementContentHash(dates.txnDate, dates.postDate, description, amount),
+    contentHash: statementContentHash(dates.txnDate, dates.postDate, memo.description, amount),
+    typeText: cleanText(optionalCell(rec, m, m.profile.type ?? null)),
+    externalId: issuerRef,
   };
 }
 

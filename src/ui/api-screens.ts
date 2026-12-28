@@ -10,7 +10,7 @@ import { createAuditBundle, verifyAuditBundle } from '../bundle/index.ts';
 import { Books, parseMoney, type EntryDraft } from '../core/index.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
 import { assertPdfMagicBytes, extractPdfForIntake, parseBankCsv, parseOfxStatement } from '../intake/index.ts';
-import { ledgerAmountForIntakeAccount } from '../intake/card-sign.ts';
+import { cardProfileKeepsParsedSigns, detectCardSignConvention, ledgerAmountForIntakeAccount } from '../intake/card-sign.ts';
 import { importXlsxEdits } from '../xlsx/index.ts';
 import { handleBuyerApiRoute, importTrialBalanceCsv, shouldImportTrialBalance } from './api-buyer.ts';
 import type { UiDebugLogger } from './debug-log.ts';
@@ -65,10 +65,13 @@ function proposeStatementRows(
   ensureAccount(books, { number: DEFAULT_OFFSET_ACCOUNT, name: 'Uncategorized Activity', cls: 'X' }, opts.actor);
   const accountClass = books.accounts().find((a) => a.number === opts.bankAccount)?.class ?? 'A';
   const profile = opts.profile ?? 'generic';
+  const convention = cardProfileKeepsParsedSigns(profile, 'auto')
+    ? 'charge-negative'
+    : detectCardSignConvention(rows.map((r) => ({ amountCents: r.amountCents, description: r.description })));
   const ids: number[] = [];
   for (const row of rows) {
     if (row.amountCents === 0n) continue;
-    const ledgerCents = ledgerAmountForIntakeAccount(row.amountCents, accountClass, profile);
+    const ledgerCents = ledgerAmountForIntakeAccount(row.amountCents, accountClass, profile, convention);
     const draft: EntryDraft = {
       date: row.date,
       memo: row.description || 'Imported bank transaction',

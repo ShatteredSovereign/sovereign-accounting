@@ -8,12 +8,12 @@ import { spawnSync } from 'node:child_process';
 import { fail } from '../core/errors.ts';
 import { scanUntrustedText } from '../security/sanitizer.ts';
 import { extractBuiltInPdfText } from '../suite/pdf-statement.ts';
-import { parseCardStatementText, type CardStatement } from './card-statement.ts';
+import { parseCardStatementText, stitchFragmentedCardText, type CardStatement } from './card-statement.ts';
+import type { CardSignOption } from './card-sign.ts';
 import { assertPdfMagicBytes, DEFAULT_MAX_PDF_BYTES } from './pdf-extract.ts';
 
 const PDFTOTEXT_TIMEOUT_MS = 15_000;
 const PDFTOTEXT_MAX_BUFFER = 20 * 1024 * 1024;
-const PDFTOTEXT_ARGS_PREFIX = ['-layout', '-enc', 'UTF-8'] as const;
 
 /** Result of reading a PDF as a credit-card statement. */
 export interface CardPdfRead {
@@ -28,9 +28,11 @@ function stdoutIfOk(result: { error?: Error; status: number | null; stdout: stri
   return text === '' ? null : text;
 }
 
-function spawnPdftotext(storedPath: string): string | null {
+function spawnPdftotext(storedPath: string, layout: boolean): string | null {
   const bin = process.platform === 'win32' ? 'pdftotext.exe' : 'pdftotext';
-  const args = [...PDFTOTEXT_ARGS_PREFIX, storedPath, '-'];
+  const args = layout
+    ? ['-layout', '-enc', 'UTF-8', storedPath, '-']
+    : ['-enc', 'UTF-8', storedPath, '-'];
   return stdoutIfOk(spawnSync(bin, args, {
     encoding: 'utf8', timeout: PDFTOTEXT_TIMEOUT_MS, maxBuffer: PDFTOTEXT_MAX_BUFFER, windowsHide: true,
   }));
@@ -40,8 +42,17 @@ function sanitize(text: string): string {
   return scanUntrustedText(text).cleanText;
 }
 
+function parseExtracted(text: string, cardSign: CardSignOption): { text: string; statement: CardStatement } {
+  const stitched = stitchFragmentedCardText(text);
+  return { text: stitched, statement: parseCardStatementText(stitched, cardSign) };
+}
+
 function readWithBuiltIn(pdfBytes: Uint8Array): { extractorId: string; text: string } {
   return { extractorId: 'built-in-pdf-card', text: sanitize(extractBuiltInPdfText(pdfBytes)) };
+}
+
+function usable(statement: CardStatement): boolean {
+  return statement.rows.length > 0 && statement.errors.length === 0;
 }
 
 /**
@@ -53,19 +64,36 @@ export function readCardPdfStatement(
   pdfBytes: Uint8Array,
   storedPath?: string,
   maxBytes: number = DEFAULT_MAX_PDF_BYTES,
+  cardSign: CardSignOption = 'auto',
+): CardPdfRead {
+  return readCardPdfStatementInner(pdfBytes, storedPath, maxBytes, cardSign);
+}
+
+function tryPdftotext(storedPath: string, cardSign: CardSignOption, layout: boolean): CardPdfRead | null {
+  const raw = spawnPdftotext(storedPath, layout);
+  if (raw === null) return null;
+  const parsed = parseExtracted(sanitize(raw), cardSign);
+  if (parsed.statement.rows.length === 0) return null;
+  if (layout && !usable(parsed.statement)) return null;
+  return { extractorId: 'pdftotext-card', text: parsed.text, statement: parsed.statement };
+}
+
+function readCardPdfStatementInner(
+  pdfBytes: Uint8Array,
+  storedPath: string | undefined,
+  maxBytes: number,
+  cardSign: CardSignOption,
 ): CardPdfRead {
   if (pdfBytes.byteLength === 0 || pdfBytes.byteLength > maxBytes) {
     fail('INVALID_INPUT', `PDF byte length ${pdfBytes.byteLength} exceeds bounds (1..${maxBytes})`);
   }
   assertPdfMagicBytes(pdfBytes);
   const builtIn = readWithBuiltIn(pdfBytes);
-  let statement = parseCardStatementText(builtIn.text);
-  if (statement.rows.length > 0 || storedPath === undefined) {
-    return { extractorId: builtIn.extractorId, text: builtIn.text, statement };
+  const first = parseExtracted(builtIn.text, cardSign);
+  if (usable(first.statement) || storedPath === undefined) {
+    return { extractorId: builtIn.extractorId, text: first.text, statement: first.statement };
   }
-  const fallback = spawnPdftotext(storedPath);
-  if (fallback === null) return { extractorId: builtIn.extractorId, text: builtIn.text, statement };
-  const text = sanitize(fallback);
-  statement = parseCardStatementText(text);
-  return { extractorId: 'pdftotext-card', text, statement };
+  return tryPdftotext(storedPath, cardSign, true)
+    ?? tryPdftotext(storedPath, cardSign, false)
+    ?? { extractorId: builtIn.extractorId, text: first.text, statement: first.statement };
 }

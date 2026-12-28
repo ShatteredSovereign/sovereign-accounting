@@ -5,6 +5,7 @@ import { formatMoney } from '../core/money.ts';
 import type { Provenance } from '../core/events.ts';
 import { formatEntryNo } from '../core/refs.ts';
 import { DATE_ORDERS, type DateOrder } from '../intake/bank-csv/dates.ts';
+import { parseCardSignOption, type CardSignOption } from '../intake/card-sign.ts';
 import { intake, type IntakeItem, type IntakeOptions } from '../intake/intake.ts';
 import { json, money, opt, table, UsageError, type Ctx } from './context.ts';
 export { recodeCommand } from './recodeCli.ts';
@@ -21,6 +22,16 @@ function dateOrder(c: Ctx): DateOrder | undefined {
   if (v === undefined) return undefined;
   if (!(DATE_ORDERS as readonly string[]).includes(v)) throw new UsageError('--date-format must be mdy, dmy or ymd');
   return v as DateOrder;
+}
+
+function cardSignOption(c: Ctx): CardSignOption | undefined {
+  const v = opt(c, 'card-sign');
+  if (v === undefined) return undefined;
+  try {
+    return parseCardSignOption(v);
+  } catch (err) {
+    throw new UsageError(err instanceof Error ? err.message : '--card-sign must be auto, charge-negative, or charge-positive');
+  }
 }
 
 function taxYearOption(c: Ctx): number | undefined {
@@ -43,6 +54,7 @@ function buildIntakeOptions(c: Ctx, by: string): IntakeOptions {
     ...optionalField('provenance', opt(c, 'provenance') as Provenance | undefined),
     ...optionalField('dateOrder', dateOrder(c)),
     ...optionalField('taxYear', taxYearOption(c)),
+    ...optionalField('cardSign', cardSignOption(c)),
   };
 }
 

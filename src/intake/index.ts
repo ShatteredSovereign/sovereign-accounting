@@ -39,6 +39,13 @@ export {
   type CardStatementProfile,
 } from './card-statement.ts';
 export { readCardPdfStatement, type CardPdfRead } from './card-pdf.ts';
+export {
+  parseCardSignOption,
+  detectCardSignConvention,
+  type CardSignOption,
+  type ResolvedCardSign,
+} from './card-sign.ts';
+export { stitchFragmentedCardText } from './card-statement.ts';
 export { splitRowsByTaxYear, taxYearSplitNotes, type TaxYearSplit, type PriorYearCutoffItem } from './tax-year-split.ts';
 export { seenStatementIds, dedupeStatementRows } from './cross-file-dedupe.ts';
 export {

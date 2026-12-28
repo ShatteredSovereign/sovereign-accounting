@@ -4,6 +4,7 @@
  * transaction_id, and uses integer cents only.
  */
 import { cleanText } from './bank-csv/parse.ts';
+import { detectCardSignConvention, type CardSignOption } from './card-sign.ts';
 import {
   findStatementClosingDate,
   inferYearlessDate,
@@ -70,10 +71,20 @@ function profileLabel(profile: CardStatementProfile): string {
   return 'Generic credit card PDF';
 }
 
-function signedCardAmount(parsed: bigint, description: string, rawAmount: string): bigint {
-  const creditMark = stripCreditSuffix(rawAmount).credit || parsed < 0n || rawAmount.includes('(');
-  if (creditMark || PAYMENT_WORDS.test(description)) return parsed < 0n ? -parsed : parsed;
-  return parsed > 0n ? -parsed : parsed;
+function rawCardAmount(parsed: bigint, rawAmount: string): bigint {
+  const creditMark = stripCreditSuffix(rawAmount).credit || rawAmount.includes('(');
+  if (creditMark) return parsed < 0n ? -parsed : parsed;
+  return parsed;
+}
+
+function normalizeCardAmount(
+  amountCents: bigint,
+  description: string,
+  convention: 'charge-negative' | 'charge-positive',
+): bigint {
+  const signed = convention === 'charge-positive' ? -amountCents : amountCents;
+  if (PAYMENT_WORDS.test(description) && signed < 0n) return -signed;
+  return signed;
 }
 
 /** Fields that identify one statement row. */
@@ -144,16 +155,26 @@ function buildRow(
   if (parsed === null) return { error: 'unreadable amount' };
   const cleaned = issuerRefFromDescription(cleanText(bits.description));
   if (cleaned.description === '') return { error: 'missing description' };
-  const amountCents = signedCardAmount(parsed, cleaned.description, bits.amountRaw);
+  const amountCents = rawCardAmount(parsed, bits.amountRaw);
   if (amountCents === 0n) return { error: 'zero amount' };
-  const identity = {
-    issuerRef: cleaned.issuerRef, txnDate, postDate, description: cleaned.description, amountCents,
-  };
   return {
     line, page, txnDate, postDate, description: cleaned.description, amountCents,
+    transactionId: '',
+    contentHash: '',
+    issuerRef: cleaned.issuerRef,
+  };
+}
+
+function finalizeRow(row: CardStatementRow, convention: 'charge-negative' | 'charge-positive'): CardStatementRow {
+  const amountCents = normalizeCardAmount(row.amountCents, row.description, convention);
+  const identity = {
+    issuerRef: row.issuerRef, txnDate: row.txnDate, postDate: row.postDate, description: row.description, amountCents,
+  };
+  return {
+    ...row,
+    amountCents,
     transactionId: cardTransactionId(identity),
     contentHash: cardContentHash(identity),
-    issuerRef: cleaned.issuerRef,
   };
 }
 
@@ -193,7 +214,7 @@ function collectParsedLine(acc: ParseAcc, raw: string, lineNo: number, page: num
  * transaction but cannot be read is an error; one error means the caller
  * should propose nothing from the file.
  */
-export function parseCardStatementText(text: string): CardStatement {
+export function parseCardStatementText(text: string, cardSign: CardSignOption = 'auto'): CardStatement {
   const profile = detectCardStatementProfile(text);
   const acc: ParseAcc = {
     closingDate: findStatementClosingDate(text), rows: [], skipped: [], errors: [],
@@ -204,7 +225,64 @@ export function parseCardStatementText(text: string): CardStatement {
     collectParsedLine(acc, raw, i + 1, pageOfLine(lines, i));
     if (acc.rows.length > MAX_CARD_ROWS) break;
   }
-  return { profile, label: profileLabel(profile), closingDate: acc.closingDate, rows: acc.rows, skipped: acc.skipped, errors: acc.errors };
+  const convention = detectCardSignConvention(
+    acc.rows.map((r) => ({ amountCents: r.amountCents, description: r.description })),
+    cardSign,
+  );
+  const rows = acc.rows.map((r) => finalizeRow(r, convention));
+  return { profile, label: profileLabel(profile), closingDate: acc.closingDate, rows, skipped: acc.skipped, errors: acc.errors };
+}
+
+interface StitchState {
+  readonly out: string[];
+  buf: string[];
+}
+
+function isDateOnlyLine(line: string): boolean {
+  return matchCardLine(line) === null && looksLikeCardTxn(line);
+}
+
+function flushStitch(st: StitchState): void {
+  for (const part of st.buf) st.out.push(part);
+  st.buf = [];
+}
+
+function startStitch(st: StitchState, line: string, trimmed: string): void {
+  if (isDateOnlyLine(trimmed)) st.buf.push(trimmed);
+  else st.out.push(line);
+}
+
+function continueStitch(st: StitchState, trimmed: string): void {
+  st.buf.push(trimmed);
+  const joined = st.buf.join(' ');
+  if (matchCardLine(joined) !== null) {
+    st.out.push(joined);
+    st.buf = [];
+    return;
+  }
+  if (st.buf.length >= 8) flushStitch(st);
+}
+
+function absorbStitchLine(st: StitchState, line: string): void {
+  const trimmed = line.replaceAll('\f', '').trim();
+  if (trimmed === '') {
+    flushStitch(st);
+    st.out.push(line);
+    return;
+  }
+  if (st.buf.length === 0) startStitch(st, line, trimmed);
+  else continueStitch(st, trimmed);
+}
+
+/**
+ * Joins PDF extractors that emit one column per line back into dated
+ * transaction lines. Complete lines are left unchanged.
+ */
+export function stitchFragmentedCardText(text: string): string {
+  const st: StitchState = { out: [], buf: [] };
+  for (const line of text.split(/\r?\n/)) absorbStitchLine(st, line);
+  flushStitch(st);
+  return st.out.join('\n');
 }
 
 /** True when extracted PDF text looks like a credit-card statement rather than a receipt. */

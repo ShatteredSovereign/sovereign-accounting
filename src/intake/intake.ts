@@ -20,6 +20,7 @@ import { hashFile, toHex } from '../core/hash.ts';
 import { detectMediaType, safeOriginalName } from '../core/source-docs.ts';
 import type { DateOrder } from './bank-csv/dates.ts';
 import type { BankStatement } from './bank-csv/parse.ts';
+import type { CardSignOption } from './card-sign.ts';
 import { readStoredSource } from './extract-stored.ts';
 import { assertTaxYear } from './tax-year-split.ts';
 
@@ -47,6 +48,8 @@ export interface IntakeOptions {
   readonly provenance?: Provenance;
   /** When set, only rows whose txn_date falls in this tax year are proposed. */
   readonly taxYear?: number;
+  /** Override automatic credit-card sign detection: auto, charge-negative, or charge-positive. */
+  readonly cardSign?: CardSignOption;
 }
 
 /** The outcome for one file: added, duplicate (same bytes already stored) or skipped (with reason), the source number it became, the proposal range it produced, and the parsed statement with its checks. */
