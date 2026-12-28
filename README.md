@@ -4,13 +4,13 @@
 [![License: Source-Available](https://img.shields.io/badge/license-Source--Available-blue.svg)](LICENSE)
 [![Node 24+](https://img.shields.io/badge/node-24%2B-339933.svg)](https://nodejs.org/)
 [![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](package.json)
-[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#limits)
+[![Status: 0.2.0](https://img.shields.io/badge/status-0.2.0-orange.svg)](#limits)
 
 ![A quarter of synthetic books: intake, proposals, refusals, sign-off, trial balance, reconciliation, verify and a tamper check](docs/demo.gif)
 
 *One real run on 100% made-up data (a shop that does not exist). Read the full output in the [synthetic walkthrough](docs/demo/2026-12-21-synthetic-walkthrough.md).*
 
-**Status: pre-alpha (0.0.0). The bookkeeping core and a first slice of intake (bank and card CSVs, PDFs and receipt images) exist. Not on npm. Do not use it for real books yet.**
+**Status: 0.2.0. The bookkeeping core and a first slice of intake (bank and card CSVs, PDFs and receipt images) exist. Do not use it for real books yet.**
 
 A source-available, local-first double-entry bookkeeping CLI and library for Node.js, built on one rule: **agents propose, code checks, and only people sign off.**
 
@@ -84,7 +84,7 @@ Needs Node.js 24+ and Python 3 (only for the pseudo-terminal that stands in for 
 
 ## Install and explore by hand
 
-You need [Node.js](https://nodejs.org/) 24 or newer (an ES module package, and it needs the built-in `node:sqlite` module so the core stays at zero runtime dependencies) and git. The package is not published, so you build it from the source and install the file that produces:
+You need [Node.js](https://nodejs.org/) 24 or newer (an ES module package, and it needs the built-in `node:sqlite` module so the core stays at zero runtime dependencies) and git. Build from this source checkout and install the packed tarball:
 
 ```sh
 git clone https://github.com/ShatteredSovereign/sovereign-accounting.git
@@ -95,7 +95,7 @@ cd ..
 mkdir my-books
 cd my-books
 npm init -y
-npm install ../sovereign-accounting/sovereign-accounting-0.0.0.tgz
+npm install ../sovereign-accounting/sovereign-accounting-0.2.0.tgz
 npx sa --help
 ```
 
@@ -247,12 +247,14 @@ sa check-update          # human-readable
 sa check-update --json   # machine-readable
 ```
 
-This is the only time the tool looks for updates, and it happens only when you run this command. It makes one read-only HTTPS request to `https://registry.npmjs.org/sovereign-accounting/latest`, gives up after 5 seconds, and installs nothing. No command checks for updates on startup or in the background, every other command stays offline, and nothing is sent beyond the package name in the URL. It never opens the books file. This package is not on npm yet, so the command currently reports that no published version was found.
+This is the only time the tool looks for updates, and it happens only when you run this command. It makes one read-only HTTPS request to `https://registry.npmjs.org/sovereign-accounting/latest`, gives up after 5 seconds, and installs nothing. No command checks for updates on startup or in the background, every other command stays offline, and nothing is sent beyond the package name in the URL. It never opens the books file.
+
+This repository is source-available commercial software in Sovereign Suite. For production or commercial updates, use the Sovereign Suite desktop installer at https://infinitesystems.org.
 
 | Result | Output | Exit code |
 | --- | --- | --- |
 | Up to date | `sovereign-accounting <version> is up to date.` (or a note when your copy is newer than npm's `latest`) | 0 |
-| Update available | Current version, latest version, `npm install -g sovereign-accounting@latest` and `npx sovereign-accounting@latest` | 0 |
+| Update available | Current version and latest version reported by the registry check | 0 |
 | Not published on npm | Says no published version was found | 0 |
 | Offline, timeout, or an unusable registry response | `Could not check for updates: ...` on standard error, no stack trace | 2 |
 
@@ -305,7 +307,7 @@ It is tamper-evident, not tamper-proof. Database triggers refuse edits and delet
 
 ## Limits
 
-- Pre-alpha. The file format may change before 0.1, and there is no migration path promised yet.
+- The file format may change, and there is no migration path promised yet.
 - Needs Node 24 or newer. `node:sqlite` is still marked release candidate by Node.
 - One writer at a time per books file (others wait up to 5 seconds, then get a clear error).
 - Quotes are only checked for CSV and text sources. PDF and image quotes are recorded as unchecked.
@@ -349,22 +351,6 @@ Ideas borrowed with thanks: RFC 8785 (JSON canonicalization), RFC 4180 (CSV) and
 ## Conformance
 
 Versioned cross-language JSON conformance vectors live in [`conformance/`](conformance/README.md) and are verified in CI via `test/conformance.test.ts`.
-
-## License
-
-**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
-
-Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).
-
-## More from Tyler
-
-Other local-first, zero-runtime-dependency tools by [Tyler Tolbert](https://github.com/ShatteredSovereign):
-
-- [sovereign-mcp-auditor](https://github.com/ShatteredSovereign/sovereign-mcp-auditor): logs MCP traffic, shows latency and errors per server, and scans local MCP server source
-- [sovereign-repo-guardrails](https://github.com/ShatteredSovereign/sovereign-repo-guardrails): small command-line checks that keep a repository honest: secret scan, dead exports, dependency audit and code-smell ratchets
-- [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): dependency-free SSE stream parsers and tool-call accumulation for OpenAI-compatible and Anthropic streaming APIs
-- [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): dependency-free text extraction from .docx, .xlsx and .pptx files, with limits against zip bombs
-- [sovereign-pdf-extract](https://github.com/ShatteredSovereign/sovereign-pdf-extract): local-first PDF and offline OCR text extraction with review flags and citations
 
 ## Bookkeeping Exports and Tax Handoff
 
@@ -417,3 +403,19 @@ import { Books, form1099NecThresholdCents } from 'sovereign-accounting';
 ```
 
 Form 1099-NEC Box 1 and 1099-MISC general thresholds are $600 for tax year 2025 and prior, and $2,000 for tax year 2026 and later. Form 1099-MISC Box 10 attorney gross proceeds stay at $600. C-Corp and S-Corp general services stay exempt; attorneys' fees, attorney gross proceeds, and medical/health care payments remain reportable. Payment-card and third-party network amounts under IRC §6050W are excluded from the 1099-NEC/MISC total.
+
+## License
+
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).
+
+## More from Tyler
+
+Other local-first, zero-runtime-dependency tools by [Tyler Tolbert](https://github.com/ShatteredSovereign):
+
+- [sovereign-mcp-auditor](https://github.com/ShatteredSovereign/sovereign-mcp-auditor): logs MCP traffic, shows latency and errors per server, and scans local MCP server source
+- [sovereign-repo-guardrails](https://github.com/ShatteredSovereign/sovereign-repo-guardrails): small command-line checks that keep a repository honest: secret scan, dead exports, dependency audit and code-smell ratchets
+- [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): dependency-free SSE stream parsers and tool-call accumulation for OpenAI-compatible and Anthropic streaming APIs
+- [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): dependency-free text extraction from .docx, .xlsx and .pptx files, with limits against zip bombs
+- [sovereign-pdf-extract](https://github.com/ShatteredSovereign/sovereign-pdf-extract): local-first PDF and offline OCR text extraction with review flags and citations
