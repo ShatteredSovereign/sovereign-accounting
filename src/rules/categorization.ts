@@ -26,6 +26,7 @@ export interface CategorizationRule {
   readonly id: string;
   readonly priority: number;
   readonly matchContains: readonly string[];
+  readonly matchRegex?: readonly string[];
   readonly direction: FlowDirection;
   readonly minAbsCents?: bigint;
   readonly maxAbsCents?: bigint;
@@ -74,15 +75,33 @@ function validateSplits(ruleId: string, splits: readonly SplitLegSpec[]): void {
   }
 }
 
+function assertRegexToken(ruleId: string, pattern: string): void {
+  if (pattern.trim() === '') fail('INVALID_INPUT', `rule "${ruleId}" matchRegex tokens must be non-empty`);
+  try {
+    RegExp(pattern, 'i');
+  } catch {
+    fail('INVALID_INPUT', `rule "${ruleId}" matchRegex token is not a valid pattern`);
+  }
+}
+
+function assertRuleMatchers(rule: CategorizationRule): void {
+  const regex = rule.matchRegex ?? [];
+  if (rule.matchContains.length === 0 && regex.length === 0) {
+    fail('INVALID_INPUT', `rule "${rule.id}" must have non-empty matchContains tokens`);
+  }
+  if (rule.matchContains.some((s) => s.trim() === '')) {
+    fail('INVALID_INPUT', `rule "${rule.id}" must have non-empty matchContains tokens`);
+  }
+  for (const pattern of regex) assertRegexToken(rule.id, pattern);
+}
+
 /** Validate a categorization rule before use (fail-closed on bad bps or bounds, FM-029). */
 export function validateCategorizationRule(rule: CategorizationRule): CategorizationRule {
   if (rule.id.trim() === '') fail('INVALID_INPUT', 'rule id must be non-empty');
   if (!Number.isFinite(rule.priority) || !Number.isInteger(rule.priority)) {
     fail('INVALID_INPUT', `rule "${rule.id}" priority must be a finite integer`);
   }
-  if (rule.matchContains.length === 0 || rule.matchContains.some((s) => s.trim() === '')) {
-    fail('INVALID_INPUT', `rule "${rule.id}" must have non-empty matchContains tokens`);
-  }
+  assertRuleMatchers(rule);
   if (rule.minAbsCents !== undefined) assertCents(rule.minAbsCents, 'minAbsCents');
   if (rule.maxAbsCents !== undefined) assertCents(rule.maxAbsCents, 'maxAbsCents');
   validateSplits(rule.id, rule.splits);
@@ -118,13 +137,29 @@ function directionMatches(direction: FlowDirection, amountCents: bigint): boolea
   return direction === 'inflow' ? amountCents > 0n : amountCents < 0n;
 }
 
-function ruleMatchesTx(rule: CategorizationRule, tx: CategorizeTxInput): boolean {
-  if (!directionMatches(rule.direction, tx.amountCents)) return false;
-  const abs = tx.amountCents < 0n ? -tx.amountCents : tx.amountCents;
+function containsTokensMatch(rule: CategorizationRule, description: string): boolean {
+  if (rule.matchContains.length === 0) return true;
+  const lower = description.toLowerCase();
+  return rule.matchContains.every((tok) => lower.includes(tok.toLowerCase()));
+}
+
+function regexTokensMatch(rule: CategorizationRule, description: string): boolean {
+  const patterns = rule.matchRegex ?? [];
+  if (patterns.length === 0) return true;
+  return patterns.some((pattern) => new RegExp(pattern, 'i').test(description));
+}
+
+function amountBoundsMatch(rule: CategorizationRule, amountCents: bigint): boolean {
+  const abs = amountCents < 0n ? -amountCents : amountCents;
   if (rule.minAbsCents !== undefined && abs < rule.minAbsCents) return false;
   if (rule.maxAbsCents !== undefined && abs > rule.maxAbsCents) return false;
-  const lower = tx.description.toLowerCase();
-  return rule.matchContains.every((tok) => lower.includes(tok.toLowerCase()));
+  return true;
+}
+
+function ruleMatchesTx(rule: CategorizationRule, tx: CategorizeTxInput): boolean {
+  if (!directionMatches(rule.direction, tx.amountCents)) return false;
+  if (!amountBoundsMatch(rule, tx.amountCents)) return false;
+  return containsTokensMatch(rule, tx.description) && regexTokensMatch(rule, tx.description);
 }
 
 function buildDraft(

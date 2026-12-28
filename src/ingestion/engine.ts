@@ -92,22 +92,23 @@ function appendIndexRecord(dataDir: string, record: IngestedDocRecord): void {
   appendFileSync(indexPath(dataDir), `${JSON.stringify(record)}\n`, { encoding: 'utf8', mode: 0o600 });
 }
 
-function buildDocRecord(
-  logicalPath: string,
-  sizeBytes: number,
-  fromArchive: string | null,
-  blob: { readonly contentHash: string; readonly storedBlobPath: string },
-): IngestedDocRecord {
+function buildDocRecord(input: {
+  readonly logicalPath: string;
+  readonly sizeBytes: number;
+  readonly fromArchive: string | null;
+  readonly blob: { readonly contentHash: string; readonly storedBlobPath: string };
+  readonly defaultClient: string;
+}): IngestedDocRecord {
   return {
-    contentHash: blob.contentHash,
-    logicalPath,
-    clientSlug: extractClientSlug(logicalPath),
-    taxYear: extractTaxYear(logicalPath),
-    entityType: extractEntityType(logicalPath),
-    docCategory: classifyDocCategory(logicalPath),
-    sizeBytes,
-    fromArchive,
-    storedBlobPath: blob.storedBlobPath,
+    contentHash: input.blob.contentHash,
+    logicalPath: input.logicalPath,
+    clientSlug: extractClientSlug(input.logicalPath, input.defaultClient),
+    taxYear: extractTaxYear(input.logicalPath),
+    entityType: extractEntityType(input.logicalPath),
+    docCategory: classifyDocCategory(input.logicalPath),
+    sizeBytes: input.sizeBytes,
+    fromArchive: input.fromArchive,
+    storedBlobPath: input.blob.storedBlobPath,
     ingestedAt: new Date().toISOString(),
   };
 }
@@ -123,21 +124,26 @@ interface ProcessCounters {
 }
 
 async function processZipFile(
-  dataDir: string,
+  ctx: { readonly dataDir: string; readonly limits: IngestionLimits; readonly defaultClient: string },
   file: DiscoveredFile,
-  limits: IngestionLimits,
   counters: ProcessCounters,
 ): Promise<string> {
   const raw = readFileSync(file.absPath);
-  const leaves = extractZipLeavesSafely(raw, file.relPath, limits);
+  const leaves = extractZipLeavesSafely(raw, file.relPath, ctx.limits);
   counters.archivesExtracted += 1;
   let lastHash = createHash('sha256').update(raw).digest('hex');
   for (const leaf of leaves) {
-    const blob = await storeBufferBlob(dataDir, leaf.data);
+    const blob = await storeBufferBlob(ctx.dataDir, leaf.data);
     lastHash = blob.contentHash;
     if (blob.deduplicated) counters.deduplicatedBlobs += 1;
-    const rec = buildDocRecord(leaf.logicalPath, leaf.data.byteLength, leaf.archivePath, blob);
-    appendIndexRecord(dataDir, rec);
+    const rec = buildDocRecord({
+      logicalPath: leaf.logicalPath,
+      sizeBytes: leaf.data.byteLength,
+      fromArchive: leaf.archivePath,
+      blob,
+      defaultClient: ctx.defaultClient,
+    });
+    appendIndexRecord(ctx.dataDir, rec);
     counters.newlyIngested += 1;
     if (rec.taxYear !== null) counters.years.add(rec.taxYear);
     counters.clients.add(rec.clientSlug);
@@ -146,14 +152,20 @@ async function processZipFile(
 }
 
 async function processRegularFile(
-  dataDir: string,
+  ctx: { readonly dataDir: string; readonly defaultClient: string },
   file: DiscoveredFile,
   counters: ProcessCounters,
 ): Promise<string> {
-  const blob = await storeFileBlobStreaming(dataDir, file.absPath);
+  const blob = await storeFileBlobStreaming(ctx.dataDir, file.absPath);
   if (blob.deduplicated) counters.deduplicatedBlobs += 1;
-  const rec = buildDocRecord(file.relPath, file.sizeBytes, null, blob);
-  appendIndexRecord(dataDir, rec);
+  const rec = buildDocRecord({
+    logicalPath: file.relPath,
+    sizeBytes: file.sizeBytes,
+    fromArchive: null,
+    blob,
+    defaultClient: ctx.defaultClient,
+  });
+  appendIndexRecord(ctx.dataDir, rec);
   counters.newlyIngested += 1;
   if (rec.taxYear !== null) counters.years.add(rec.taxYear);
   counters.clients.add(rec.clientSlug);
@@ -175,6 +187,7 @@ export interface RunIngestionOptions {
   readonly dataDir: string;
   readonly sourceDir: string;
   readonly limits?: Partial<IngestionLimits>;
+  readonly defaultClient?: string;
 }
 
 function validateSourceRoot(sourceDir: string): string {
@@ -188,7 +201,7 @@ function validateSourceRoot(sourceDir: string): string {
 }
 
 async function ingestOneDiscoveredFile(
-  ctx: { readonly dataDir: string; readonly runId: string; readonly rootReal: string; readonly cpFile: string; readonly limits: IngestionLimits },
+  ctx: { readonly dataDir: string; readonly runId: string; readonly rootReal: string; readonly cpFile: string; readonly limits: IngestionLimits; readonly defaultClient: string },
   file: DiscoveredFile,
   completed: Record<string, string>,
   counters: ProcessCounters,
@@ -201,8 +214,8 @@ async function ingestOneDiscoveredFile(
   }
   try {
     const hash = file.relPath.toLowerCase().endsWith('.zip')
-      ? await processZipFile(ctx.dataDir, file, ctx.limits, counters)
-      : await processRegularFile(ctx.dataDir, file, counters);
+      ? await processZipFile(ctx, file, counters)
+      : await processRegularFile(ctx, file, counters);
     completed[key] = hash;
     writeJsonAtomic(ctx.cpFile, {
       schemaVersion: '1.0.0',
@@ -240,7 +253,8 @@ export async function runWholeFolderIngestion(options: RunIngestionOptions): Pro
     clients: new Set<string>(),
     errors: [...walkState.errors],
   };
-  const ctx = { dataDir: options.dataDir, runId, rootReal, cpFile, limits };
+  const defaultClient = (options.defaultClient ?? '').trim() || 'default-client';
+  const ctx = { dataDir: options.dataDir, runId, rootReal, cpFile, limits, defaultClient };
   for (const file of ordered) {
     await ingestOneDiscoveredFile(ctx, file, completed, counters);
   }

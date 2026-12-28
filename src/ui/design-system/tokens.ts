@@ -208,12 +208,19 @@ const TERMS_MODAL_CSS =
   '.sov-terms-pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;padding:12px;border:1px solid var(--sov-border);border-radius:6px;}' +
   '.sov-flex-1{flex:1;}' +
   '.sov-chat-history{max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--sov-border);border-radius:6px;background:var(--sov-bg-subtle);}' +
-  '.sov-chat-turn{font-size:13px;color:var(--sov-ink);}' +
+  '.sov-chat-turn{font-size:13px;color:var(--sov-ink);display:flex;flex-direction:column;gap:6px;}' +
+  '.sov-chat-bubble{padding:8px 10px;border-radius:8px;max-width:92%;border:1px solid var(--sov-border);}' +
+  '.sov-chat-bubble p{margin:0;white-space:pre-wrap;}' +
+  '.sov-chat-user{align-self:flex-end;background:var(--sov-bg-elevated, var(--sov-bg-subtle));}' +
+  '.sov-chat-assistant{align-self:flex-start;background:var(--sov-bg);}' +
   '.sov-printer-preview{max-width:340px;border:1px solid var(--sov-border);border-radius:6px;overflow:hidden;background:#fff;}' +
   '.sov-dup-banner{margin-top:8px;}' +
   '.sov-guide-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px;}' +
   '.sov-guide-step{padding:10px;border:1px solid var(--sov-border);border-radius:6px;}' +
-  '.sov-guide-prompts{flex-wrap:wrap;margin:8px 0;}';
+  '.sov-guide-prompts{flex-wrap:wrap;margin:8px 0;}' +
+  '.sov-byok-details{margin:8px 0 12px;padding:8px;border:1px solid var(--sov-border);border-radius:6px;}' +
+  '.sov-byok-details summary{cursor:pointer;font-weight:600;}' +
+  '.sov-byok-status{margin-bottom:8px;}';
 
 /** Builds the complete zero-dependency Sovereign UI Design System stylesheet. */
 export function buildDesignSystemCss(): string {
