@@ -15,6 +15,8 @@ export interface PeriodLockEvent {
   readonly by: string;
   readonly reason: string;
   readonly at: string;
+  /** Firm seat that requested the lock, when the caller supplied one. */
+  readonly seatId: string | null;
 }
 
 /** Current period-lock state with full append-only audit history. */
@@ -52,10 +54,16 @@ export function createPeriodLockState(): PeriodLockState {
   return { closedThrough: null, history: [] };
 }
 
+function optionalSeatId(seatId: string | undefined): string | null {
+  if (seatId === undefined) return null;
+  const trimmed = seatId.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
 /** Close periods through an ISO date (monotonically advancing when already closed). */
 export function closePeriod(
   state: PeriodLockState,
-  input: { throughDate: string; by: string; reason: string; at: string },
+  input: { throughDate: string; by: string; reason: string; at: string; seatId?: string },
 ): PeriodLockState {
   const throughDate = isoDate(input.throughDate);
   if (input.by.trim() === '' || input.reason.trim() === '') {
@@ -70,6 +78,7 @@ export function closePeriod(
     by: input.by,
     reason: input.reason,
     at: input.at,
+    seatId: optionalSeatId(input.seatId),
   };
   return { closedThrough: throughDate, history: [...state.history, event] };
 }
@@ -77,7 +86,7 @@ export function closePeriod(
 /** Explicitly reopen periods back to a new earlier close date (or null), logged immutably. */
 export function reopenPeriod(
   state: PeriodLockState,
-  input: { newClosedThrough: string | null; by: string; reason: string; at: string },
+  input: { newClosedThrough: string | null; by: string; reason: string; at: string; seatId?: string },
 ): PeriodLockState {
   if (state.closedThrough === null) fail('CONFLICT', 'no closed period exists to reopen');
   if (input.by.trim() === '' || input.reason.trim() === '') {
@@ -93,6 +102,7 @@ export function reopenPeriod(
     by: input.by,
     reason: input.reason,
     at: input.at,
+    seatId: optionalSeatId(input.seatId),
   };
   return { closedThrough: nextDate, history: [...state.history, event] };
 }

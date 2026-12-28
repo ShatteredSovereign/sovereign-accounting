@@ -108,5 +108,20 @@ describe('forensic GL cleanup engine', () => {
   it('rejects invalid scan years and non-positive thresholds', () => {
     assert.throws(() => resolveForensicOptions({ taxYear: 1800 }));
     assert.throws(() => resolveForensicOptions({ taxYear: 2026, yoyPctThreshold: 0n }));
+    assert.throws(() => resolveForensicOptions({ taxYear: 2026, asOfDate: '2025-12-31' }), /taxYear/);
+  });
+
+  it('limits findings to the requested as-of date inside the tax year', () => {
+    const { books } = messyBooks();
+    try {
+      const early = runForensicScan(books, { taxYear: 2026, fromDate: '2026-01-01', asOfDate: '2026-01-31' });
+      assert.equal(early.findings.some((finding) => finding.kind === 'negative_cash'), false);
+      assert.equal(early.findings.some((finding) => finding.kind === 'expensed_capex'), false);
+      const full = runForensicScan(books, { taxYear: 2026 });
+      assert.ok(full.findings.some((finding) => finding.kind === 'negative_cash'));
+      assert.ok(full.findings.some((finding) => finding.kind === 'expensed_capex'));
+    } finally {
+      books.close();
+    }
   });
 });

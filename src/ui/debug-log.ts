@@ -86,6 +86,13 @@ function sanitizePayload(payload: Record<string, unknown>): Record<string, unkno
   return Object.fromEntries(entries);
 }
 
+/** Write an unexpected server error stack to stderr and the opt-in debug log. */
+export function logUiServerError(logger: UiDebugLogger | null, err: unknown): void {
+  const stack = err instanceof Error ? (err.stack ?? `${err.name}: ${err.message}`) : 'non-error throw';
+  process.stderr.write(`${stack}\n`);
+  logger?.record('api', { serverError: true, stack });
+}
+
 /** Create an opt-in JSONL diagnostic logger when an explicit file path is provided. */
 export function createUiDebugLogger(filePath?: string): UiDebugLogger | null {
   if (!filePath || filePath.trim().length === 0) return null;

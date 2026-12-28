@@ -10,6 +10,7 @@ export { renderIngestionScreen } from './ingestion.ts';
 export { renderModulesScreen } from './modules.ts';
 export { renderReconcileScreen } from './reconcile.ts';
 export { renderReportsScreen } from './reports.ts';
+export { renderPeriodCloseScreen } from './period-close.ts';
 export { renderAiChatDrawerHtml, renderAiSettingsCard, renderSettingsScreen, renderTermsModalHtml, renderUpdatesAndFeedbackCard } from './settings-suite.ts';
 export { renderHelpWikiScreen } from './help-wiki.ts';
 export { renderOnboardingScreen } from './onboarding.ts';

@@ -6,14 +6,16 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { handleCoreApiRoute } from './api.ts';
-import { createUiDebugLogger, type UiDebugLogger } from './debug-log.ts';
+import { createUiDebugLogger, logUiServerError, type UiDebugLogger } from './debug-log.ts';
 import { buildDesignSystemCss, renderSovereignEmblemSvg } from './design-system/index.ts';
 import {
   assertLoopbackBindHost,
   enforceRequestSecurity,
   generateCsrfToken,
+  httpErrorMessage,
   sendJson,
   sendText,
+  shouldLogServerError,
 } from './security.ts';
 import { proxySiblingHttpRequest } from '../modules/index.ts';
 import { parsePopoutParams } from '../workspace/index.ts';
@@ -60,6 +62,7 @@ const ROUTE_MAP = new Map<string, UiRouteId>([
   ['/', 'home'],
   ['/transactions', 'transactions'],
   ['/reconcile', 'reconcile'],
+  ['/period-close', 'period-close'],
   ['/arap', 'arap'],
   ['/reports', 'reports'],
   ['/firm', 'firm'],
@@ -129,6 +132,13 @@ async function dispatchApiRoute(
   }
 }
 
+function periodThroughParam(routeId: UiRouteId, url: URL): { readonly periodThrough?: string } {
+  if (routeId !== 'period-close') return {};
+  const through = url.searchParams.get('through');
+  if (through === null || through === '') return {};
+  return { periodThrough: through };
+}
+
 async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: RequestContext): Promise<void> {
   const port = ctx.getPort();
   if (!enforceRequestSecurity(req, res, port, ctx.csrfToken)) return;
@@ -145,6 +155,7 @@ async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: R
     const html = renderWorkspaceShellPage(ctx.session, routeId, ctx.csrfToken, {
       debugEnabled: ctx.debugLogger !== null,
       popout: parsePopoutParams(url.searchParams),
+      ...periodThroughParam(routeId, url),
     });
     ctx.debugLogger?.record('nav', { route: pathname, routeId });
     sendText(res, HTTP_OK, 'text/html; charset=utf-8', html);
@@ -155,8 +166,8 @@ async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: R
 
 function handleIncoming(req: IncomingMessage, res: ServerResponse, ctx: RequestContext): void {
   void dispatchRequest(req, res, ctx).catch((err: unknown) => {
-    const message = err instanceof Error ? err.message : String(err);
-    if (!res.headersSent) sendJson(res, HTTP_BAD_REQUEST, { error: message });
+    if (shouldLogServerError(err)) logUiServerError(ctx.debugLogger, err);
+    if (!res.headersSent) sendJson(res, HTTP_BAD_REQUEST, { error: httpErrorMessage(err) });
   });
 }
 

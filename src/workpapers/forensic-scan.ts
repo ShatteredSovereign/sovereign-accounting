@@ -46,9 +46,14 @@ function yearBounds(year: number): { readonly from: string; readonly to: string;
   return { from: `${String(year)}-01-01`, to: `${String(year)}-12-31`, begin: `${String(year)}-01-01` };
 }
 
+function scanBounds(options: ReturnType<typeof resolveForensicOptions>): { readonly from: string; readonly to: string; readonly begin: string } {
+  const year = yearBounds(options.taxYear);
+  return { from: options.fromDate ?? year.from, to: options.asOfDate ?? year.to, begin: year.begin };
+}
+
 function collectBalanceFindings(books: Books, options: ReturnType<typeof resolveForensicOptions>): ForensicFinding[] {
   const accounts = accountsOf(books);
-  const current = yearBounds(options.taxYear);
+  const current = scanBounds(options);
   const prior = yearBounds(options.priorYear);
   const asOfTb = books.trialBalance({ asOf: current.to });
   const findings: ForensicFinding[] = [];
@@ -67,7 +72,7 @@ function collectBalanceFindings(books: Books, options: ReturnType<typeof resolve
 
 function collectActivityFindings(books: Books, options: ReturnType<typeof resolveForensicOptions>): ForensicFinding[] {
   const accounts = accountsOf(books);
-  const current = yearBounds(options.taxYear);
+  const current = scanBounds(options);
   const prior = yearBounds(options.priorYear);
   const ledgers = books.generalLedger({ from: current.from, to: current.to });
   return [
@@ -84,8 +89,12 @@ function collectActivityFindings(books: Books, options: ReturnType<typeof resolv
   ];
 }
 
-function roundingChecks(books: Books, extras: readonly ForensicExternalComparison[]): RoundingVarianceResult[] {
-  const tb = books.trialBalance();
+function roundingChecks(
+  books: Books,
+  extras: readonly ForensicExternalComparison[],
+  asOf?: string,
+): RoundingVarianceResult[] {
+  const tb = asOf === undefined ? books.trialBalance() : books.trialBalance({ asOf });
   const internal = evaluateRoundingVariance({
     expectedCents: tb.totalDebitCents,
     actualCents: tb.totalCreditCents,
@@ -119,8 +128,8 @@ export function runForensicScan(
     findings,
     yoyFindings,
     pbcQuestions: buildPbcQuestions(findings),
-    ajeProposals: draftForensicAjeProposals(findings, accountsOf(books), `${String(resolved.taxYear)}-12-31`),
-    rounding: roundingChecks(books, extras),
+    ajeProposals: draftForensicAjeProposals(findings, accountsOf(books), resolved.asOfDate ?? `${String(resolved.taxYear)}-12-31`),
+    rounding: roundingChecks(books, extras, resolved.asOfDate),
     findingCount: findings.length,
   };
 }

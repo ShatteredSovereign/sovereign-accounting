@@ -24,6 +24,7 @@ export function renderEnhancedCommandPaletteDrawer(): string {
       '<a class="sov-btn" data-testid="cmd-link-home" href="/">Home</a>',
       '<a class="sov-btn" data-testid="cmd-link-transactions" href="/transactions">Transactions</a>',
       '<a class="sov-btn" data-testid="cmd-link-reconcile" href="/reconcile">Reconcile</a>',
+      '<a class="sov-btn" data-testid="cmd-link-period-close" href="/period-close">Period Close</a>',
       '<a class="sov-btn" data-testid="cmd-link-arap" href="/arap">Invoices &amp; Bills</a>',
       '<a class="sov-btn" data-testid="cmd-link-reports" href="/reports">Reports &amp; Tax Packet</a>',
       '<a class="sov-btn" data-testid="cmd-link-firm" href="/firm">Firm Binder</a>',

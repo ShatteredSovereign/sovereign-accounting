@@ -65,6 +65,8 @@ export type PostedPayload = { id: number; number: number; proposalId: number; si
 /** One append-only period-close or reopen recorded on the journal. */
 export type PeriodLockPayload = {
   id: number; action: 'close' | 'reopen'; throughDate: string; actorId: number; reason: string;
+  /** Optional firm seat that requested the lock; stored on the journal payload. */
+  seatId?: string;
 };
 /** What an extractor read from a source document (P1). checks is the extractor's own report. */
 export type ExtractionPayload = {

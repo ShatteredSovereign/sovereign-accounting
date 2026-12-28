@@ -11,7 +11,7 @@ import { Books, parseMoney } from '../core/index.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
 import { handleBuyerApiRoute } from './api-buyer.ts';
 import { handleAssistantChatRoute, handleGuideApiRoute } from './api-guide.ts';
-import { handleForensicApiRoute } from './api-forensic.ts';
+import { handleCloseReviewApiRoute } from './api-period-close.ts';
 import { importUploadedFile } from './api-import.ts';
 import type { UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
@@ -240,7 +240,7 @@ export async function handleScreenApiRoute(
   if (await handleBuyerApiRoute(session, req, res, route.pathname)) return true;
   if (await handleGuideApiRoute(session, req, res, route.pathname)) return true;
   if (await handleAssistantChatRoute(session, req, res, route.pathname)) return true;
-  if (handleForensicApiRoute(session, req, res, route)) return true;
+  if (await handleCloseReviewApiRoute(session, req, res, route)) return true;
   const method = (req.method ?? 'GET').toUpperCase();
   const handler = SCREEN_ROUTES.get(`${method} ${route.pathname}`);
   if (handler === undefined) return false;

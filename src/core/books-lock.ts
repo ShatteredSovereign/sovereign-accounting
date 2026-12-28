@@ -37,13 +37,27 @@ export interface BooksLockWrite {
   readonly record: RecordLock;
 }
 
+function seatIdFromPayload(raw: string): string | null {
+  let parsed: { seatId?: unknown };
+  try {
+    parsed = JSON.parse(raw) as { seatId?: unknown };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'payload is not JSON';
+    fail('SCHEMA', `period lock journal payload is not JSON: ${detail}`);
+  }
+  return typeof parsed.seatId === 'string' && parsed.seatId.trim() !== '' ? parsed.seatId.trim() : null;
+}
+
 /** Rebuild the current lock state from append-only period_lock_events rows. */
 export function readPeriodLockState(store: Store): PeriodLockState {
   const history: PeriodLockEvent[] = [];
   let closedThrough: string | null = null;
   const rows = store.all(
-    `SELECT e.action, e.through_date, e.reason, e.recorded_at, a.handle
-     FROM period_lock_events e JOIN actors a ON a.id = e.actor_id ORDER BY e.id`,
+    `SELECT e.action, e.through_date, e.reason, e.recorded_at, a.handle, j.payload
+     FROM period_lock_events e
+     JOIN actors a ON a.id = e.actor_id
+     JOIN journal j ON j.seq = e.journal_seq
+     ORDER BY e.id`,
   );
   for (const r of rows) {
     const action = str(r.action) === 'reopen' ? 'reopen' : 'close';
@@ -54,6 +68,7 @@ export function readPeriodLockState(store: Store): PeriodLockState {
       by: str(r.handle),
       reason: str(r.reason),
       at: str(r.recorded_at),
+      seatId: seatIdFromPayload(str(r.payload)),
     });
     closedThrough = action === 'reopen' ? (throughDate === 'OPEN' ? null : throughDate) : throughDate;
   }
@@ -86,6 +101,7 @@ function writeLockEvent(ctx: BooksLockWrite, action: 'close' | 'reopen', last: P
     throughDate,
     actorId: ctx.actor.id,
     reason: last.reason,
+    ...(last.seatId === null ? {} : { seatId: last.seatId }),
   };
   const type = action === 'close' ? 'period.closed' : 'period.reopened';
   ctx.record(ctx.actor.id, type, `lock:${throughDate}`, payload);
@@ -95,12 +111,13 @@ function writeLockEvent(ctx: BooksLockWrite, action: 'close' | 'reopen', last: P
 /** Close books through an ISO date. Human-only and append-only. */
 export function closeBooksPeriod(
   ctx: BooksLockWrite,
-  input: { throughDate: string; reason: string },
+  input: { throughDate: string; reason: string; seatId?: string },
 ): PeriodLockState {
   requireHumanLocker(ctx.actor, 'lock');
   const at = isoTimestamp(ctx.clock());
   const next = closePeriod(readPeriodLockState(ctx.store), {
     throughDate: input.throughDate, by: ctx.actor.handle, reason: input.reason, at,
+    ...(input.seatId === undefined ? {} : { seatId: input.seatId }),
   });
   return writeLockEvent(ctx, 'close', lastLockEvent(next, 'close'));
 }
@@ -108,12 +125,13 @@ export function closeBooksPeriod(
 /** Reopen a closed period back to an earlier cutoff (or fully open). Human-only. */
 export function reopenBooksPeriod(
   ctx: BooksLockWrite,
-  input: { newClosedThrough: string | null; reason: string },
+  input: { newClosedThrough: string | null; reason: string; seatId?: string },
 ): PeriodLockState {
   requireHumanLocker(ctx.actor, 'reopen');
   const at = isoTimestamp(ctx.clock());
   const next = reopenPeriod(readPeriodLockState(ctx.store), {
     newClosedThrough: input.newClosedThrough, by: ctx.actor.handle, reason: input.reason, at,
+    ...(input.seatId === undefined ? {} : { seatId: input.seatId }),
   });
   return writeLockEvent(ctx, 'reopen', lastLockEvent(next, 'reopen'));
 }

@@ -60,6 +60,7 @@ Details and limits: [docs/intake.md](docs/intake.md).
 
 - `sa close-year --through YYYY-MM-DD --as <human> --reason "..."` plans a balanced close for any fiscal date, proposes the closing entry, and after a human signs and posts it, records a milestone snapshot and locks the period. Nothing rolls forward automatically on January 1.
 - `sa close-exceptions` lists unclosed prior years, late backdated entries, soft-close overrides, reopenings, and post-filing drift.
+- The Period Close screen (`sa ui` → Period Close) runs that exception report automatically, adds unresolved forensic and rounding findings through the selected through-date, and lets a CPA lock or reopen any period with a reason memo. Nothing closes on its own on January 1.
 - Accrual entries may set `autoReverse: true` so the reversing proposal is staged for the next period.
 
 ## What does not exist yet

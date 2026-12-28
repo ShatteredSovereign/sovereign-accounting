@@ -283,7 +283,7 @@ export class Books {
    * Close books through an ISO date. Only a human may lock. The close is append-only
    * and never moves backwards; ordinary book/opening entries on or before the cutoff are refused.
    */
-  closePeriod(input: { throughDate: string; reason: string }, by: string): PeriodLockState {
+  closePeriod(input: { throughDate: string; reason: string; seatId?: string }, by: string): PeriodLockState {
     return this.store.tx(() => closeBooksPeriod({
       store: this.store, actor: this.actorRow(by), clock: this.clock,
       record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
@@ -291,7 +291,7 @@ export class Books {
   }
 
   /** Reopen a closed period back to an earlier cutoff (or fully open). Human-only, append-only. */
-  reopenPeriod(input: { newClosedThrough: string | null; reason: string }, by: string): PeriodLockState {
+  reopenPeriod(input: { newClosedThrough: string | null; reason: string; seatId?: string }, by: string): PeriodLockState {
     return this.store.tx(() => reopenBooksPeriod({
       store: this.store, actor: this.actorRow(by), clock: this.clock,
       record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },

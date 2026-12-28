@@ -3,6 +3,7 @@
  */
 import { fail } from '../core/errors.ts';
 import type { AccountClass, NormalSide } from '../core/events.ts';
+import { isoDate } from '../core/validate.ts';
 
 /** Default capitalization threshold: $2,500.00. */
 export const DEFAULT_CAPITALIZATION_THRESHOLD_CENTS = 250_000n;
@@ -55,6 +56,8 @@ export interface ForensicAccount {
 /** Configurable scan thresholds. All money fields are bigint cents. */
 export interface ForensicScanOptions {
   readonly taxYear: number;
+  readonly fromDate?: string;
+  readonly asOfDate?: string;
   readonly capitalizationThresholdCents?: bigint;
   readonly yoyPctThreshold?: bigint;
   readonly yoyDollarThresholdCents?: bigint;
@@ -66,6 +69,8 @@ export interface ForensicScanOptions {
 export interface ResolvedForensicOptions {
   readonly taxYear: number;
   readonly priorYear: number;
+  readonly fromDate?: string;
+  readonly asOfDate?: string;
   readonly capitalizationThresholdCents: bigint;
   readonly yoyPctThreshold: bigint;
   readonly yoyDollarThresholdCents: bigint;
@@ -110,12 +115,34 @@ function positiveOrDefault(value: bigint | undefined, fallback: bigint, label: s
   return resolved;
 }
 
+function optionalYearDate(value: string | undefined, taxYear: number, label: string): string | undefined {
+  if (value === undefined) return undefined;
+  const date = isoDate(value, label);
+  if (Number(date.slice(0, 4)) !== taxYear) fail('INVALID_INPUT', `${label} must fall in taxYear`);
+  return date;
+}
+
+function resolveDateRange(
+  options: ForensicScanOptions,
+  taxYear: number,
+): { readonly fromDate?: string; readonly asOfDate?: string } {
+  const fromDate = optionalYearDate(options.fromDate, taxYear, 'fromDate');
+  const asOfDate = optionalYearDate(options.asOfDate, taxYear, 'asOfDate');
+  const rangeEnd = asOfDate ?? `${String(taxYear)}-12-31`;
+  if (fromDate !== undefined && fromDate > rangeEnd) fail('INVALID_INPUT', 'fromDate must be on or before asOfDate');
+  return {
+    ...(fromDate === undefined ? {} : { fromDate }),
+    ...(asOfDate === undefined ? {} : { asOfDate }),
+  };
+}
+
 /** Apply documented defaults and reject non-positive thresholds. */
 export function resolveForensicOptions(options: ForensicScanOptions): ResolvedForensicOptions {
   const taxYear = requireYear(options.taxYear);
   return {
     taxYear,
     priorYear: taxYear - 1,
+    ...resolveDateRange(options, taxYear),
     capitalizationThresholdCents: positiveOrDefault(
       options.capitalizationThresholdCents,
       DEFAULT_CAPITALIZATION_THRESHOLD_CENTS,
