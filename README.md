@@ -12,13 +12,13 @@
 
 **Status: pre-alpha (0.0.0). The bookkeeping core and a first slice of intake (bank and card CSVs, PDFs and receipt images) exist. Not on npm. Do not use it for real books yet.**
 
-An open-source, local-first double-entry bookkeeping CLI and library for Node.js, built on one rule: **agents propose, code checks, and only people sign off.**
+A source-available, local-first double-entry bookkeeping CLI and library for Node.js, built on one rule: **agents propose, code checks, and only people sign off.**
 
 An agent (or a person) proposes a journal entry and cites the document it came from. Code refuses anything that does not balance to the cent, cites nothing, or quotes a line that is not in the cited file. A person reviews the exact content, signs it, and posts it. Every fact is written to an append-only journal where each row's hash covers the row before it, so `sa verify` shows if anything was edited, deleted or slipped in afterwards.
 
 ## Part of Infinite Systems
 
-This repository is the open-source core of a desktop-first accounting module. AI features use **BYOK AI**: you bring your own key.
+This repository is the source-available core of a desktop-first accounting module. AI features use **BYOK AI**: you bring your own key.
 
 - [Desktop product](https://infinitesystems.org/products/accounting)
 - [Live interactive browser sandbox](https://infinitesystems.org/demo/accounting) (no signup required)
@@ -65,6 +65,8 @@ Details and limits: [docs/intake.md](docs/intake.md).
 ## What does not exist yet
 
 No receipt OCR, QuickBooks PDF reports, or image text. Credit-card statement PDFs are read. No categorisation of bank rows. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.
+
+> **Source-Available for public code audit, math verification, and non-commercial evaluation.** This repository is part of Sovereign Suite, which is commercial software, not a free MIT npm package. For production or commercial use, get the official Sovereign Suite desktop installer and a license at https://infinitesystems.org.
 
 ## Quickstart: run the synthetic demo
 
