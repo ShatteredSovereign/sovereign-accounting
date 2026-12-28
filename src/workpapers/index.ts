@@ -30,5 +30,3 @@ export {
   type WorkpaperRole,
   type WriteWorkpaperInput,
 } from './types.ts';
-export { runForensicScan, type ForensicScanReport } from './forensic-scan.ts';
-export { stageForensicAjeProposals } from './forensic-aje.ts';

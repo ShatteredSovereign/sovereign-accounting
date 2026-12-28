@@ -14,7 +14,6 @@ import {
 } from './firmCli.ts';
 import { mcpServeCommand } from './mcpCli.ts';
 import { checklistsEvaluateCommand } from './organizerCli.ts';
-import { forensicDraftCommand, forensicScanCommand, reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
 import { importGlBatchCommand, ingestNoBooksCommand, searchBinderCommand, suiteStatusNoBooksCommand } from './suiteCli.ts';
 import { viewCommand } from './viewerCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
@@ -25,11 +24,11 @@ export { CLOSE_HELP, CLOSE_OPTIONS } from './advancedCli.ts';
 export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   'templates list': templatesListCommand,
   'templates apply': templatesApplyCommand,
-  statements: statementsCommand,
-  reconcile: reconcileCommand,
-  'review-queue': reviewQueueCommand,
-  'forensic scan': forensicScanCommand,
-  'forensic draft': forensicDraftCommand,
+  statements: async (c) => (await import('./reportCli.ts')).statementsCommand(c),
+  reconcile: async (c) => (await import('./reportCli.ts')).reconcileCommand(c),
+  'review-queue': async (c) => (await import('./reportCli.ts')).reviewQueueCommand(c),
+  'forensic scan': async (c) => (await import('./reportCli.ts')).forensicScanCommand(c),
+  'forensic draft': async (c) => (await import('./reportCli.ts')).forensicDraftCommand(c),
   backup: backupCommand,
   'verify-backup': () => 0,
   restore: () => 0,

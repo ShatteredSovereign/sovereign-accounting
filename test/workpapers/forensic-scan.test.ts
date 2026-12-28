@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { Books } from '../../src/core/index.ts';
 import { evaluateRoundingVariance } from '../../src/core/rounding-variance.ts';
-import { runForensicScan, stageForensicAjeProposals } from '../../src/workpapers/index.ts';
+import { stageForensicAjeProposals } from '../../src/workpapers/forensic-aje.ts';
+import { runForensicScan } from '../../src/workpapers/forensic-scan.ts';
 import { resolveForensicOptions } from '../../src/workpapers/forensic-types.ts';
 import { postVia, tempDir } from '../helpers.ts';
 

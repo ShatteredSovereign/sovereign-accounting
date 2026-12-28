@@ -7,7 +7,8 @@ import { main } from '../../src/cli/main.ts';
 import { Books } from '../../src/core/books.ts';
 import { buildPbcQuestions } from '../../src/workpapers/forensic-pbc.ts';
 import { detectAbnormalSigns } from '../../src/workpapers/forensic-offset.ts';
-import { runForensicScan, stageForensicAjeProposals } from '../../src/workpapers/index.ts';
+import { stageForensicAjeProposals } from '../../src/workpapers/forensic-aje.ts';
+import { runForensicScan } from '../../src/workpapers/forensic-scan.ts';
 import { startSaUiServer } from '../../src/ui/server.ts';
 import { postVia, tempDir } from '../helpers.ts';
 

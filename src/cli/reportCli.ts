@@ -17,7 +17,7 @@ import {
   type ReconcileInput,
 } from '../core/index.ts';
 import { buildReviewQueue, DEFAULT_HIGH_VALUE_CENTS } from '../mcp/index.ts';
-import { runForensicScan, stageForensicAjeProposals } from '../workpapers/index.ts';
+import type { ForensicScanReport } from '../workpapers/forensic-scan.ts';
 import { arg, json, money, opt, print, table, UsageError, type Ctx } from './context.ts';
 
 const DEFAULT_FORENSIC_TAX_YEAR = 2026;
@@ -232,7 +232,7 @@ function parseForensicYear(raw: string | undefined): number {
   return Number(raw);
 }
 
-function forensicScanText(report: ReturnType<typeof runForensicScan>): string {
+function forensicScanText(report: ForensicScanReport): string {
   const rows = report.findings.map((f) => [f.kind, f.account, f.varianceCents.toString(), f.summary]);
   const questions = report.pbcQuestions.map((q) => `- ${q.question}`);
   return [
@@ -245,15 +245,18 @@ function forensicScanText(report: ReturnType<typeof runForensicScan>): string {
 }
 
 /** `sa forensic scan [--year YYYY] [--json]` */
-export function forensicScanCommand(c: Ctx): number {
+export async function forensicScanCommand(c: Ctx): Promise<number> {
+  const { runForensicScan } = await import('../workpapers/forensic-scan.ts');
   const report = runForensicScan(c.books, { taxYear: parseForensicYear(opt(c, 'year')) });
   return print(c, report, () => forensicScanText(report));
 }
 
 /** `sa forensic draft --as HANDLE [--year YYYY]` stages PROPOSED AJEs; never posts. */
-export function forensicDraftCommand(c: Ctx): number {
+export async function forensicDraftCommand(c: Ctx): Promise<number> {
   const actor = opt(c, 'as');
   if (actor === undefined) throw new UsageError('missing --as <handle>');
+  const { runForensicScan } = await import('../workpapers/forensic-scan.ts');
+  const { stageForensicAjeProposals } = await import('../workpapers/forensic-aje.ts');
   const report = runForensicScan(c.books, { taxYear: parseForensicYear(opt(c, 'year')) });
   const ids = stageForensicAjeProposals(c.books, report.ajeProposals, actor);
   return print(c, { proposalIds: ids, posted: false }, () =>
