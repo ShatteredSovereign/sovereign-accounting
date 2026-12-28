@@ -2,7 +2,8 @@
   "name": "sovereign-accounting",
   "version": "0.2.0",
   "description": "Local-first bookkeeping and accounting core for Grok Build and AI agents where code checks invariants and only people sign off.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
   "author": "Tyler Tolbert",
   "type": "module",
   "repository": {
