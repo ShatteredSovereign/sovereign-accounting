@@ -18,7 +18,7 @@ function renderUpgradeCard(): string {
   return renderCard({
     title: 'Zero-Login Solo Mode (1-Click Upgrade to Multi-Seat Firm Server)',
     bodyHtml: [
-      '<p class="sov-metric-sub">Personal and Solo Business workspaces run locally with zero login and zero setup friction. Upgrade below only if you want multi-seat local login, per-client RBAC, segregation of duties, and an append-only audit log.</p>',
+      '<p class="sov-metric-sub">Personal and Solo Business workspaces run locally with zero login and zero setup friction. Upgrade to Multi-Seat Firm Server when you want Partner and Staff logins, role permissions, and Offline TOTP 2FA with printed recovery codes, plus 1-click Partner local reset. Multi-Seat mode also adds per-client access rules, segregation of duties, and an append-only audit log.</p>',
       '<div class="sov-stack-sm">',
       '<input id="sov-firm-name" data-testid="firm-upgrade-name" class="sov-input" placeholder="Firm or Business Name" value="Sovereign CPA Firm"/>',
       '<input id="sov-firm-admin-user" data-testid="firm-upgrade-user" class="sov-input" placeholder="Initial Partner Username" value="partner"/>',

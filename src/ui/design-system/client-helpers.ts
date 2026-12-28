@@ -82,8 +82,11 @@ export function stepQuickBooksDate(isoDate: string, key: string, todayIso?: stri
 export function matchKeyboardShortcut(ev: {
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
+  readonly shiftKey?: boolean;
   readonly key: string;
 }): string | null {
+  // Browser hard-reload is Ctrl/Cmd+Shift+R; never treat Shift chords as app shortcuts.
+  if (ev.shiftKey === true) return null;
   if (!ev.ctrlKey && !ev.metaKey) return null;
   return SHORTCUT_ACTION_MAP.get(ev.key.toLowerCase()) ?? null;
 }

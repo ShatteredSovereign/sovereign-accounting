@@ -151,8 +151,10 @@ html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var
 .sov-badge-danger { background: var(--sov-danger-soft); color: var(--sov-danger); }
 .sov-badge-accent { background: var(--sov-accent-soft); color: var(--sov-accent); border: 1px solid var(--sov-border-strong); }
 .sov-table-wrap { overflow-x: auto; border: 1px solid var(--sov-border); border-radius: 6px; background: var(--sov-bg-surface); min-width: 0; max-width: 100%; }
-.sov-table { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
-.sov-table thead th { position: sticky; top: 0; background: var(--sov-bg-subtle); color: var(--sov-ink-2); font-weight: 600; text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--sov-border-strong); z-index: 2; overflow-wrap: anywhere; }
+.sov-ingestion-table-wrap { max-height: min(60vh, 520px); overflow: auto; }
+.sov-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; table-layout: fixed; }
+.sov-table thead { position: sticky; top: 0; background: var(--sov-bg-surface); z-index: 2; }
+.sov-table thead th { position: sticky; top: 0; background: var(--sov-bg-surface); color: var(--sov-ink-2); font-weight: 600; text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--sov-border-strong); z-index: 2; overflow-wrap: anywhere; }
 .sov-table tbody td, .sov-table tfoot td { padding: 8px 12px; border-bottom: 1px solid var(--sov-border); vertical-align: top; overflow-wrap: anywhere; }
 .sov-table tbody tr:hover { background: var(--sov-accent-soft); }
 .sov-reports-table td.sov-num, .sov-reports-table th.sov-num { width: 8.5rem; }
@@ -173,6 +175,10 @@ html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var
 .sov-drawer { position: fixed; top: 56px; right: 0; bottom: 0; width: min(520px, 94vw); background: var(--sov-bg-surface); border-left: 1px solid var(--sov-border-strong); box-shadow: var(--sov-shadow-md); padding: 18px; overflow-y: auto; z-index: 30; transform: translateX(110%); visibility: hidden; pointer-events: none; transition: transform 180ms ease-out, visibility 180ms ease-out; }
 .sov-drawer[hidden] { display: block; }
 .sov-drawer.sov-drawer-visible { transform: translateX(0); visibility: visible; pointer-events: auto; }
+.sov-ai-drawer, .sov-ai-drawer[hidden] { display: flex; flex-direction: column; height: 100%; max-height: calc(100vh - 56px); overflow: hidden; }
+.sov-ai-drawer .sov-drawer-head { flex-shrink: 0; }
+.sov-ai-drawer-body { flex: 1; min-height: 0; overflow-y: auto; }
+.sov-ai-drawer-composer { flex-shrink: 0; padding-top: 8px; border-top: 1px solid var(--sov-border); background: var(--sov-bg-surface); }
 .sov-shortcut-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; padding: 6px 16px; font-size: 11.5px; color: var(--sov-ink-muted); background: var(--sov-bg-surface); border-top: 1px solid var(--sov-border); }
 .sov-kbd { font-family: var(--sov-font-mono); padding: 1px 5px; border: 1px solid var(--sov-border-strong); border-radius: 4px; background: var(--sov-bg-subtle); color: var(--sov-ink); }
 .sov-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 9px 14px; border-radius: 6px; border: 1px solid var(--sov-border-strong); background: var(--sov-bg-surface); color: var(--sov-ink); font-size: 14.5px; font-weight: 500; cursor: pointer; text-decoration: none; }
@@ -220,7 +226,7 @@ const TERMS_MODAL_CSS =
   '.sov-terms-dialog{max-width:680px;width:100%;max-height:90vh;overflow:auto;}' +
   '.sov-terms-pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;padding:12px;border:1px solid var(--sov-border);border-radius:6px;}' +
   '.sov-flex-1{flex:1;}' +
-  '.sov-chat-history{max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--sov-border);border-radius:6px;background:var(--sov-bg-subtle);}' +
+  '.sov-chat-history{display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--sov-border);border-radius:6px;background:var(--sov-bg-subtle);}' +
   '.sov-chat-history:empty{display:none;}' +
   '.sov-chat-turn{font-size:13px;color:var(--sov-ink);display:flex;flex-direction:column;gap:6px;}' +
   '.sov-chat-bubble{padding:8px 10px;border-radius:8px;max-width:92%;border:1px solid var(--sov-border);}' +

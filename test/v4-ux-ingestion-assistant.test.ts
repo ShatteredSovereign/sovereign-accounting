@@ -118,10 +118,11 @@ describe('assistant drawer, ingestion table, and motion polish', () => {
     try {
       await acceptAndSetup(srv.url, srv.csrfToken, 'Acme Test Consulting LLC');
       const page = await (await fetch(`${srv.url}/ingestion`)).text();
-      assert.match(page, /<th>Filename<\/th>/);
+      assert.match(page, /<th>Filename<\/th><th>Category<\/th><th>Year<\/th>/);
       assert.match(page, /notes-2025\.txt/);
       assert.match(page, />2025</);
       assert.match(page, />2026</);
+      assert.match(page, /data-testid="ingestion-year">—</);
       assert.match(page, /Show all \(\d+\)/);
       assert.match(page, /skipped: 2/);
       assert.match(page, /data-ingest-row="15"[^>]*hidden/);

@@ -81,11 +81,13 @@ export function renderModalDrawer(input: {
   readonly title: string;
   readonly bodyHtml: string;
   readonly open?: boolean;
+  readonly className?: string;
 }): string {
   const hiddenAttr = input.open === true ? '' : ' hidden';
+  const extraClass = input.className === undefined || input.className === '' ? '' : ` ${escapeHtml(input.className)}`;
   return [
-    `<aside id="${escapeHtml(input.id)}" class="sov-drawer" role="dialog" aria-label="${escapeHtml(input.title)}"${hiddenAttr}>`,
-    `<div class="sov-card-head"><h2 class="sov-card-title">${escapeHtml(input.title)}</h2><button type="button" class="sov-btn" data-close-drawer="${escapeHtml(input.id)}" data-testid="drawer-close-${escapeHtml(input.id)}">Close</button></div>`,
+    `<aside id="${escapeHtml(input.id)}" class="sov-drawer${extraClass}" role="dialog" aria-label="${escapeHtml(input.title)}"${hiddenAttr}>`,
+    `<div class="sov-card-head sov-drawer-head"><h2 class="sov-card-title">${escapeHtml(input.title)}</h2><button type="button" class="sov-btn" data-close-drawer="${escapeHtml(input.id)}" data-testid="drawer-close-${escapeHtml(input.id)}">Close</button></div>`,
     input.bodyHtml,
     '</aside>',
   ].join('');
