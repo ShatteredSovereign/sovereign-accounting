@@ -494,7 +494,7 @@ describe('feedback preview and submit', () => {
       const allowed = [...FEEDBACK_PAYLOAD_KEYS];
       const keys = Object.keys(received).sort();
       for (const key of keys) {
-        assert.equal(allowed.includes(key), true, `unexpected feedback payload key: ${key}`);
+        assert.equal((allowed as readonly string[]).includes(key), true, `unexpected feedback payload key: ${key}`);
       }
       assert.equal(keys.includes('diagnostics'), false);
       assert.equal(keys.includes('replyEmail'), false);
