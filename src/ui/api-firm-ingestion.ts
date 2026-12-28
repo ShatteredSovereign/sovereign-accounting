@@ -17,6 +17,7 @@ import {
   type FirmRole,
 } from '../firm-server/index.ts';
 import { addWorkpaperMount, loadStorageConfig, readIngestedIndex, runWholeFolderIngestion } from '../ingestion/index.ts';
+import { handleFirmMfaApiRoute } from './api-firm-mfa.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
 
@@ -70,7 +71,11 @@ async function handleFirmLogin(session: UiWorkspaceSession, req: IncomingMessage
   const parsed = await readJsonBody(req);
   if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
   try {
-    const result = loginFirmSeat(session.dataDir, strField(parsed.data, 'username'), strField(parsed.data, 'password'));
+    const totpOrRecovery = strField(parsed.data, 'totpCode') || strField(parsed.data, 'recoveryCode') || strField(parsed.data, 'secondFactor');
+    const result = loginFirmSeat(session.dataDir, strField(parsed.data, 'username'), strField(parsed.data, 'password'), {
+      totpCode: totpOrRecovery,
+      recoveryCode: totpOrRecovery,
+    });
     session.activeFirmToken = result.token;
     session.contextBus.update({
       activeSeatId: result.seat.seatId,
@@ -163,6 +168,7 @@ async function handleRunIngestion(session: UiWorkspaceSession, req: IncomingMess
     const summary = await runWholeFolderIngestion({
       dataDir: session.dataDir,
       sourceDir: strField(parsed.data, 'sourceDir'),
+      defaultClient: session.contextBus.getState().activeCompanyName,
     });
     sendJson(res, HTTP_OK, { summary });
   } catch (err) {
@@ -192,6 +198,7 @@ export async function handleFirmIngestionApiRoute(
   res: ServerResponse,
   pathname: string,
 ): Promise<boolean> {
+  if (await handleFirmMfaApiRoute(session, req, res, pathname)) return true;
   const key = `${(req.method ?? 'GET').toUpperCase()} ${pathname}`;
   const handler = FIRM_INGESTION_ROUTES.get(key);
   if (handler === undefined) return false;

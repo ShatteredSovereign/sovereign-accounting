@@ -54,7 +54,15 @@ function handleGetIntakeTray(session: UiWorkspaceSession, res: ServerResponse): 
 function parseIntakeBody(
   session: UiWorkspaceSession,
   data: Record<string, unknown>,
-): { readonly targetClientId: string; readonly filename: string; readonly mimeType: string; readonly contentText: string; readonly note: string; readonly source: IntakeFilingSource } | null {
+): {
+  readonly targetClientId: string;
+  readonly filename: string;
+  readonly mimeType: string;
+  readonly contentText: string;
+  readonly contentBase64: string;
+  readonly note: string;
+  readonly source: IntakeFilingSource;
+} | null {
   const filename = str(data, 'filename');
   if (!filename) return null;
   const activeClientId = session.contextBus.getState().activeCompanyId || 'default';
@@ -64,6 +72,7 @@ function parseIntakeBody(
     filename,
     mimeType: str(data, 'mimeType', 'application/octet-stream'),
     contentText: typeof data['contentText'] === 'string' ? data['contentText'] : '',
+    contentBase64: typeof data['contentBase64'] === 'string' ? data['contentBase64'] : '',
     note: str(data, 'note'),
     source: isIntakeFilingSource(rawSource) ? rawSource : 'tray_drop',
   };

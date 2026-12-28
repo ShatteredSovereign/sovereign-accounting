@@ -11,3 +11,4 @@ export {
   type FlowDirection,
   type SplitLegSpec,
 } from './categorization.ts';
+export { BANK_IMPORT_FALLBACK_ACCOUNT, FIXED_ASSET_CAPITALIZATION_CENTS, buildBankImportRules, ensureBankImportFallback } from './bank-import-rules.ts';

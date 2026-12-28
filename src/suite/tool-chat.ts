@@ -28,9 +28,9 @@ function cashAccountRows(books: Books): readonly { readonly account: string; rea
 export function formatCashBalanceReply(books: Books): string {
   const rows = cashAccountRows(books);
   const total = rows.reduce((sum, r) => sum + r.cents, 0n);
-  const detail = rows.map((r) => `${r.account} ${r.name} ${money(r.cents)}`).join('; ');
+  const detail = rows.map((r) => `${r.account} ${r.name}`).join('; ');
   const open = books.status().openProposals;
-  const body = detail === '' ? `Cash balance: ${money(total)}` : `Cash balance: ${money(total)} [${detail}]`;
+  const body = detail === '' ? `Cash balance: ${money(total)}` : `Cash balance: ${money(total)} (${detail})`;
   return `${body}${pendingSuffix(open)}.`;
 }
 

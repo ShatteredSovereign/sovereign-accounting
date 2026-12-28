@@ -50,6 +50,7 @@ async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
   if (booksPath === null) { sendJson(ctx.res, HTTP_BAD_REQUEST, { error: 'No active books initialized' }); return; }
   const parsed = await readJsonBody(ctx.req);
   if (!parsed.ok) { sendJson(ctx.res, parsed.status, { error: parsed.error }); return; }
+  ctx.session.lastImportNotice = null;
   const filename = strField(parsed.data, 'filename', 'statement.csv');
   const contentBase64 = strField(parsed.data, 'contentBase64');
   const rawBytes = contentBase64 !== '' ? Buffer.from(contentBase64, 'base64') : Buffer.from(strField(parsed.data, 'content'), 'utf8');
@@ -105,6 +106,7 @@ async function handleApproveProposals(ctx: ScreenRouteCtx): Promise<void> {
   const books = Books.open(ctx.session.activeBooksPath);
   try {
     const postedEntries = approveTargetProposals(books, parsed.data['proposalId']);
+    ctx.session.lastImportNotice = null;
     sendJson(ctx.res, HTTP_OK, { ok: true, postedCount: postedEntries.length, postedEntries });
   } finally {
     books.close();

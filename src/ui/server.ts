@@ -70,6 +70,7 @@ const ROUTE_MAP = new Map<string, UiRouteId>([
   ['/ingestion', 'ingestion'],
   ['/onboarding', 'onboarding'],
   ['/help', 'help'],
+  ['/help-wiki', 'help'],
 ]);
 
 interface RequestContext {

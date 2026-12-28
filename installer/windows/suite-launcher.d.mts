@@ -50,3 +50,19 @@ export function readInstalledSetup(installRoot: string): {
 export function waitForHttpOk(url: string, timeoutMs?: number): Promise<boolean>;
 export function openDefaultBrowser(url: string): void;
 export function main(argv?: readonly string[], installRoot?: string): Promise<number>;
+
+export function desktopBrowserCandidates(env?: NodeJS.ProcessEnv): string[];
+export function desktopWindowUserDataDir(env?: NodeJS.ProcessEnv): string;
+export function buildDesktopWindowLaunch(
+  url: string,
+  opts?: {
+    env?: NodeJS.ProcessEnv;
+    existsSync?: (path: string) => boolean;
+    userDataDir?: string;
+  },
+): {
+  mode: 'app-window' | 'browser-tab';
+  command: string;
+  args: string[];
+  userDataDir: string | null;
+};

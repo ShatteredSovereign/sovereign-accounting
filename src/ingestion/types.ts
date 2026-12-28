@@ -80,6 +80,7 @@ export interface IngestionSummary {
   readonly totalDiscovered: number;
   readonly newlyIngested: number;
   readonly skippedCheckpoint: number;
+  readonly skippedMedia: number;
   readonly deduplicatedBlobs: number;
   readonly archivesExtracted: number;
   readonly errors: readonly IngestionError[];

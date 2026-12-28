@@ -9,6 +9,8 @@ import { evaluateIrc7216Warning, type Irc7216WarningResult } from '../compliance
 import { ensureSafeDir, readJsonFileOrNull, writeJsonAtomic } from '../modules/fs-atomic.ts';
 import { listModulesWithState } from '../modules/registry.ts';
 import { validateEndpointUrl } from '../security/endpoint.ts';
+import { answerByokHelp } from './byok-help.ts';
+import { answerHelpWikiChat } from './help-chat.ts';
 import { answerBooksChat } from './tool-chat.ts';
 
 /** Supported AI configuration providers (deterministic requires zero network calls). */
@@ -100,6 +102,22 @@ export interface ToolChatReply {
   readonly mode: 'deterministic';
   readonly toolCalled: string;
   readonly reply: string;
+  readonly helpHref?: string;
+}
+
+function answerOfflineHelp(prompt: string): ToolChatReply | null {
+  const byokHelp = answerByokHelp(prompt);
+  if (byokHelp !== null) {
+    return { mode: 'deterministic', toolCalled: 'assistant.byokHelp', reply: byokHelp };
+  }
+  const wikiHelp = answerHelpWikiChat(prompt);
+  if (wikiHelp === null) return null;
+  return {
+    mode: 'deterministic',
+    toolCalled: wikiHelp.toolCalled,
+    reply: wikiHelp.reply,
+    helpHref: wikiHelp.helpHref,
+  };
 }
 
 /**
@@ -110,6 +128,8 @@ export function runDeterministicToolChat(
   prompt: string,
   context: { readonly dataDir: string; readonly activeBooksPath: string | null },
 ): ToolChatReply {
+  const offlineHelp = answerOfflineHelp(prompt);
+  if (offlineHelp !== null) return offlineHelp;
   const lower = prompt.trim().toLowerCase();
   if (lower.includes('module')) {
     const mods = listModulesWithState(context.dataDir);

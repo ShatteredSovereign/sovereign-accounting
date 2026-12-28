@@ -68,6 +68,11 @@ async function handleSaveByokConfig(session: UiWorkspaceSession, req: IncomingMe
   }
 }
 
+function handleClearByokKey(session: UiWorkspaceSession, res: ServerResponse): void {
+  const config = session.byokService.clearApiKey();
+  sendJson(res, HTTP_OK, { config, budget: session.byokService.budgetGuard.getSnapshot() });
+}
+
 async function handleUpdateByokRate(session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const parsed = await readJsonBody(req);
   if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
@@ -198,6 +203,7 @@ type ByokPrinterRoute = (
 const BYOK_PRINTER_ROUTES: ReadonlyMap<string, ByokPrinterRoute> = new Map<string, ByokPrinterRoute>([
   ['GET /api/byok/state', (s, _q, r) => { sendJson(r, HTTP_OK, s.byokService.getStateSnapshot()); }],
   ['POST /api/byok/config', (s, q, r) => handleSaveByokConfig(s, q, r)],
+  ['POST /api/byok/clear-key', (s, _q, r) => { handleClearByokKey(s, r); }],
   ['POST /api/byok/rates', (s, q, r) => handleUpdateByokRate(s, q, r)],
   ['POST /api/byok/chat', (s, q, r) => handleByokChat(s, q, r)],
   ['GET /api/byok/export', (s, _q, r, sp) => { handleByokExport(s, sp, r); }],

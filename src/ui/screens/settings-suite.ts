@@ -9,6 +9,7 @@ import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderByokChatAndCostCard } from './byok-chat-card.ts';
 import { buildPermittedClientOptionsHtml } from './intake-tray-drawer.ts';
 import { renderPrinterCalibrationCard } from './printer-calibration-card.ts';
+import { renderAssistantByokSection } from './assistant-byok.ts';
 
 const REPO_URL = 'https://github.com/ShatteredSovereign/sovereign-accounting';
 
@@ -88,34 +89,48 @@ export function renderTermsModalHtml(session: UiWorkspaceSession): string {
   ].join('');
 }
 
+function renderAiChatFilingHtml(clientOpts: string): string {
+  return [
+    '<hr/>',
+    '<div class="sov-stack-sm sov-mt-sm">',
+    '<strong>Drag-and-Drop Chat Filing (ACL-Gated)</strong>',
+    `<label class="sov-metric-sub">File to Client <select id="sov-chat-file-client" data-testid="chat-file-client" class="sov-select">${clientOpts}</select></label>`,
+    '<div id="sov-chat-dropzone" data-testid="chat-dropzone" class="sov-dropzone" tabindex="0" role="region" aria-label="Chat Filing Dropzone">',
+    'Drop email attachment or document here, or <label class="sov-btn" for="sov-chat-file-input">Browse</label>',
+    '<input id="sov-chat-file-input" data-testid="chat-file-input" type="file" hidden/>',
+    '</div>',
+    '<div id="sov-chat-file-status" data-testid="chat-file-status" class="sov-metric-sub" role="status"></div>',
+    '</div>',
+  ].join('');
+}
+
 /** Renders the optional Tool-Driving AI Chat Drawer (100% deterministic offline by default). */
 export function renderAiChatDrawerHtml(session?: UiWorkspaceSession): string {
   const clientOpts = session ? buildPermittedClientOptionsHtml(session) : '<option value="default">Current (default)</option>';
+  const byokCfg = session ? session.byokService.getConfig() : null;
+  const chatKey = session?.contextBus.getState().activeCompanyId || session?.contextBus.getState().activeCompanyName || 'default';
   return renderModalDrawer({
     id: 'sov-ai-drawer',
-    title: 'Assistant Drawer (Deterministic Local Tools & Chat Filing)',
+    className: 'sov-ai-drawer',
+    title: 'Built-in Quick Lookups · Optional AI Key (BYOK)',
     bodyHtml: [
-      '<p class="sov-metric-sub">Ask about ledger status, net income, or enabled modules. Runs 100% locally and deterministically unless you explicitly opt into Ollama/BYOK in Settings.</p>',
+      '<div class="sov-ai-drawer-body" data-testid="ai-drawer-body">',
+      renderAssistantByokSection(byokCfg),
+      '<p class="sov-metric-sub">Ask about cash, net income, what needs review, or trial balance. Those answers work offline. A key is optional.</p>',
       '<div class="sov-row sov-guide-prompts" data-testid="ai-starter-prompts">',
       '<button type="button" class="sov-btn" data-testid="ai-starter-cash" data-action="ai-starter-prompt" data-prompt="What is my cash balance?">What is my cash balance?</button>',
       '<button type="button" class="sov-btn" data-testid="ai-starter-income" data-action="ai-starter-prompt" data-prompt="Show net income">Show net income</button>',
       '<button type="button" class="sov-btn" data-testid="ai-starter-review" data-action="ai-starter-prompt" data-prompt="What needs my review?">What needs my review?</button>',
       '</div>',
+      `<div id="sov-ai-chat-history" data-testid="ai-chat-history" class="sov-chat-history sov-mt-sm" role="log" aria-live="polite" data-chat-key="${escapeHtml(chatKey)}"></div>`,
+      renderAiChatFilingHtml(clientOpts),
+      '</div>',
+      '<div class="sov-ai-drawer-composer" data-testid="ai-drawer-composer">',
       '<div class="sov-row">',
       '<input id="sov-ai-chat-input" data-testid="ai-chat-input" class="sov-input sov-flex-1" placeholder="e.g. Show net income or list modules"/>',
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-ai-chat-send" data-action="ai-chat-send">Send</button>',
       '</div>',
-      '<div id="sov-ai-chat-history" data-testid="ai-chat-history" class="sov-chat-history sov-mt-sm" role="log" aria-live="polite"></div>',
       '<div id="sov-ai-chat-output" data-testid="ai-chat-output" class="sov-metric-sub sov-mt-sm" role="status"></div>',
-      '<hr/>',
-      '<div class="sov-stack-sm sov-mt-sm">',
-      '<strong>Drag-and-Drop Chat Filing (ACL-Gated)</strong>',
-      `<label class="sov-metric-sub">File to Client <select id="sov-chat-file-client" data-testid="chat-file-client" class="sov-select">${clientOpts}</select></label>`,
-      '<div id="sov-chat-dropzone" data-testid="chat-dropzone" class="sov-dropzone" tabindex="0" role="region" aria-label="Chat Filing Dropzone">',
-      'Drop email attachment or document here, or <label class="sov-btn" for="sov-chat-file-input">Browse</label>',
-      '<input id="sov-chat-file-input" data-testid="chat-file-input" type="file" hidden/>',
-      '</div>',
-      '<div id="sov-chat-file-status" data-testid="chat-file-status" class="sov-metric-sub" role="status"></div>',
       '</div>',
     ].join(''),
   });

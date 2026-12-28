@@ -160,6 +160,7 @@ async function handleUniversalIngest(
   }
   const parsed = await readJsonBody(req);
   if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
+  session.lastImportNotice = null;
   const b64 = strField(parsed.data, 'contentBase64');
   if (b64 === '') { sendJson(res, HTTP_BAD_REQUEST, { error: 'contentBase64 is required' }); return; }
   try {

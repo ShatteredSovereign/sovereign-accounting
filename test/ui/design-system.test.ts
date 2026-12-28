@@ -153,6 +153,9 @@ describe('Standalone Public Sovereign UI Design System (./ui-kit)', () => {
     assert.equal(matchKeyboardShortcut({ ctrlKey: false, metaKey: true, key: 'Enter' }), 'save-and-close');
     assert.equal(matchKeyboardShortcut({ ctrlKey: false, metaKey: false, key: 'k' }), null);
     assert.equal(matchKeyboardShortcut({ ctrlKey: true, metaKey: false, key: '__proto__' }), null);
+    assert.equal(matchKeyboardShortcut({ ctrlKey: true, metaKey: false, shiftKey: true, key: 'r' }), null);
+    assert.equal(matchKeyboardShortcut({ ctrlKey: false, metaKey: true, shiftKey: true, key: 'R' }), null);
+    assert.equal(matchKeyboardShortcut({ ctrlKey: true, metaKey: false, shiftKey: false, key: 'r' }), 'reconcile');
 
     const items = [
       { label: 'Bank Reconciliation', keywords: 'reconcile statement' },

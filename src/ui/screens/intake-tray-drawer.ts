@@ -68,7 +68,7 @@ export function renderGlobalIntakeTrayDrawer(session: UiWorkspaceSession): strin
     bodyHtml: [
       '<p class="sov-metric-sub">Drag and drop email attachments or documents to file into your active client or route to another permitted client without leaving this screen. Every file is sanitized for invisible Unicode, prompt-injection, and spreadsheet formulas before any model sees it.</p>',
       '<div id="sov-intake-dropzone" data-testid="intake-dropzone" class="sov-dropzone" tabindex="0" role="region" aria-label="Global Intake Dropzone">',
-      '<strong>Drop attachment here</strong> or <label class="sov-btn" for="sov-intake-file-input">Choose File</label>',
+      '<strong class="sov-dropzone-label" data-idle-label="Drop attachment here" data-active-label="Release to ingest file">Drop attachment here</strong> or <label class="sov-btn" for="sov-intake-file-input">Choose File</label>',
       '<input id="sov-intake-file-input" data-testid="intake-file-input" type="file" hidden/>',
       '</div>',
       '<div class="sov-stack-sm sov-mt-sm">',

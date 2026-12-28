@@ -12,12 +12,13 @@ import {
 } from '../../firm-server/index.ts';
 import { escapeHtml, renderBadge, renderCard } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+import { renderFirmMfaCards } from './firm-mfa.ts';
 
 function renderUpgradeCard(): string {
   return renderCard({
     title: 'Zero-Login Solo Mode (1-Click Upgrade to Multi-Seat Firm Server)',
     bodyHtml: [
-      '<p class="sov-metric-sub">Personal and Solo Business workspaces run locally with zero login and zero setup friction. Upgrade below only if you want multi-seat local login, per-client RBAC, segregation of duties, and an append-only audit log.</p>',
+      '<p class="sov-metric-sub">Personal and Solo Business workspaces run locally with zero login and zero setup friction. Upgrade to Multi-Seat Firm Server when you want Partner and Staff logins, role permissions, and Offline TOTP 2FA with printed recovery codes, plus 1-click Partner local reset. Multi-Seat mode also adds per-client access rules, segregation of duties, and an append-only audit log.</p>',
       '<div class="sov-stack-sm">',
       '<input id="sov-firm-name" data-testid="firm-upgrade-name" class="sov-input" placeholder="Firm or Business Name" value="Sovereign CPA Firm"/>',
       '<input id="sov-firm-admin-user" data-testid="firm-upgrade-user" class="sov-input" placeholder="Initial Partner Username" value="partner"/>',
@@ -41,6 +42,7 @@ function renderLoginCard(session: UiWorkspaceSession, state: FirmServerState): s
       '<form id="sov-firm-login-form" data-testid="firm-login-form" class="sov-row">',
       '<input id="sov-login-user" data-testid="firm-login-user" class="sov-input" placeholder="Username"/>',
       '<input id="sov-login-pass" data-testid="firm-login-pass" class="sov-input" type="password" placeholder="Password"/>',
+      '<input id="sov-login-totp" data-testid="firm-login-totp" class="sov-input" placeholder="6-digit code or recovery code"/>',
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-firm-login" data-action="firm-login">Sign In</button>',
       '<button type="button" class="sov-btn" data-testid="btn-firm-logout" data-action="firm-logout">Sign Out</button>',
       '</form>',
@@ -90,7 +92,7 @@ export function renderFirmServerScreen(session: UiWorkspaceSession): string {
   const state = loadFirmServerState(session.dataDir);
   const body =
     state.mode === 'firm-server'
-      ? [renderLoginCard(session, state), renderSeatsCard(state), renderAuditCard(session.dataDir)].join('\n')
+      ? [renderLoginCard(session, state), renderFirmMfaCards(session), renderSeatsCard(state), renderAuditCard(session.dataDir)].join('\n')
       : renderUpgradeCard();
   return [
     '<div><h1 class="sov-h1">Firm Server &amp; Access</h1><p class="sov-metric-sub">Zero-login Personal/Solo mode or opt-in Multi-Seat Firm Server with local scrypt auth, RBAC, and segregation of duties.</p></div>',
