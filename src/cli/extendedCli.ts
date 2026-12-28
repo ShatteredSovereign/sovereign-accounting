@@ -19,6 +19,7 @@ import { importGlBatchCommand, ingestNoBooksCommand, searchBinderCommand, suiteS
 import { viewCommand } from './viewerCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
 export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand };
+export { CLOSE_HELP, CLOSE_OPTIONS } from './advancedCli.ts';
 
 /** Map of extended CLI subcommands merged into COMMANDS. */
 export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {

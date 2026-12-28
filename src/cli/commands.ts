@@ -53,7 +53,8 @@ const sourceAdd = (c: Ctx): number => {
 
 const propose = (c: Ctx): number => {
   const p = c.books.propose(parseEntryJson(c.readFile(arg(c, 0, 'entry JSON file'))), need(c, 'as', '<handle>'));
-  return print(c, p, () => `${proposalText(p)}\n\nNothing is posted yet. A human must review, then run:\n  sa sign proposal:${p.id} --as <human> --role approver --statement "..."\n  sa post ${p.id} --as <human>`);
+  const warnings = (p.dateWarnings ?? []).map((w) => `warning ${w.code}: ${w.message}`);
+  return print(c, p, () => `${proposalText(p)}${warnings.length === 0 ? '' : `\n${warnings.join('\n')}`}\n\nNothing is posted yet. A human must review, then run:\n  sa sign proposal:${p.id} --as <human> --role approver --statement "..."\n  sa post ${p.id} --as <human>`);
 };
 
 const show = (c: Ctx): number => {
@@ -207,6 +208,6 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   ...EXTENDED_COMMANDS,
 };
 
-export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './extendedCli.ts';
+export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand, CLOSE_HELP, CLOSE_OPTIONS } from './extendedCli.ts';
 export { ROUND6_NO_BOOKS };
 export { EXCHANGE_USAGE };

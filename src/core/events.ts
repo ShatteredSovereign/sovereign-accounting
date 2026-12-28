@@ -10,6 +10,14 @@ import { canonicalize, type Json } from './canonical.ts';
 import { fail } from './errors.ts';
 import { fromHex, sha256 } from './hash.ts';
 import { num, str, type Store } from './store.ts';
+import {
+  applyAccrualReversal,
+  applyMilestoneSnapshot,
+  applyPacketRecorded,
+  type AccrualReversalPayload,
+  type MilestoneSnapshotPayload,
+  type PacketRecordedPayload,
+} from './txn-packet.ts';
 
 const SHA256_BYTES = 32;
 const ED25519_PUBKEY_BYTES = 32;
@@ -45,7 +53,7 @@ export type EntryContent = {
   lines: { n: number; account: string; amountCents: string; memo: string | null }[];
   cites: { n: number; source: string; page: number | null; line: number | null; quote: string | null; quoteChecked: boolean }[];
 };
-export type ProposalPayload = { id: number; kind: 'entry'; entry: EntryContent; proposedBy: number };
+export type ProposalPayload = { id: number; kind: 'entry'; entry: EntryContent; proposedBy: number; packet?: PacketRecordedPayload };
 /** Marks an open proposal as replaced by a recode; the original row stays on the journal. */
 export type ProposalSupersededPayload = { proposalId: number; replacementId: number; actorId: number };
 export type SignoffPayload = {
@@ -69,7 +77,8 @@ export type ExtractionPayload = {
 export type EventType =
   | 'books.created' | 'actor.added' | 'account.added' | 'source.received'
   | 'proposal.created' | 'proposal.superseded' | 'signoff.added' | 'entry.posted' | 'extraction.recorded'
-  | 'period.closed' | 'period.reopened' | 'account.renamed' | 'books.configured';
+  | 'period.closed' | 'period.reopened' | 'account.renamed' | 'books.configured'
+  | 'milestone.snapshotted' | 'accrual.reversal.staged';
 
 type Applier = (store: Store, seq: number, ts: string, payload: never) => void;
 
@@ -131,6 +140,12 @@ const APPLIERS: Record<EventType, Applier> = {
   'books.configured': () => {
     // Journal-only: entity type and template id are read back from the latest such event.
   },
+  'milestone.snapshotted': (store, seq, ts, p: MilestoneSnapshotPayload) => {
+    applyMilestoneSnapshot(store, seq, ts, p);
+  },
+  'accrual.reversal.staged': (store, seq, _ts, p: AccrualReversalPayload) => {
+    applyAccrualReversal(store, seq, p);
+  },
 };
 
 function insertPeriodLockEvent(store: Store, seq: number, ts: string, p: PeriodLockPayload): void {
@@ -176,6 +191,7 @@ function applyProposal(store: Store, seq: number, p: ProposalPayload): void {
       `proposal:${p.id}`, c.n, src.id ?? null, c.page, c.line, c.quote, c.quoteChecked ? 1 : 0, seq,
     );
   }
+  if (p.packet !== undefined) applyPacketRecorded(store, seq, p.packet);
 }
 
 /** An entry's rows are derived from the signed proposal, never from the posting event, so what was

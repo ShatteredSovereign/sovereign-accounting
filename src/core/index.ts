@@ -4,6 +4,12 @@
  */
 export { Books } from './books.ts';
 export type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './books.ts';
+export { evaluateDateGuardrails, firstDayOfNextPeriod, type DateGuardrailResult, type DateGuardrailWarning } from './close-guardrails.ts';
+export { planYearEndClose, type YearEndClosePlan } from './year-end-close.ts';
+export { parseAjeV1Payload, AJE_V1_SCHEMA, type AjeV1Payload } from './aje-v1.ts';
+export { serializeRedactedPacket, type PacketRedactScope } from './packet-redact.ts';
+export { buildCloseExceptionReport, type CloseExceptionReport } from './close-exceptions.ts';
+export type { AuditEnvelope } from './audit-envelope.ts';
 export type { AccountClass, ActorKind, EntryContent, EntryKind, NormalSide, Provenance, SignRole } from './events.ts';
 export { SaError, type ErrorCode } from './errors.ts';
 export { formatMoney, MAX_ABS_CENTS, parseMoney } from './money.ts';

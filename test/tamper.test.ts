@@ -261,6 +261,7 @@ describe('red team: what the chain alone cannot catch, and what does', () => {
     const fx = fixture();
     tamper(fx.path, (db) => {
       db.exec("DELETE FROM cites WHERE owner_ref = 'proposal:3'");
+      db.exec('DELETE FROM txn_packets WHERE proposal_id = 3');
       db.exec('DELETE FROM proposals WHERE id = 3');
       db.exec('DELETE FROM journal WHERE seq = (SELECT max(seq) FROM journal)');
     });
