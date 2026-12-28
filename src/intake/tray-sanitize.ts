@@ -10,6 +10,7 @@ import {
   keepPrintableExtractedText,
 } from '../security/binary-sanitize.ts';
 import { scanUntrustedText, type SanitizeFindingKind } from '../security/sanitizer.ts';
+import { extractBuiltInPdfText } from '../suite/pdf-statement.ts';
 
 /** Maximum allowed text payload per filed intake item (512 KiB). */
 export const MAX_INTAKE_TEXT_BYTES = 512 * 1024;
@@ -56,10 +57,15 @@ export function decodeIntakePayloadBytes(input: IntakePayloadSource): Uint8Array
   return Buffer.from(input.contentText ?? '', 'utf8');
 }
 
+function pdfHeaderPresent(bytes: Uint8Array): boolean {
+  const window = Math.min(bytes.length, 1024);
+  return Buffer.from(bytes.subarray(0, window)).toString('latin1').includes('%PDF-');
+}
+
 function extractedBinaryText(bytes: Uint8Array, filename: string): string {
   const format = detectBinaryFormat(bytes, filename);
-  if (format === 'png' || format === 'jpeg' || format === 'gif' || format === 'webp') return '';
-  return keepPrintableExtractedText(Buffer.from(bytes).toString('latin1'));
+  if (format !== 'pdf' || !pdfHeaderPresent(bytes)) return '';
+  return keepPrintableExtractedText(extractBuiltInPdfText(bytes));
 }
 
 function assertPayloadSize(bytes: Uint8Array, binary: boolean): void {

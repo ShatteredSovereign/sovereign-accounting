@@ -13,8 +13,11 @@ import {
   DEFAULT_UI_PORT,
   MODULE_LAUNCH_SPECS,
   buildAccountingUiCommand,
+  buildDesktopWindowLaunch,
   buildModuleCommand,
   commandContainsHostFlag,
+  desktopBrowserCandidates,
+  desktopWindowUserDataDir,
   parseLauncherArgs,
 } from '../installer/windows/suite-launcher.mjs';
 
@@ -123,10 +126,77 @@ describe('Windows Sovereign Suite installer sources', () => {
     assert.equal(text.includes('Windows may say it protected your PC. Click More info, then Run anyway.'), true);
     assert.equal(text.toLowerCase().includes('local ai'), false);
     assert.equal(text.includes('Double-click'), true);
+    assert.equal(text.includes('dedicated Sovereign Suite window'), true);
+  });
+
+  it('builds a dedicated Edge or Chrome app window and falls back to cmd start', () => {
+    const env = {
+      ProgramFiles: '/Program Files',
+      'ProgramFiles(x86)': '/Program Files (x86)',
+      LOCALAPPDATA: '/LocalAppData',
+    };
+    const edgePf = join('/Program Files', 'Microsoft', 'Edge', 'Application', 'msedge.exe');
+    const chromePf = join('/Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe');
+    const chromeX86 = join('/Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe');
+    const chromeLocal = join('/LocalAppData', 'Google', 'Chrome', 'Application', 'chrome.exe');
+    const candidates = desktopBrowserCandidates(env);
+    assert.equal(candidates[0], edgePf);
+    assert.equal(candidates.includes(chromePf), true);
+    assert.equal(candidates.includes(chromeLocal), true);
+    assert.equal(desktopWindowUserDataDir(env), join('/LocalAppData', 'SovereignSuite', 'app-window'));
+    assert.equal(desktopWindowUserDataDir({}), join('SovereignSuite', 'app-window'));
+    assert.equal(desktopBrowserCandidates({}).some((p) => p.includes('msedge.exe')), true);
+    assert.equal(desktopBrowserCandidates().length > 0, true);
+
+    const edgeLaunch = buildDesktopWindowLaunch('http://127.0.0.1:4173/', {
+      env,
+      existsSync: (path) => path === edgePf || path === chromePf,
+    });
+    assert.equal(edgeLaunch.mode, 'app-window');
+    assert.equal(edgeLaunch.command, edgePf);
+    assert.deepEqual(edgeLaunch.args, [
+      '--app=http://127.0.0.1:4173/',
+      `--user-data-dir=${join('/LocalAppData', 'SovereignSuite', 'app-window')}`,
+      '--window-size=1360,860',
+      '--new-window',
+    ]);
+
+    const chromeLaunch = buildDesktopWindowLaunch('http://127.0.0.1:4173/', {
+      env,
+      existsSync: (path) => path === chromeX86,
+      userDataDir: '/custom-profile',
+    });
+    assert.equal(chromeLaunch.command, chromeX86);
+    assert.equal(chromeLaunch.userDataDir, '/custom-profile');
+    assert.equal(chromeLaunch.args.includes('--user-data-dir=/custom-profile'), true);
+
+    const localChrome = buildDesktopWindowLaunch('http://127.0.0.1:4173/', {
+      env,
+      existsSync: (path) => path === chromeLocal,
+    });
+    assert.equal(localChrome.command, chromeLocal);
+    assert.equal(localChrome.mode, 'app-window');
+
+    const fallback = buildDesktopWindowLaunch('http://127.0.0.1:4173/', {
+      env,
+      existsSync: () => false,
+    });
+    assert.equal(fallback.mode, 'browser-tab');
+    assert.equal(fallback.command, 'cmd.exe');
+    assert.deepEqual(fallback.args, ['/c', 'start', '', 'http://127.0.0.1:4173/']);
+    assert.equal(fallback.userDataDir, null);
+
+    const liveFallback = buildDesktopWindowLaunch('http://127.0.0.1:4173/', {
+      env: { ProgramFiles: '/no-such-pf', 'ProgramFiles(x86)': '/no-such-x86', LOCALAPPDATA: '/no-such-local' },
+    });
+    assert.equal(liveFallback.mode, 'browser-tab');
   });
 
   it('runs the Windows smoke test with silent Inno flags and an install log', () => {
     const smoke = readText(join(ROOT, 'installer/windows/smoke-test.ps1'));
+    const stage = readText(join(ROOT, 'installer/windows/build-stage.ps1'));
+    assert.equal(stage.includes('desktop-window.mjs'), true);
+    assert.equal(smoke.includes('desktop-window.mjs'), true);
     assert.equal(smoke.includes('/SP-'), true);
     assert.equal(smoke.includes('/VERYSILENT'), true);
     assert.equal(smoke.includes('/SUPPRESSMSGBOXES'), true);

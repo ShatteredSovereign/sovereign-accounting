@@ -73,7 +73,8 @@ export function detectBinaryFormat(bytes: Uint8Array, filename = ''): BinaryDocu
 export function isPrintableExtractedChar(ch: string): boolean {
   const cp = ch.codePointAt(0) ?? 0;
   if (cp === 0x09 || cp === 0x0a || cp === 0x0d) return true;
-  return cp >= 0x20 && cp !== 0x7f;
+  if (cp < 0x20 || cp === 0x7f) return false;
+  return cp < 0x80 || cp > 0x9f;
 }
 
 /** Drops binary control bytes from extractor output so clean PDFs do not flag as text. */

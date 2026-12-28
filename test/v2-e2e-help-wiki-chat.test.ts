@@ -8,6 +8,34 @@ import { buildClientAppJs } from '../src/ui/client-app.ts';
 import { startSaUiServer } from '../src/ui/server.ts';
 import { tempDir } from './helpers.ts';
 
+function assertBackupWikiReply(): void {
+  const backup = answerHelpWikiChat('how do I back up?');
+  assert.equal(backup?.toolCalled, 'helpWiki.search');
+  assert.match(backup?.reply ?? '', /Nightly Firm Backups/);
+  assert.match(backup?.reply ?? '', /plain user-chosen folder|VACUUM INTO|Atomic Snapshots/);
+  assert.match(backup?.reply ?? '', /• /);
+  assert.ok((backup?.reply ?? '').split('\n').length <= 8);
+  assert.equal(backup?.helpHref, '/help-wiki?slug=nightly-backups-hardware-recovery');
+}
+
+function assertOtherHowToReplies(): void {
+  const restore = runDeterministicToolChat('how do I restore a deleted workpaper?', {
+    dataDir: tempDir(),
+    activeBooksPath: null,
+  });
+  assert.equal(restore.toolCalled, 'helpWiki.search');
+  assert.match(restore.reply, /Restoring a Single Deleted or Ruined Workpaper/);
+  assert.equal(restore.helpHref, '/help-wiki?slug=workpaper-revision-history-owner-trash');
+  const closePeriod = answerHelpWikiChat('how do I close a period?');
+  assert.ok((closePeriod?.reply ?? '').length > 0);
+  assert.match(closePeriod?.helpHref ?? '', /^\/help-wiki\?slug=/);
+  const bank = answerHelpWikiChat('how do I import bank statements?');
+  assert.ok((bank?.reply ?? '').length > 0);
+  const byok = runDeterministicToolChat('how do I add an AI key?', { dataDir: tempDir(), activeBooksPath: null });
+  assert.equal(byok.reply, BYOK_HELP_TEXT);
+  assert.equal(byok.helpHref, undefined);
+}
+
 describe('assistant how-to questions use the offline help wiki', () => {
   it('returns the top wiki article, steps, and a /help-wiki link', () => {
     assert.equal(isHowToHelpPrompt('What is my cash balance?'), false);
@@ -15,26 +43,8 @@ describe('assistant how-to questions use the offline help wiki', () => {
     assert.equal(isHowToHelpPrompt('how to print checks'), true);
     assert.equal(isHowToHelpPrompt('help'), true);
     assert.equal(answerHelpWikiChat('help zz'), null);
-    const backup = answerHelpWikiChat('how do I back up?');
-    assert.equal(backup?.toolCalled, 'helpWiki.search');
-    assert.match(backup?.reply ?? '', /Nightly Firm Backups/);
-    assert.match(backup?.reply ?? '', /plain user-chosen folder|VACUUM INTO|Atomic Snapshots/);
-    assert.equal(backup?.helpHref, '/help-wiki?slug=nightly-backups-hardware-recovery');
-    const restore = runDeterministicToolChat('how do I restore a deleted workpaper?', {
-      dataDir: tempDir(),
-      activeBooksPath: null,
-    });
-    assert.equal(restore.toolCalled, 'helpWiki.search');
-    assert.match(restore.reply, /Restoring a Single Deleted or Ruined Workpaper/);
-    assert.equal(restore.helpHref, '/help-wiki?slug=workpaper-revision-history-owner-trash');
-    const closePeriod = answerHelpWikiChat('how do I close a period?');
-    assert.ok((closePeriod?.reply ?? '').length > 0);
-    assert.match(closePeriod?.helpHref ?? '', /^\/help-wiki\?slug=/);
-    const bank = answerHelpWikiChat('how do I import bank statements?');
-    assert.ok((bank?.reply ?? '').length > 0);
-    const byok = runDeterministicToolChat('how do I add an AI key?', { dataDir: tempDir(), activeBooksPath: null });
-    assert.equal(byok.reply, BYOK_HELP_TEXT);
-    assert.equal(byok.helpHref, undefined);
+    assertBackupWikiReply();
+    assertOtherHowToReplies();
   });
 
   it('shows the quick-lookup drawer header and serves /help-wiki article links', async () => {

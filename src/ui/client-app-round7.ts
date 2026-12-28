@@ -142,14 +142,21 @@ export const JS_PART_ROUND7 =
   `      if (r.ok) refreshIntakeTrayList();\n` +
   `    });\n` +
   `  }\n` +
+  `  function setDropzoneActive(dz, active) {\n` +
+  `    dz.classList.toggle('sov-dropzone-active', active);\n` +
+  `    var label = dz.querySelector('.sov-dropzone-label');\n` +
+  `    if (!label) return;\n` +
+  `    label.textContent = active ? (label.getAttribute('data-active-label') || 'Release to ingest file') : (label.getAttribute('data-idle-label') || 'Drop attachment here');\n` +
+  `  }\n` +
   `  function wireDropzone(cfg) {\n` +
   `    var dz = document.getElementById(cfg.zoneId);\n` +
   `    if (!dz) return;\n` +
-  `    dz.addEventListener('dragover', function (ev) { ev.preventDefault(); dz.classList.add('sov-dropzone-active'); });\n` +
-  `    dz.addEventListener('dragleave', function () { dz.classList.remove('sov-dropzone-active'); });\n` +
+  `    dz.addEventListener('dragenter', function (ev) { ev.preventDefault(); setDropzoneActive(dz, true); });\n` +
+  `    dz.addEventListener('dragover', function (ev) { ev.preventDefault(); setDropzoneActive(dz, true); });\n` +
+  `    dz.addEventListener('dragleave', function (ev) { if (ev.relatedTarget && dz.contains(ev.relatedTarget)) return; setDropzoneActive(dz, false); });\n` +
   `    dz.addEventListener('drop', function (ev) {\n` +
   `      ev.preventDefault();\n` +
-  `      dz.classList.remove('sov-dropzone-active');\n` +
+  `      setDropzoneActive(dz, false);\n` +
   `      var file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];\n` +
   `      if (!file) return;\n` +
   `      var sel = document.getElementById(cfg.clientSelectId);\n` +

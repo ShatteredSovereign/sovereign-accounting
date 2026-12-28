@@ -14,7 +14,7 @@ const DRAWER_PROVIDERS: readonly (readonly [string, string])[] = [
 ];
 
 function helpParagraphs(): string {
-  return BYOK_HELP_TEXT.split('\n\n').map((p) => `<p class="sov-metric-sub">${escapeHtml(p)}</p>`).join('');
+  return BYOK_HELP_TEXT.split('\n\n').map((p) => `<p class="sov-byok-help">${escapeHtml(p)}</p>`).join('');
 }
 
 function providerOptions(active: string): string {

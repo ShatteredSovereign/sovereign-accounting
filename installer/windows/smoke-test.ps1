@@ -47,8 +47,10 @@ if ($setup.ExitCode -ne 0) {
 
 $node = Join-Path $InstallDir 'runtime\node.exe'
 $launcher = Join-Path $InstallDir 'suite-launcher.mjs'
+$desktopWindow = Join-Path $InstallDir 'desktop-window.mjs'
 if (-not (Test-Path $node)) { throw "Bundled node.exe missing at $node" }
 if (-not (Test-Path $launcher)) { throw "suite-launcher.mjs missing at $launcher" }
+if (-not (Test-Path $desktopWindow)) { throw "desktop-window.mjs missing at $desktopWindow" }
 
 $port = 4173
 Write-Host "Starting launcher headless on port $port"

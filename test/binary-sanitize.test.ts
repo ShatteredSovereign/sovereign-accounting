@@ -61,6 +61,7 @@ describe('binary document sanitizer', () => {
 
   it('still flags prompt injection in extracted text and keeps printable filtering', () => {
     assert.equal(keepPrintableExtractedText('ok\u0001text'), 'oktext');
+    assert.equal(keepPrintableExtractedText('ok\u009ctext'), 'oktext');
     const scanned = scanUntrustedDocument({
       bytes: PNG_1X1,
       filename: 'note.png',
