@@ -15,6 +15,7 @@ import {
   extractClientSlug,
   extractEntityType,
   extractTaxYear,
+  shouldSkipIngestionPath,
   sortNewestYearsFirst,
 } from './classify.ts';
 import {
@@ -42,6 +43,32 @@ interface WalkState {
   truncated: boolean;
 }
 
+function recordDiscoveredFile(candidate: string, state: WalkState, sizeBytes: number, mtimeMs: number): void {
+  const relPath = relative(state.rootReal, candidate).replace(/\\/g, '/');
+  if (shouldSkipIngestionPath(relPath)) return;
+  state.files.push({
+    absPath: candidate,
+    relPath,
+    sizeBytes,
+    mtimeMs: Math.trunc(mtimeMs),
+    taxYear: extractTaxYear(relPath),
+  });
+}
+
+function visitWalkEntry(dirAbs: string, name: string, state: WalkState): void {
+  const candidate = assertInsideRoot(state.rootReal, join(dirAbs, name));
+  const st = lstatSync(candidate);
+  if (st.isSymbolicLink()) {
+    state.errors.push({ path: relative(state.rootReal, candidate), code: 'SYMLINK_SKIPPED', message: 'Symlink rejected (FM-031)' });
+    return;
+  }
+  if (st.isDirectory()) {
+    walkDirectory(candidate, state);
+    return;
+  }
+  if (st.isFile()) recordDiscoveredFile(candidate, state, st.size, st.mtimeMs);
+}
+
 function walkDirectory(dirAbs: string, state: WalkState): void {
   const entries = readdirSync(dirAbs);
   for (const name of entries) {
@@ -49,24 +76,7 @@ function walkDirectory(dirAbs: string, state: WalkState): void {
       state.truncated = true;
       return;
     }
-    const candidate = assertInsideRoot(state.rootReal, join(dirAbs, name));
-    const st = lstatSync(candidate);
-    if (st.isSymbolicLink()) {
-      state.errors.push({ path: relative(state.rootReal, candidate), code: 'SYMLINK_SKIPPED', message: 'Symlink rejected (FM-031)' });
-      continue;
-    }
-    if (st.isDirectory()) {
-      walkDirectory(candidate, state);
-    } else if (st.isFile()) {
-      const relPath = relative(state.rootReal, candidate).replace(/\\/g, '/');
-      state.files.push({
-        absPath: candidate,
-        relPath,
-        sizeBytes: st.size,
-        mtimeMs: Math.trunc(st.mtimeMs),
-        taxYear: extractTaxYear(relPath),
-      });
-    }
+    visitWalkEntry(dirAbs, name, state);
   }
 }
 
@@ -133,6 +143,7 @@ async function processZipFile(
   counters.archivesExtracted += 1;
   let lastHash = createHash('sha256').update(raw).digest('hex');
   for (const leaf of leaves) {
+    if (shouldSkipIngestionPath(leaf.logicalPath)) continue;
     const blob = await storeBufferBlob(ctx.dataDir, leaf.data);
     lastHash = blob.contentHash;
     if (blob.deduplicated) counters.deduplicatedBlobs += 1;

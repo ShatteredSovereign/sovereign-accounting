@@ -77,6 +77,8 @@ export const JS_PART_PLATFORM = [
   "      });",
   "    } else if (act === 'ai-chat-send') {",
   "      var chatPrompt = valById('sov-ai-chat-input');",
+  "      var chatInputEl = document.getElementById('sov-ai-chat-input');",
+  "      if (chatInputEl) chatInputEl.value = '';",
   "      postJson('/api/ai/chat', { prompt: chatPrompt }).then(function (r) {",
   "        var reply = r.ok ? (r.data.reply || '') : (r.data.error || 'Error');",
   "        appendChatTurn(chatPrompt, reply, r.ok ? (r.data.helpHref || '') : '');",

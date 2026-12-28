@@ -2,6 +2,11 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Intake Tray PDF drops extract text operators only, so a clean binary invoice such as `invoice-acme-1042.pdf` reports `Clean` with zero findings instead of treating stream bytes as control characters.
+- Legacy folder scans skip video and audio files (`.mp4`, `.webm`, `.mov`, `.avi`, `.mp3`, `.wav`) and skip zip archives that sit in generic dump folders. Top-level files and generic folders such as `screenshots-v2`, `videos`, `exports`, and `tmp` use the active workspace entity name as the Client column.
+- The Assistant drawer clears the chat box on Send, answers how-to questions with the article title, a short summary, and up to three bullet steps plus **Open full article**, and shows the BYOK explainer at 14px in primary ink.
+- `/reports` stacks Profit & Loss, Balance Sheet, and Trial Balance as full-width tables that keep headers and currency columns inside the viewport at 1280×800 and 1024×768, including with the AI drawer open. Review Queue source filenames wrap inside the card. The Intake Tray drop zone highlights on drag and shows **Release to ingest file**. The Terms of Use overlay is a lighter dim so the welcome screen behind it stays readable.
+- The Windows Suite launcher opens a dedicated Edge or Chrome app window (`--app`, no tabs or URL bar) at 1360×860, and falls back to the default browser only when neither browser is installed.
 - Bank deposits whose memo is an abbreviated invoice or ACH/wire/direct deposit (`ACH DEPOSIT ACME LLC INV 1042`) categorize to `4000` Gross Receipts. Owner capital, opening deposits, contributions, loans, and transfers still match equity or liability first.
 - Intake Tray drops of clean PNG, PDF, and other binary documents sanitize filename and extracted text only, so a clean receipt or invoice reports zero findings instead of scanning raw bytes as text.
 - The Assistant drawer shows **Offline Assistant Ready · No AI key needed**, plus a collapsible **Optional: Connect Your Own AI Key** section with a plain-English guide, provider picker, masked key field, Save Key, and Remove Key. Asking “what is BYOK?” or “how do I add an AI key?” returns the same explanation. Keys stay in local session memory and are never echoed back.

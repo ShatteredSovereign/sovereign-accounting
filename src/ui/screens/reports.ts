@@ -10,7 +10,7 @@ import {
   formatMoney,
   type StatementLine,
 } from '../../core/index.ts';
-import { escapeHtml, renderCard, renderDataTable, renderSplitPane } from '../design-system/index.ts';
+import { escapeHtml, renderCard, renderDataTable } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderMultiBookCard } from './multibook-card.ts';
 import { loadModuleRegistryState } from '../../modules/index.ts';
@@ -23,10 +23,10 @@ function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): st
   const rows = lines
     .map(
       (line) =>
-        `<tr><td><button type="button" class="sov-btn" data-testid="drill-account-${escapeHtml(line.account)}" data-action="drill-account" data-account="${escapeHtml(line.account)}">${escapeHtml(line.account)} — ${escapeHtml(line.name)}</button></td><td class="sov-num">${escapeHtml(formatMoney(line.amountCents))}</td></tr>`,
+        `<tr><td><button type="button" class="sov-btn sov-drill-btn" data-testid="drill-account-${escapeHtml(line.account)}" data-action="drill-account" data-account="${escapeHtml(line.account)}">${escapeHtml(line.account)} — ${escapeHtml(line.name)}</button></td><td class="sov-num">${escapeHtml(formatMoney(line.amountCents))}</td></tr>`,
     )
     .join('');
-  return `<div class="sov-table-wrap"><table class="sov-table"><thead><tr><th>Account (Click to Drill Down)</th><th class="sov-num">Amount</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="sov-table-wrap"><table class="sov-table sov-reports-table"><thead><tr><th>Account (Click to Drill Down)</th><th class="sov-num">Amount</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function renderExportBar(isCpa: boolean): string {
@@ -57,7 +57,7 @@ function renderLiveTrialBalanceCard(books: Books): string {
     .join('');
   const body = tb.rows.length === 0
     ? '<div class="sov-empty">Post at least one transaction to populate the Trial Balance.</div>'
-    : `<div class="sov-table-wrap"><table class="sov-table" data-testid="reports-trial-balance"><thead><tr><th>Account</th><th class="sov-num">Debit</th><th class="sov-num">Credit</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Totals</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalDebitCents))}</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalCreditCents))}</td></tr></tfoot></table></div>`;
+    : `<div class="sov-table-wrap"><table class="sov-table sov-reports-table" data-testid="reports-trial-balance"><thead><tr><th>Account</th><th class="sov-num">Debit</th><th class="sov-num">Credit</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Totals</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalDebitCents))}</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalCreditCents))}</td></tr></tfoot></table></div>`;
   const badge = tb.balanced ? renderBadgeSafe('Balanced $0.00') : renderBadgeSafe('Out of balance');
   return renderCard({ title: 'Trial Balance', actionsHtml: badge, bodyHtml: body });
 }
@@ -85,7 +85,7 @@ function renderBalanceSheetTable(bs: ReturnType<typeof buildBalanceSheet>): stri
     statementRow('Total Equity', formatMoney(totalEquity), 'bs-total-equity'),
     statementRow('Total Liabilities & Equity', formatMoney(bs.totalLiabilitiesAndEquityCents), 'bs-total-liabilities-equity'),
   ].join('');
-  return `${drill}<div class="sov-table-wrap"><table class="sov-table" data-testid="reports-balance-sheet"><tbody>${ni}${summary}</tbody></table></div>`;
+  return `${drill}<div class="sov-table-wrap"><table class="sov-table sov-reports-table" data-testid="reports-balance-sheet"><tbody>${ni}${summary}</tbody></table></div>`;
 }
 
 function renderSixColTbCard(books: Books): string {
@@ -140,7 +140,8 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
     `<div><h1 class="sov-h1">Reports &amp; Tax Packet</h1>${subtitle}</div>`,
     renderExportBar(session.viewDensity === 'cpa'),
     renderRound6ReportsCards(session),
-    renderSplitPane(pnlCard, bsCard),
+    pnlCard,
+    bsCard,
     renderLiveTrialBalanceCard(books),
     drillPanel,
   ];

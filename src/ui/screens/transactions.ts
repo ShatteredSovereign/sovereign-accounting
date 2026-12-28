@@ -83,7 +83,7 @@ function renderSourcePreviewPane(books: Books): string {
     .reverse()
     .map(
       (s) =>
-        `<li data-testid="source-item-${escapeHtml(s.displayNo)}"><strong>${escapeHtml(s.displayNo)}</strong> — ${escapeHtml(s.originalName)} (${escapeHtml(s.mediaType)}, ${String(s.bytes)} bytes)</li>`,
+        `<li class="sov-source-item" data-testid="source-item-${escapeHtml(s.displayNo)}"><strong>${escapeHtml(s.displayNo)}</strong> — <span class="sov-source-name">${escapeHtml(s.originalName)}</span> (${escapeHtml(s.mediaType)}, ${String(s.bytes)} bytes)</li>`,
     )
     .join('');
   return renderCard({

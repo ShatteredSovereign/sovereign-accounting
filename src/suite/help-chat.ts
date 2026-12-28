@@ -5,7 +5,8 @@
 import { searchHelpWiki, type HelpWikiArticle } from '../help-wiki/index.ts';
 
 const HOW_TO_LIMIT = 3;
-const MAX_STEP_LINES = 8;
+const MAX_STEP_CHARS = 110;
+const MAX_BULLET_STEPS = 3;
 
 /** Structured Help Wiki answer for the Assistant drawer. */
 export interface HelpWikiChatAnswer {
@@ -27,17 +28,31 @@ function normalizeHelpQuery(prompt: string): string {
   return prompt.replace(/\bback[\s-]?up\b/gi, 'backup');
 }
 
-function plainWikiLines(markdown: string): string {
-  return markdown
-    .split('\n')
-    .map((line) => line.replace(/^#+\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').trim())
-    .filter((line) => line.length > 0)
-    .slice(0, MAX_STEP_LINES)
-    .join('\n');
+function stripWikiMarkup(line: string): string {
+  return line.replace(/^#+\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').replace(/^[-*]\s+/, '').trim();
+}
+
+function shortenStep(line: string): string {
+  if (line.length <= MAX_STEP_CHARS) return line;
+  return `${line.slice(0, MAX_STEP_CHARS - 3).trimEnd()}...`;
+}
+
+function wikiBulletSteps(markdown: string): readonly string[] {
+  const rawLines = markdown.split('\n');
+  const bullets = rawLines.filter((line) => /^\s*[-*]\s+/.test(line)).map(stripWikiMarkup).filter((line) => line.length > 0);
+  const fallback = rawLines.map(stripWikiMarkup).filter((line) => line.length > 0).slice(1);
+  const source = bullets.length > 0 ? bullets : fallback;
+  return source.slice(0, MAX_BULLET_STEPS).map(shortenStep);
+}
+
+function firstTwoSentences(summary: string): string {
+  const parts = summary.split(/(?<=\.)\s+/).map((part) => part.trim()).filter((part) => part.length > 0);
+  return parts.slice(0, 2).join(' ');
 }
 
 function formatHelpReply(article: HelpWikiArticle): string {
-  return `${article.title}\n\n${article.summary}\n\n${plainWikiLines(article.bodyMarkdown)}`;
+  const bullets = wikiBulletSteps(article.bodyMarkdown).map((step) => `• ${step}`).join('\n');
+  return `${article.title}\n\n${firstTwoSentences(article.summary)}\n\n${bullets}`;
 }
 
 /** Returns the top Help Wiki article for a how-to question, or null when none match. */
