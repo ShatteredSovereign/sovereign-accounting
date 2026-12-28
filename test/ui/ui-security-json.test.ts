@@ -35,5 +35,7 @@ describe('UI JSON error boundary', () => {
     assert.doesNotMatch(leaked, /secretInternal|server\.ts/);
     const safe = captureJson({ error: 'lock needs a reason memo' });
     assert.equal(safe, JSON.stringify({ error: 'lock needs a reason memo' }));
+    const manyNewlines = captureJson({ error: `${'\n'.repeat(2000)}lock needs a reason memo` });
+    assert.equal(manyNewlines, JSON.stringify({ error: `${'\n'.repeat(2000)}lock needs a reason memo` }));
   });
 });

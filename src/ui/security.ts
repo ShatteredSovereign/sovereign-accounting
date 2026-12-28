@@ -24,7 +24,6 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_FORBIDDEN = 403;
 const HTTP_TOO_LARGE = 413;
 const MUTATING_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
-const STACK_FRAME = /(?:^|[\r\n])\s*at\s+\S/;
 
 /** Generic JSON error text sent when a failure is not a client-safe SaError. */
 export const GENERIC_HTTP_ERROR = 'Request failed';
@@ -36,8 +35,17 @@ export const GENERIC_HTTP_ERROR = 'Request failed';
 export function httpErrorMessage(err: unknown, generic = GENERIC_HTTP_ERROR): string {
   if (!(err instanceof SaError)) return generic;
   const first = err.message.split('\n')[0];
-  if (first === undefined || first === '' || STACK_FRAME.test(first)) return generic;
+  if (first === undefined || first === '' || hasStackFrame(first)) return generic;
   return first;
+}
+
+function lineHasStackFrame(line: string): boolean {
+  const trimmed = line.trimStart();
+  return trimmed.startsWith('at ') && trimmed.length > 3;
+}
+
+function hasStackFrame(text: string): boolean {
+  return text.split('\n').some((line) => lineHasStackFrame(line.endsWith('\r') ? line.slice(0, -1) : line));
 }
 
 /** Unexpected throws should be logged server-side; SaError refusals stay client-facing. */
@@ -53,7 +61,7 @@ function errorTextOf(payload: unknown): string | null {
 
 function clientJsonText(payload: unknown): string {
   const errorText = errorTextOf(payload);
-  if (errorText !== null && STACK_FRAME.test(errorText)) {
+  if (errorText !== null && hasStackFrame(errorText)) {
     return JSON.stringify({ error: GENERIC_HTTP_ERROR });
   }
   return JSON.stringify(payload);
