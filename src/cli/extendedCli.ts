@@ -14,7 +14,7 @@ import {
 } from './firmCli.ts';
 import { mcpServeCommand } from './mcpCli.ts';
 import { checklistsEvaluateCommand } from './organizerCli.ts';
-import { reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
+import { forensicDraftCommand, forensicScanCommand, reconcileCommand, reviewQueueCommand, statementsCommand } from './reportCli.ts';
 import { importGlBatchCommand, ingestNoBooksCommand, searchBinderCommand, suiteStatusNoBooksCommand } from './suiteCli.ts';
 import { viewCommand } from './viewerCli.ts';
 import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
@@ -28,6 +28,8 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   statements: statementsCommand,
   reconcile: reconcileCommand,
   'review-queue': reviewQueueCommand,
+  'forensic scan': forensicScanCommand,
+  'forensic draft': forensicDraftCommand,
   backup: backupCommand,
   'verify-backup': () => 0,
   restore: () => 0,

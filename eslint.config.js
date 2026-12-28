@@ -17,7 +17,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/core/money.ts', 'src/core/ledger.ts', 'src/core/reports.ts', 'src/core/year-end-close.ts', 'src/core/close-exceptions.ts', 'src/intake/bank-csv/amount.ts', 'src/intake/bank-csv/checks.ts'],
+    files: ['src/core/money.ts', 'src/core/ledger.ts', 'src/core/reports.ts', 'src/core/year-end-close.ts', 'src/core/close-exceptions.ts', 'src/core/rounding-variance.ts', 'src/intake/bank-csv/amount.ts', 'src/intake/bank-csv/checks.ts'],
     rules: {
       'no-restricted-syntax': ['error',
         { selector: 'Literal[raw=/\\./][value>0]', message: 'No decimal number literals in money code. Use bigint cents.' },

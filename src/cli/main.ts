@@ -256,6 +256,7 @@ Reports and checks
   statements [--type T] [--as-of DATE]   income, balance, six-col, cashflow [--cash-basis] [--format json|text]
   reconcile <file.json> [--type T]       statement reconciliation or carryforward parity check
   review-queue [--high-value CENTS]      risk-triaged proposals waiting for human review
+  forensic scan [--year YYYY]            deterministic GL cleanup findings, PBC questions, PROPOSED AJEs
   backup --out DIR | verify-backup DIR | restore DIR --out TARGET
   proforma export|import|rollforward     sovereign.proforma.v1 SALY rollforward & CSV import
   lens-compare [--as-of D] [--lenses L]  multi-book Book/Tax/Bank-Covenant comparison & M-1/M-3 bridge

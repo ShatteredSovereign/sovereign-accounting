@@ -109,3 +109,12 @@ export {
   type CashFlowSection,
   type StatementOfCashFlows,
 } from './cashflow.ts';
+export {
+  DEFAULT_EXTERNAL_ROUNDING_TOLERANCE_CENTS,
+  INTERNAL_TIEOUT_TOLERANCE_CENTS,
+  evaluateRoundingVariance,
+  type RoundingTier,
+  type RoundingVarianceInput,
+  type RoundingVarianceResult,
+  type RoundingVarianceTag,
+} from './rounding-variance.ts';

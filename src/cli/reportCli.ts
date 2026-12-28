@@ -1,6 +1,6 @@
 /**
  * CLI subcommands for financial statements, 6-column CPA trial balance, cash flow / cash-basis,
- * statement & carryforward reconciliation, and risk-triaged Review Queue.
+ * statement & carryforward reconciliation, risk-triaged Review Queue, and forensic GL cleanup.
  */
 import { resolve } from 'node:path';
 import {
@@ -17,7 +17,10 @@ import {
   type ReconcileInput,
 } from '../core/index.ts';
 import { buildReviewQueue, DEFAULT_HIGH_VALUE_CENTS } from '../mcp/index.ts';
+import { runForensicScan, stageForensicAjeProposals } from '../workpapers/index.ts';
 import { arg, json, money, opt, print, table, UsageError, type Ctx } from './context.ts';
+
+const DEFAULT_FORENSIC_TAX_YEAR = 2026;
 
 function parseBigIntOpt(raw: string | undefined, flag: string, fallback: bigint): bigint {
   if (raw === undefined) return fallback;
@@ -220,5 +223,40 @@ export function reviewQueueCommand(c: Ctx): number {
           ]),
           [3],
         ),
+  );
+}
+
+function parseForensicYear(raw: string | undefined): number {
+  if (raw === undefined) return DEFAULT_FORENSIC_TAX_YEAR;
+  if (!/^[0-9]{4}$/.test(raw)) throw new UsageError('--year must be a four-digit year');
+  return Number(raw);
+}
+
+function forensicScanText(report: ReturnType<typeof runForensicScan>): string {
+  const rows = report.findings.map((f) => [f.kind, f.account, f.varianceCents.toString(), f.summary]);
+  const questions = report.pbcQuestions.map((q) => `- ${q.question}`);
+  return [
+    `Forensic GL cleanup for ${String(report.taxYear)}: ${String(report.findingCount)} finding(s).`,
+    rows.length === 0 ? 'No findings.' : table(['kind', 'account', 'cents', 'summary'], rows, [2]),
+    'PBC questions:',
+    ...(questions.length === 0 ? ['(none)'] : questions),
+    `PROPOSED AJEs (not posted): ${String(report.ajeProposals.length)}`,
+  ].join('\n');
+}
+
+/** `sa forensic scan [--year YYYY] [--json]` */
+export function forensicScanCommand(c: Ctx): number {
+  const report = runForensicScan(c.books, { taxYear: parseForensicYear(opt(c, 'year')) });
+  return print(c, report, () => forensicScanText(report));
+}
+
+/** `sa forensic draft --as HANDLE [--year YYYY]` stages PROPOSED AJEs; never posts. */
+export function forensicDraftCommand(c: Ctx): number {
+  const actor = opt(c, 'as');
+  if (actor === undefined) throw new UsageError('missing --as <handle>');
+  const report = runForensicScan(c.books, { taxYear: parseForensicYear(opt(c, 'year')) });
+  const ids = stageForensicAjeProposals(c.books, report.ajeProposals, actor);
+  return print(c, { proposalIds: ids, posted: false }, () =>
+    `Staged ${String(ids.length)} PROPOSED forensic AJE(s) in the Review Queue. Nothing was posted.`,
   );
 }

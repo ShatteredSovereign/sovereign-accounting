@@ -1,6 +1,7 @@
 /**
  * Client-side CSP-safe event handlers for CPA Schedules & Job Costing panels.
  */
+export { JS_PART_FORENSIC } from './client-app-forensic.ts';
 const LINES: readonly string[] = [
   "  document.addEventListener('click', function (ev) {",
   "    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null;",
