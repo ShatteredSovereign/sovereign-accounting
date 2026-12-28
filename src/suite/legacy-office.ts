@@ -4,6 +4,7 @@
  * FM-029 (finite caps), and FM-012/FM-019 (zero-LLM text sanitization).
  */
 import { fail } from '../core/errors.ts';
+import { keepPrintableExtractedText } from '../security/binary-sanitize.ts';
 import { scanUntrustedText, type SanitizeFinding } from '../security/sanitizer.ts';
 import { tryLoadSiblingModule } from './delegation.ts';
 import {
@@ -130,7 +131,7 @@ export async function extractLegacyOfficeWithSuite(
       message: 'No readable text runs recovered from legacy OLE2 container',
     });
   }
-  const scanned = scanUntrustedText(rawText);
+  const scanned = scanUntrustedText(keepPrintableExtractedText(rawText));
   const fidelityScore = rawText.trim() === '' ? 35 : 75;
   return {
     kind,

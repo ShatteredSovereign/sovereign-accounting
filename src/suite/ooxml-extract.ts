@@ -4,6 +4,7 @@
  * reviewFlags (merged cells, formulas, hidden sheets, comments, tracked changes), and runs
  * every extracted byte through scanUntrustedText (FM-012, FM-019).
  */
+import { keepPrintableExtractedText } from '../security/binary-sanitize.ts';
 import { scanUntrustedText, type SanitizeFinding } from '../security/sanitizer.ts';
 import { DEFAULT_ZIP_LIMITS, readZip, type ZipReadLimits } from '../xlsx/zip.ts';
 import { tryLoadSiblingModule } from './delegation.ts';
@@ -224,7 +225,7 @@ export async function extractOoxmlWithSuite(
     rawText = extractPptx(entries, flags);
   }
 
-  const scanned = scanUntrustedText(rawText);
+  const scanned = scanUntrustedText(keepPrintableExtractedText(rawText));
   const fidelityScore = scoreFidelity(flags);
   return {
     kind,

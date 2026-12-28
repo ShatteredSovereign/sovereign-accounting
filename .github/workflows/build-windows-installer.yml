@@ -106,6 +106,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ '${{ github.ref_type }}' = 'tag' ]; then
@@ -117,8 +118,8 @@ jobs:
           fi
           exe='dist-installer/Sovereign-Suite-Setup-0.2.0.exe'
           sums='dist-installer/SHA256SUMS.txt'
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$exe" "$sums" --clobber
+          if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$tag" "$exe" "$sums" --clobber --repo "${{ github.repository }}"
           else
-            gh release create "$tag" "$exe" "$sums" --prerelease --title "$tag" --notes "Sovereign Suite Clean Alpha Windows installer ($tag)."
+            gh release create "$tag" "$exe" "$sums" --prerelease --title "$tag" --notes "Sovereign Suite Clean Alpha Windows installer ($tag)." --repo "${{ github.repository }}"
           fi

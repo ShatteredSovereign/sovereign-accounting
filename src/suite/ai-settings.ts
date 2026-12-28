@@ -3,12 +3,13 @@
  * and offline deterministic tool-driving chat engine.
  */
 import { join } from 'node:path';
-import { Books, buildIncomeStatement, formatMoney } from '../core/index.ts';
+import { Books } from '../core/index.ts';
 import { fail } from '../core/errors.ts';
 import { evaluateIrc7216Warning, type Irc7216WarningResult } from '../compliance/attestation.ts';
 import { ensureSafeDir, readJsonFileOrNull, writeJsonAtomic } from '../modules/fs-atomic.ts';
 import { listModulesWithState } from '../modules/registry.ts';
 import { validateEndpointUrl } from '../security/endpoint.ts';
+import { answerBooksChat } from './tool-chat.ts';
 
 /** Supported AI configuration providers (deterministic requires zero network calls). */
 export type AiProviderMode = 'deterministic' | 'ollama' | 'openai-compatible' | 'anthropic' | 'gemini';
@@ -124,13 +125,9 @@ export function runDeterministicToolChat(
   }
   const books = Books.open(context.activeBooksPath);
   try {
-    if (lower.includes('income') || lower.includes('profit') || lower.includes('p&l')) {
-      const is = buildIncomeStatement(books.trialBalance());
-      return {
-        mode: 'deterministic',
-        toolCalled: 'reports.incomeStatement',
-        reply: `Revenue ${formatMoney(is.totalRevenueCents)}, Expenses ${formatMoney(is.totalExpenseCents)}, Net Income ${formatMoney(is.netIncomeCents)}.`,
-      };
+    const answered = answerBooksChat(prompt, books);
+    if (answered !== null) {
+      return { mode: 'deterministic', toolCalled: answered.toolCalled, reply: answered.reply };
     }
     const st = books.status();
     return {

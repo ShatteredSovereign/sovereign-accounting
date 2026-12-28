@@ -4,7 +4,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Books } from '../core/books.ts';
 import { commitMigration } from '../migrations/index.ts';
-import { listSuspenseItems, recodeItem } from '../recode/index.ts';
+import { listSuspenseItems, recodeItem, recodeProposalCategory } from '../recode/index.ts';
 import { postUiJournalEntry, type JournalFormLine } from './journal.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
@@ -118,5 +118,20 @@ export async function handleBuyerApiRoute(
   if (key === 'POST /api/journal') { await handleJournal(session, req, res); return true; }
   if (key === 'GET /api/recode/queue') { handleRecodeQueue(session, res); return true; }
   if (key === 'POST /api/recode') { await handleRecode(session, req, res); return true; }
+  if (key === 'POST /api/proposals/category') { await handleProposalCategory(session, req, res); return true; }
   return false;
+}
+
+async function handleProposalCategory(session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
+  withBooks(session, res, (books) => {
+    const actor = books.actors().find((a) => a.kind === 'human')?.handle ?? 'owner';
+    const result = recodeProposalCategory(books, {
+      proposalId: Number(parsed.data['proposalId']),
+      targetAccount: strField(parsed.data, 'account'),
+      by: actor,
+    });
+    sendJson(res, HTTP_OK, { ok: true, result });
+  });
 }

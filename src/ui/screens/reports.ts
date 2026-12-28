@@ -16,6 +16,7 @@ import { renderMultiBookCard } from './multibook-card.ts';
 import { loadModuleRegistryState } from '../../modules/index.ts';
 import { renderRound6ReportsCards } from './round6-drawers.ts';
 import { renderSchedulesCard } from './schedules-card.ts';
+import { noteFeatureGuideVisit } from '../feature-guide.ts';
 
 function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): string {
   if (lines.length === 0) return `<div class="sov-empty">${escapeHtml(emptyMsg)}</div>`;
@@ -49,6 +50,22 @@ function renderExportBar(isCpa: boolean): string {
   });
 }
 
+function renderLiveTrialBalanceCard(books: Books): string {
+  const tb = books.trialBalance();
+  const rows = tb.rows
+    .map((r) => `<tr><td>${escapeHtml(r.account)} ${escapeHtml(r.name)}</td><td class="sov-num">${escapeHtml(formatMoney(r.debitCents))}</td><td class="sov-num">${escapeHtml(formatMoney(r.creditCents))}</td></tr>`)
+    .join('');
+  const body = tb.rows.length === 0
+    ? '<div class="sov-empty">Post at least one transaction to populate the Trial Balance.</div>'
+    : `<div class="sov-table-wrap"><table class="sov-table" data-testid="reports-trial-balance"><thead><tr><th>Account</th><th class="sov-num">Debit</th><th class="sov-num">Credit</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Totals</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalDebitCents))}</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalCreditCents))}</td></tr></tfoot></table></div>`;
+  const badge = tb.balanced ? renderBadgeSafe('Balanced $0.00') : renderBadgeSafe('Out of balance');
+  return renderCard({ title: 'Trial Balance', actionsHtml: badge, bodyHtml: body });
+}
+
+function renderBadgeSafe(label: string): string {
+  return `<span class="sov-badge sov-badge-ok" data-testid="tb-balanced-badge">${escapeHtml(label)}</span>`;
+}
+
 function renderSixColTbCard(books: Books): string {
   const six = buildSixColumnTrialBalance(books.trialBalance(), []);
   const table = renderDataTable({
@@ -73,6 +90,7 @@ function renderSixColTbCard(books: Books): string {
 
 /** Renders the live Reports, 3-Hop Drill-Down, and Exports screen. */
 export function renderReportsScreen(session: UiWorkspaceSession, books: Books): string {
+  noteFeatureGuideVisit(session.dataDir, 'reports');
   const tb = books.trialBalance();
   const pnl = buildIncomeStatement(tb);
   const bs = buildBalanceSheet(tb);
@@ -101,6 +119,7 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
     renderExportBar(session.viewDensity === 'cpa'),
     renderRound6ReportsCards(session),
     renderSplitPane(pnlCard, bsCard),
+    renderLiveTrialBalanceCard(books),
     drillPanel,
   ];
   if (session.viewDensity === 'cpa') {

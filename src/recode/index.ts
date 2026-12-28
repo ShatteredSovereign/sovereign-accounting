@@ -12,3 +12,4 @@ export {
   type RecodeResult,
   type SuspenseItem,
 } from './recode.ts';
+export { recodeProposalCategory } from './proposal-category.ts';

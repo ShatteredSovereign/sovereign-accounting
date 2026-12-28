@@ -8,9 +8,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { Books, type EntryDraft } from '../core/index.ts';
+import { Books } from '../core/index.ts';
 import { ClientKnowledgeGraph } from '../kg/index.ts';
-import { ingestUniversalFile } from '../intake/universal.ts';
+import { ingestUniversalFile, proposeBankImportRows } from '../intake/universal.ts';
 import {
   buildBooksBinderIndex,
   buildTaxExportBridge,
@@ -27,7 +27,6 @@ import type { UiWorkspaceSession } from './workspace-state.ts';
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
 const HTTP_BAD_REQUEST = 400;
-const DEFAULT_OFFSET_ACCOUNT = '6999';
 
 function strField(data: Record<string, unknown>, key: string, fallback = ''): string {
   const val = data[key];
@@ -41,45 +40,27 @@ function firstHumanActor(books: Books): string {
   return 'owner';
 }
 
-function ensureAccount(
-  books: Books,
-  spec: { readonly number: string; readonly name: string; readonly cls: 'A' | 'R' | 'X' },
-  by: string,
-): void {
-  if (!books.accounts().some((a) => a.number === spec.number)) {
-    books.addAccount({ number: spec.number, name: spec.name, class: spec.cls }, by);
-  }
-}
-
 function proposeTransactions(
   books: Books,
   txs: readonly SuiteBankTransaction[],
   opts: { readonly bankAcct: string; readonly by: string; readonly sourceNo: string },
-): number[] {
-  if (txs.length === 0) return [];
-  ensureAccount(books, { number: opts.bankAcct, name: 'Operating Cash', cls: 'A' }, opts.by);
-  ensureAccount(books, { number: DEFAULT_OFFSET_ACCOUNT, name: 'Uncategorized Review', cls: 'X' }, opts.by);
-  const ids: number[] = [];
-  for (const tx of txs) {
-    if (tx.amountCents === 0n) continue;
-    const draft: EntryDraft = {
+): ReturnType<typeof proposeBankImportRows> {
+  return proposeBankImportRows(
+    books,
+    txs.map((tx) => ({
       date: tx.date,
-      memo: tx.description,
-      cites: [{ source: opts.sourceNo }],
-      lines: [
-        { account: opts.bankAcct, amountCents: tx.amountCents },
-        { account: DEFAULT_OFFSET_ACCOUNT, amountCents: -tx.amountCents },
-      ],
-    };
-    ids.push(books.propose(draft, opts.by).id);
-  }
-  return ids;
+      description: tx.description,
+      amountCents: tx.amountCents,
+      ...(tx.externalId === undefined ? {} : { fitId: tx.externalId }),
+    })),
+    { bankAccount: opts.bankAcct, actor: opts.by, sourceNo: opts.sourceNo, profile: 'generic' },
+  );
 }
 
 function formatIngestResponse(
   sourceNo: string,
   result: Awaited<ReturnType<typeof ingestUniversalFile>>,
-  proposalCount: number,
+  proposed: ReturnType<typeof proposeBankImportRows>,
 ): Record<string, unknown> {
   return {
     sourceNo,
@@ -91,7 +72,10 @@ function formatIngestResponse(
     reviewTier: result.reviewTier,
     reviewFlags: result.reviewFlags,
     flagged: result.flagged,
-    proposalCount,
+    sanitizerFindingCount: result.sanitizerFindings.length,
+    proposalCount: proposed.proposedIds.length,
+    skippedDuplicateCount: proposed.skippedDuplicateCount,
+    warning: proposed.warning,
     tableCount: result.tables.length,
     pdfBalanced: result.pdfStatement?.balanced ?? null,
   };
@@ -109,6 +93,19 @@ function recordSessionBinderDoc(
   } finally {
     kg.close();
   }
+}
+
+function rememberImportResult(
+  session: UiWorkspaceSession,
+  proposed: ReturnType<typeof proposeBankImportRows>,
+): readonly number[] {
+  const proposalIds = [...proposed.proposedIds];
+  if (proposalIds.length > 0) {
+    session.lastImportBatchId = `suite-${Date.now()}`;
+    session.lastImportProposalIds = proposalIds;
+  }
+  session.lastImportNotice = proposed.warning;
+  return proposalIds;
 }
 
 async function persistUniversalIngest(
@@ -129,15 +126,8 @@ async function persistUniversalIngest(
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
-    const proposalIds = proposeTransactions(books, result.bankTransactions, {
-      bankAcct: input.bankAcct,
-      by,
-      sourceNo: src.displayNo,
-    });
-    if (proposalIds.length > 0) {
-      session.lastImportBatchId = `suite-${Date.now()}`;
-      session.lastImportProposalIds = proposalIds;
-    }
+    const proposed = proposeTransactions(books, result.bankTransactions, { bankAcct: input.bankAcct, by, sourceNo: src.displayNo });
+    const proposalIds = rememberImportResult(session, proposed);
     recordSessionBinderDoc(session, {
       docId: `source:${src.displayNo}`,
       sourceFile: result.sniff.filename,
@@ -152,7 +142,7 @@ async function persistUniversalIngest(
       fidelityScore: result.fidelityScore,
       proposals: proposalIds.length,
     });
-    return formatIngestResponse(src.displayNo, result, proposalIds.length);
+    return formatIngestResponse(src.displayNo, result, proposed);
   } finally {
     books.close();
   }

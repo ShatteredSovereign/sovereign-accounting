@@ -4,7 +4,7 @@
  * Every extracted payload passes through the deterministic zero-LLM sanitizer (FM-019).
  */
 import { fail } from '../core/errors.ts';
-import { scanUntrustedText } from '../security/sanitizer.ts';
+import { scanUntrustedDocument, scanUntrustedText } from '../security/binary-sanitize.ts';
 import { extractLegacyOfficeWithSuite } from '../suite/legacy-office.ts';
 import { sniffFileBuffer, type SniffFileOptions } from '../suite/file-intake.ts';
 import { extractOoxmlWithSuite } from '../suite/ooxml-extract.ts';
@@ -18,6 +18,9 @@ import {
 } from '../suite/types.ts';
 import { parseBankCsv } from './bank-csv/parse.ts';
 import { parseOfxStatement } from './ofx.ts';
+
+/** Re-export so UI import routers can propose bank rows without an extra local import. */
+export { proposeBankImportRows, type BankImportProposeResult } from './bank-import-propose.ts';
 
 /** Options for ingestUniversalFile. */
 export interface UniversalIngestOptions extends SniffFileOptions {
@@ -166,8 +169,8 @@ async function ingestLegacy(
 }
 
 function ingestPlainText(bytes: Uint8Array, sniff: SuiteSniffResult): UniversalExtractionResult {
-  const raw = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-  const scanned = scanUntrustedText(raw);
+  const scanned = scanUntrustedDocument({ bytes, filename: sniff.filename });
+  const raw = scanned.cleanText;
   const score = sniff.flags.length === 0 ? 95 : 80;
   return {
     kind: sniff.kind,

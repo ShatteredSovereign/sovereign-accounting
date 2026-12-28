@@ -39,7 +39,7 @@ export function renderPrinterCalibrationCard(session: UiWorkspaceSession): strin
   const previewHtml =
     firstProfile === undefined
       ? ''
-      : `<div class="sov-mt-sm" data-testid="printer-svg-preview" style="max-width:340px;border:1px solid var(--sov-border,#334155);border-radius:6px;overflow:hidden;background:#fff;">${renderAlignmentTestSvg(firstProfile).replace(/width="[^"]+" height="[^"]+"/, 'width="100%" height="auto"')}</div>`;
+      : `<div class="sov-mt-sm sov-printer-preview" data-testid="printer-svg-preview">${renderAlignmentTestSvg(firstProfile).replace(/width="[^"]+" height="[^"]+"/, 'width="100%" height="280"')}</div>`;
 
   return renderCard({
     title: 'Printer Profiles & Check-Stock / IRS Form Calibration',

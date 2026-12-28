@@ -15,7 +15,7 @@ import {
 } from '../compliance/index.ts';
 import { Books } from '../core/index.ts';
 import { importGlBatch, isModuleId, listModulesWithState, setModuleEnabled } from '../modules/index.ts';
-import { loadAiSettings, runDeterministicToolChat, saveAiSettings, type AiProviderMode } from '../suite/ai-settings.ts';
+import { loadAiSettings, saveAiSettings, type AiProviderMode } from '../suite/ai-settings.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import type { UiWorkspaceSession } from './workspace-state.ts';
 
@@ -91,16 +91,6 @@ async function handleSaveAiSettings(session: UiWorkspaceSession, req: IncomingMe
   } catch (err) {
     sendJson(res, HTTP_BAD_REQUEST, { error: (err as Error).message });
   }
-}
-
-async function handleAiChat(session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const parsed = await readJsonBody(req);
-  if (!parsed.ok) { sendJson(res, parsed.status, { error: parsed.error }); return; }
-  const reply = runDeterministicToolChat(strField(parsed.data, 'prompt'), {
-    dataDir: session.dataDir,
-    activeBooksPath: session.activeBooksPath,
-  });
-  sendJson(res, HTTP_OK, reply);
 }
 
 function handleManualUpdateCheck(res: ServerResponse): void {
@@ -197,7 +187,6 @@ const PLATFORM_ROUTES: ReadonlyMap<string, RouteFn> = new Map<string, RouteFn>([
   ['POST /api/terms/accept', handleAcceptTerms],
   ['GET /api/ai/settings', (s, _q, r) => { sendJson(r, HTTP_OK, { settings: loadAiSettings(s.dataDir) }); }],
   ['POST /api/ai/settings', handleSaveAiSettings],
-  ['POST /api/ai/chat', handleAiChat],
   ['POST /api/updates/check', (_s, _q, r) => { handleManualUpdateCheck(r); }],
   ['POST /api/feedback/preview', (_s, q, r) => handleFeedbackPreview(q, r)],
   ['POST /api/exports/attest', handleExportAttest],

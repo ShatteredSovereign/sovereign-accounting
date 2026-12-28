@@ -34,8 +34,11 @@ const JS_PART_5 = "  document.addEventListener('click', function (ev) {\n" +
   "        var b64 = raw.indexOf(',') >= 0 ? raw.slice(raw.indexOf(',') + 1) : '';\n" +
   "        postJson('/api/ingest/universal', { filename: file.name, contentBase64: b64 }).then(function (r) {\n" +
   "          if (!out) return;\n" +
-  "          if (r.ok) out.textContent = 'Ingested ' + r.data.kind + ' (fidelity ' + r.data.fidelityScore + '/100, ' + r.data.reviewTier + ', flags: ' + (r.data.reviewFlags ? r.data.reviewFlags.length : 0) + ')';\n" +
-  "          else out.textContent = (r.data && r.data.error) ? r.data.error : 'Universal ingest failed';\n" +
+  "          if (r.ok) {\n" +
+  "            var warn = r.data.warning ? (' ' + r.data.warning) : '';\n" +
+  "            out.textContent = 'Ingested ' + r.data.kind + ' (fidelity ' + r.data.fidelityScore + '/100, ' + r.data.reviewTier + ', flags: ' + (r.data.reviewFlags ? r.data.reviewFlags.length : 0) + ')' + warn;\n" +
+  "            window.location.reload();\n" +
+  "          } else out.textContent = (r.data && r.data.error) ? r.data.error : 'Universal ingest failed';\n" +
   "        });\n" +
   "      };\n" +
   "      reader.readAsDataURL(file);\n" +
