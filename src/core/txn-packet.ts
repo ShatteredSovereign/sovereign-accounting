@@ -2,18 +2,15 @@
  * Atomic Transaction Packet persistence helpers. Packets bind every debit/credit
  * leg of an entry to its support-doc stack under one immutable `txn_packet_id`.
  */
-import { envelopeFromJson, envelopeToJson, type AuditEnvelope } from './audit-envelope.ts';
+import { envelopeFromJson, type AuditEnvelope } from './audit-envelope.ts';
 import { canonicalize, type Json } from './canonical.ts';
-import { fail } from './errors.ts';
 import { num, str, type Store } from './store.ts';
 
-/** Format a sequential packet id as PKT-0001. */
-export function formatPacketId(id: number): string {
+function formatPacketId(id: number): string {
   return `PKT-${String(id).padStart(4, '0')}`;
 }
 
-/** Format a sequential milestone snapshot id as MS-0001. */
-export function formatSnapshotId(id: number): string {
+function formatSnapshotId(id: number): string {
   return `MS-${String(id).padStart(4, '0')}`;
 }
 
@@ -109,13 +106,6 @@ export function readPacketByProposal(store: Store, proposalId: number): TxnPacke
   return row === undefined ? null : mapPacketRow(row);
 }
 
-/** Read a packet by its public PKT- id. */
-export function readPacketById(store: Store, packetId: string): TxnPacketRecord {
-  const row = store.get('SELECT * FROM txn_packets WHERE packet_id = ?', packetId);
-  if (!row) fail('NOT_FOUND', `no packet ${packetId}`);
-  return mapPacketRow(row);
-}
-
 function nextTableId(store: Store, table: string): number {
   const row = store.get(`SELECT COALESCE(max(id), 0) + 1 AS n FROM ${table}`);
   return num(row?.n);
@@ -131,30 +121,6 @@ export function nextPacketPayload(store: Store, input: Omit<PacketRecordedPayloa
 export function nextSnapshotPayload(store: Store, input: Omit<MilestoneSnapshotPayload, 'id' | 'snapshotId'>): MilestoneSnapshotPayload {
   const id = nextTableId(store, 'milestone_snapshots');
   return { id, snapshotId: formatSnapshotId(id), ...input };
-}
-
-/** Envelope JSON for a packet payload. */
-export function packetEnvelopeJson(envelope: AuditEnvelope): Json {
-  return envelopeToJson(envelope);
-}
-
-/** Latest milestone snapshot, or null when none has been recorded. */
-export function latestMilestoneSnapshot(store: Store): {
-  readonly snapshotId: string;
-  readonly throughDate: string;
-  readonly recordedAt: string;
-  readonly retainedEarningsCents: bigint;
-  readonly netIncomeCents: bigint;
-} | null {
-  const row = store.get('SELECT snapshot_id, through_date, recorded_at, retained_earnings_cents, net_income_cents FROM milestone_snapshots ORDER BY id DESC LIMIT 1');
-  if (!row) return null;
-  return {
-    snapshotId: str(row.snapshot_id),
-    throughDate: str(row.through_date),
-    recordedAt: str(row.recorded_at),
-    retainedEarningsCents: BigInt(str(row.retained_earnings_cents)),
-    netIncomeCents: BigInt(str(row.net_income_cents)),
-  };
 }
 
 /** All milestone snapshots, oldest first. */

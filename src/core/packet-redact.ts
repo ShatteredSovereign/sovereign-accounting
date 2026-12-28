@@ -10,6 +10,7 @@ const BANK_RE = /\b[0-9]{8,17}\b/g;
 const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const SECRET_KEY_RE = /(passphrase|password|secret|token|api[_-]?key|private[_-]?key|authorization)/i;
 const PII_KEY_RE = /(ssn|itin|ein|tax[_-]?id|bank|account[_-]?number|routing|iban|email|phone|address|client[_-]?name)/i;
+const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** ACL scope used when serializing packets for a model. */
 export interface PacketRedactScope {
@@ -55,16 +56,21 @@ function recordEngagementId(obj: { [key: string]: Json }): string | null {
   return typeof raw === 'string' ? raw : null;
 }
 
+function writeOwn(out: { [key: string]: Json }, key: string, value: Json): void {
+  Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 function redactObject(obj: { [key: string]: Json }, scope: PacketRedactScope): Json {
   if (!clientAllowed(recordClientId(obj), scope) || !engagementAllowed(recordEngagementId(obj), scope)) {
     return { redacted: true, reason: 'out-of-acl' };
   }
-  const out: { [key: string]: Json } = {};
+  const out: { [key: string]: Json } = Object.create(null) as { [key: string]: Json };
   for (const [key, value] of Object.entries(obj)) {
+    if (FORBIDDEN_KEYS.has(key)) continue;
     const next = redactValue(key, value, scope);
-    if (next !== undefined) out[key] = next;
+    if (next !== undefined) writeOwn(out, key, next);
   }
-  return out;
+  return { ...out };
 }
 
 /**

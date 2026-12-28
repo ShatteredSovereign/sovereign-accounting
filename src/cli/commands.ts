@@ -9,7 +9,6 @@ import { arg, intArg, money, need, opt, print, table, type Ctx } from './context
 import { exportCommand, taxHandoffCommand } from './export-commands.ts';
 import { EXTENDED_COMMANDS } from './extendedCli.ts';
 import { binderExportCommand, EXCHANGE_USAGE, lockCommand, ROUND6_NO_BOOKS } from './round6Cli.ts';
-import { closeExceptionsCommand, closeYearCommand, importAjeV1Command } from './closeCli.ts';
 
 function proposalText(p: Proposal): string {
   const e = p.entry;
@@ -194,9 +193,6 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   export: exportCommand,
   lock: lockCommand,
   'lock status': lockCommand,
-  'close-year': closeYearCommand,
-  'close-exceptions': closeExceptionsCommand,
-  'import-aje-v1': importAjeV1Command,
   verify,
   'binder export': binderExportCommand,
   'acl set': () => 0,
@@ -212,6 +208,6 @@ export const COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   ...EXTENDED_COMMANDS,
 };
 
-export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './extendedCli.ts';
+export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand, CLOSE_HELP, CLOSE_OPTIONS } from './extendedCli.ts';
 export { ROUND6_NO_BOOKS };
 export { EXCHANGE_USAGE };

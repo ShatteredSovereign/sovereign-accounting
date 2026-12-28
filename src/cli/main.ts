@@ -11,15 +11,10 @@ import { Books } from '../core/books.ts';
 import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
 import { BILLING_HELP, STAR_LINKS_HELP, SUPPORT_INFO_HELP } from './cliStarLinks.ts';
-import { COMMANDS, EXCHANGE_USAGE, ROUND5_NO_BOOKS, ROUND6_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
+import { CLOSE_HELP, CLOSE_OPTIONS, COMMANDS, EXCHANGE_USAGE, ROUND5_NO_BOOKS, ROUND6_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
 import { verifyBundleNoBooks } from './bundleCli.ts';
 import { uiNoBooksCommand } from './uiCli.ts';
-import {
-  checklistsListNoBooks,
-  checklistsSignoffNoBooks,
-  organizerGenerateNoBooks,
-  organizerStatusNoBooks,
-} from './organizerCli.ts';
+import { checklistsListNoBooks, checklistsSignoffNoBooks, organizerGenerateNoBooks, organizerStatusNoBooks } from './organizerCli.ts';
 import { ENTITY_PROFILE_HELP, entityProfileNoBooksCommand, licenseNoBooksCommand, proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firmCli.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
 
@@ -175,10 +170,7 @@ const OPTIONS = {
   email: { type: 'string' },
   'preserve-pl': { type: 'boolean', default: false },
   'entity-profile': { type: 'string' }, once: { type: 'boolean', default: false },
-  're-account': { type: 'string' },
-  'confirm-backdate': { type: 'boolean', default: false },
-  'strict-dates': { type: 'boolean', default: false },
-  lock: { type: 'boolean', default: false },
+  ...CLOSE_OPTIONS,
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -224,11 +216,7 @@ Entries
   lock [--year YYYY | --through YYYY-MM-DD] --as <human> --reason "..."
                                          Prior-Year Hard Lock: close books through a fiscal year or cutoff
   lock status                            show whether a period lock is in force
-  close-year --through YYYY-MM-DD --as <human> --reason "..."
-                                         one-click year-end close for any fiscal date; never auto-runs on Jan 1
-  close-exceptions                       CPA prior-period and close exception report
-  import-aje-v1 <file> --as <handle> --source S-0001
-                                         import sovereign.accounting.aje.v1 packets from workpapers
+${CLOSE_HELP}
 
 Feedback
   feedback [--bug | --feature] [--title T --message M] [--error-file F] [--out F] [--no-open]

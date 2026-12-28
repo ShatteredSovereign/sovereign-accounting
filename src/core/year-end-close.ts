@@ -77,20 +77,31 @@ export function profitAndLossIsClosed(tb: TrialBalance): boolean {
   return tb.rows.every((row) => (row.class !== 'R' && row.class !== 'X') || row.balanceCents === 0n);
 }
 
-/** Pick a retained-earnings account: explicit number, name match, then 3100. */
-export function resolveRetainedEarningsAccount(
+function explicitRetainedEarnings(
   accounts: readonly { readonly number: string; readonly name: string; readonly class: string }[],
-  explicit?: string,
+  explicit: string,
 ): string {
-  if (explicit !== undefined && explicit.trim() !== '') {
-    const found = accounts.find((a) => a.number === explicit.trim());
-    if (found === undefined) fail('NOT_FOUND', `no account ${explicit.trim()}`);
-    if (found.class !== 'E') fail('INVALID_INPUT', `account ${found.number} is not equity`);
-    return found.number;
-  }
+  const found = accounts.find((a) => a.number === explicit);
+  if (found === undefined) fail('NOT_FOUND', `no account ${explicit}`);
+  if (found.class !== 'E') fail('INVALID_INPUT', `account ${found.number} is not equity`);
+  return found.number;
+}
+
+function defaultRetainedEarnings(
+  accounts: readonly { readonly number: string; readonly name: string; readonly class: string }[],
+): string {
   const named = accounts.find((a) => a.class === 'E' && /retained earnings|\baaa\b/i.test(a.name));
   if (named !== undefined) return named.number;
   const code3100 = accounts.find((a) => a.number === '3100' && a.class === 'E');
   if (code3100 !== undefined) return code3100.number;
   fail('NOT_FOUND', 'no retained earnings account; add one or pass --re-account');
+}
+
+/** Pick a retained-earnings account: explicit number, name match, then 3100. */
+export function resolveRetainedEarningsAccount(
+  accounts: readonly { readonly number: string; readonly name: string; readonly class: string }[],
+  explicit?: string,
+): string {
+  if (explicit !== undefined && explicit.trim() !== '') return explicitRetainedEarnings(accounts, explicit.trim());
+  return defaultRetainedEarnings(accounts);
 }

@@ -15,35 +15,20 @@ import type { KeyObject } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Json } from './canonical.ts';
-import { EXTRACTION_FORMAT, HASH_SHA256, SIG_ED25519, SIG_NONE, SIGNOFF_FORMAT, toHex } from './hash.ts';
+import { toHex } from './hash.ts';
 import { fail } from './errors.ts';
-import { addAccountOnBooks, checkDraft, checkReversalTarget, configureBooks, rawPublicKey, renameAccountOnBooks, signatureFor, storeSourceFile, validateExtractionInput, type AccountAdminHost, type QuoteCache } from './books-draft.ts';
-import { appendEvent, accountHasPostings, assertProposalReadyToPost, assertProposalReadyToSupersede, buildReversalDraft, formatSourceNo, generalLedger, listAccounts, listActors, listProposalIds, listSignoffs, periodTrialBalance, proposalIsSuperseded, readActorByHandle, readBooksStatus, readConfiguredEntityType, readExtractionRow, readHead, readProposal, readSource, readSourceBySha256, subjectContent, trialBalance, type Account, type Actor, type BooksOptions, type EntryDraft, type Extraction, type LedgerAccount, type LedgerQuery, type PostedEntry, type Proposal, type Signoff, type SourceDoc, type TrialBalance } from './books-queries.ts';
-import { assertBooksPeriodAllows, closeBooksPeriod, readPeriodLockState, reopenBooksPeriod, type PeriodLockState } from './books-lock.ts';
+import { addAccountOnBooks, configureBooks, rawPublicKey, renameAccountOnBooks, type AccountAdminHost, type QuoteCache } from './books-draft.ts';
+import { appendEvent, accountHasPostings, assertProposalReadyToSupersede, buildReversalDraft, generalLedger, listAccounts, listActors, listProposalIds, listSignoffs, periodTrialBalance, proposalIsSuperseded, readActorByHandle, readBooksStatus, readConfiguredEntityType, readExtractionRow, readHead, readProposal, readSource, readSourceBySha256, subjectContent, trialBalance, type Account, type Actor, type BooksOptions, type EntryDraft, type Extraction, type LedgerAccount, type LedgerQuery, type PostedEntry, type Proposal, type Signoff, type SourceDoc, type TrialBalance } from './books-queries.ts';
+import { closeBooksPeriod, readPeriodLockState, reopenBooksPeriod, type PeriodLockState } from './books-lock.ts';
 import {
-  attachPacket,
-  booksCloseExceptions,
-  booksPacket,
-  checkProposeGuardrails,
-  readAttachedPacket,
-  finalizeYearEndClose,
-  importAjeV1,
-  planBooksYearEndClose,
-  proposeYearEndClose,
-  redactForModel,
-  stageAutoReversal,
-  type CloseHost,
-  type ProposeCloseFlags,
-} from './books-close.ts';
-import type { CloseExceptionReport } from './close-exceptions.ts';
-import type { CloseGuardrailOptions } from './close-guardrails.ts';
-import type { TxnPacketRecord } from './txn-packet.ts';
-import type { YearEndClosePlan } from './year-end-close.ts';
-import type { PacketRedactScope } from './packet-redact.ts';
-import { verifyBooks, type VerifyOptions, type VerifyReport } from './verify.ts';
+  addSourceOnBooks, exceptionsOf, finalizeClose, importAjes, planClose, postOnBooks, proposeClose, proposeWithPacket,
+  readPacketByProposal, recordExtractionOnBooks, redactCloseJson, signOnBooks, verifyBooks,
+  type BooksCloseSurface, type CloseExceptionReport, type CloseGuardrailOptions, type PacketRedactScope,
+  type SignPostHost, type SourceHost, type TxnPacketRecord, type VerifyOptions, type VerifyReport, type YearEndClosePlan,
+} from './books-runtime.ts';
 import {
-  applyEvent, nextId, type AccountClass, type ActorKind, type ActorPayload, type EventType, type ExtractionPayload, type NormalSide, type PostedPayload, type ProposalPayload, type Provenance,
-  type ProposalSupersededPayload, type SignoffPayload, type SignRole, type SourcePayload,
+  applyEvent, nextId, type AccountClass, type ActorKind, type ActorPayload, type EventType, type NormalSide, type Provenance,
+  type ProposalSupersededPayload, type SignRole,
 } from './events.ts';
 import { num, str, Store } from './store.ts';
 import * as v from './validate.ts';
@@ -185,21 +170,7 @@ export class Books {
   /** Copy a file into sources/ as a read-only, content-addressed source document. The original file
    *  is not changed. An exact duplicate (same bytes) is refused and names the existing document. */
   addSource(input: { path: string; provenance?: Provenance; mediaType?: string }, by: string): SourceDoc {
-    const provenance = input.provenance ?? 'client';
-    if (!['client', 'firm', 'third_party', 'agent_derived'].includes(provenance)) fail('INVALID_INPUT', 'provenance must be client, firm, third_party or agent_derived');
-    const actor = this.actorRow(by);
-    const stored = storeSourceFile(this.dir, input.path, input.mediaType);
-    return this.store.tx(() => {
-      const dup = this.store.get('SELECT display_no FROM source_docs WHERE sha256 = ?', stored.sha256);
-      if (dup) fail('DUPLICATE', `this file is already source ${str(dup.display_no)}`);
-      const id = nextId(this.store, 'source_docs');
-      const p: SourcePayload = {
-        id, displayNo: formatSourceNo(id), sha256: toHex(stored.sha256), bytes: stored.bytes, mediaType: stored.mediaType,
-        originalName: stored.originalName, storedPath: stored.storedPath, provenance, receivedBy: actor.id,
-      };
-      this.record(actor.id, 'source.received', `src:${p.displayNo}`, p);
-      return this.source(p.displayNo);
-    });
+    return addSourceOnBooks(this.sourceHost(), input, by);
   }
 
   source(displayNo: string): SourceDoc {
@@ -222,25 +193,8 @@ export class Books {
 
   /** Record what an extractor read from a source and which proposals it made. Any actor may record
    *  one; it is evidence of work done, not a decision, so it needs no sign-off. */
-  recordExtraction(input: {
-    source: string; extractor: string; profile: string; rowCount: number;
-    proposals: { first: number; last: number } | null; checks: Json;
-  }, by: string): Extraction {
-    const valid = validateExtractionInput(input);
-    return this.store.tx(() => {
-      const actor = this.actorRow(by);
-      const src = this.source(input.source);
-      if (valid.first !== null && valid.last !== null) {
-        for (const id of [valid.first, valid.last]) this.proposal(id);
-      }
-      const p: ExtractionPayload = {
-        id: nextId(this.store, 'extractions'), sourceDocId: src.id, extractor: valid.extractor, profile: valid.profile, rowCount: input.rowCount,
-        firstProposalId: valid.first, lastProposalId: valid.last, checks: input.checks, recordedBy: actor.id,
-        extractionVer: EXTRACTION_FORMAT, hashAlg: HASH_SHA256, sourceHash: src.sha256,
-      };
-      this.record(actor.id, 'extraction.recorded', `src:${src.displayNo}`, p);
-      return this.extractionRow(p.id);
-    });
+  recordExtraction(input: { source: string; extractor: string; profile: string; rowCount: number; proposals: { first: number; last: number } | null; checks: Json }, by: string): Extraction {
+    return recordExtractionOnBooks(this.sourceHost(), input, by);
   }
 
   /** Extractions, oldest first; pass a source number (S-0001) for just that document. */
@@ -260,22 +214,7 @@ export class Books {
   /** Propose an entry. Any actor may propose; nothing reaches the books until a human approves
    *  it with `sign` and posts it with `post`. */
   propose(draft: EntryDraft, by: string): Proposal {
-    return this.store.tx(() => {
-      const actor = this.actorRow(by);
-      const flags = proposeFlags(draft);
-      const guard = checkProposeGuardrails(this.closeHost(), draft, flags);
-      const draftCtx = { store: this.store, dir: this.dir, quoteCache: this.quoteCache };
-      const entry = checkDraft(draftCtx, draft);
-      this.quoteCache = draftCtx.quoteCache;
-      assertBooksPeriodAllows(this.store, entry.date, entry.kind);
-      const proposalId = nextId(this.store, 'proposals');
-      const packet = attachPacket(this.closeHost(), proposalId, entry.date, entry.cites.map((c) => c.source), draft, by, flags);
-      const p: ProposalPayload = { id: proposalId, kind: 'entry', entry, proposedBy: actor.id, packet };
-      this.record(actor.id, 'proposal.created', `proposal:${p.id}`, p as unknown as Json);
-      const proposal = this.proposal(p.id);
-      const attached = readAttachedPacket(this.store, proposal.id, guard.warnings);
-      return { ...proposal, packetId: attached.packet.packetId, dateWarnings: attached.warnings };
-    });
+    return this.store.tx(() => proposeWithPacket(this.closeSurface(), draft, by));
   }
 
   proposal(id: number): Proposal {
@@ -311,26 +250,7 @@ export class Books {
    * (from `subject()`); if the content changed in between, the sign-off is refused rather than
    * silently binding to something they did not see. Agents and programs are refused.
    */
-  sign(input: { subject: string; role: SignRole; statement: string; contentHash: string; privateKey?: KeyObject | string }, by: string): Signoff {
-    if (!['preparer', 'reviewer', 'approver'].includes(input.role)) fail('INVALID_INPUT', 'role must be preparer, reviewer or approver');
-    const statement = v.text(input.statement, 'statement', 1000);
-    return this.store.tx(() => {
-      const actor = this.actorRow(by);
-      if (actor.kind !== 'human') fail('NOT_ALLOWED', `${actor.handle} is registered as ${actor.kind}, not human; only humans sign`);
-      const s = this.verifiedSubject(input.subject, input.contentHash.toLowerCase());
-      const dup = this.store.get('SELECT id FROM signoffs WHERE subject_ref = ? AND content_hash = ? AND role = ? AND actor_id = ?', s.ref, s.contentHash, input.role, actor.id);
-      if (dup) fail('DUPLICATE', `${actor.handle} already signed ${s.ref} as ${input.role} (sig:${num(dup.id)})`);
-      const head = readHead(this.store).hash;
-      const ids = { signoffVer: SIGNOFF_FORMAT, hashAlg: HASH_SHA256, sigAlg: actor.hasKey ? SIG_ED25519 : SIG_NONE };
-      const signature = signatureFor({ store: this.store, actor, key: input.privateKey, ids, contentHash: s.contentHash, head });
-      const p: SignoffPayload = {
-        id: nextId(this.store, 'signoffs'), subjectRef: s.ref, contentHash: toHex(s.contentHash), role: input.role,
-        actorId: actor.id, statement, headHash: toHex(head), signature, ...ids,
-      };
-      this.record(actor.id, 'signoff.added', `sig:${p.id}`, p);
-      return { id: p.id, subject: s.ref, role: input.role, signer: actor.handle, contentHash: p.contentHash, headHash: p.headHash, signed: signature !== null };
-    });
-  }
+  sign(input: { subject: string; role: SignRole; statement: string; contentHash: string; privateKey?: KeyObject | string }, by: string): Signoff { return this.store.tx(() => signOnBooks(this.signPostHost(), input, by)); }
 
   /** Sign-offs on a subject, each marked current (still matches) or not. */
   signoffs(subject: string): (Signoff & { current: boolean; statement: string; signedAt: string })[] {
@@ -340,26 +260,7 @@ export class Books {
   /** Post an approved proposal to the books. Needs a human poster and a human approver sign-off
    *  bound to the proposal's exact content. */
   post(proposalId: number, by: string): PostedEntry {
-    return this.store.tx(() => {
-      const actor = this.actorRow(by);
-      if (actor.kind !== 'human') fail('NOT_ALLOWED', `${actor.handle} is registered as ${actor.kind}, not human; only humans post entries`);
-      const prop = this.proposal(proposalId);
-      assertProposalReadyToPost(prop, proposalIsSuperseded(this.store, proposalId));
-      const sig = this.store.get(
-        `SELECT s.id FROM signoffs s JOIN actors a ON a.id = s.actor_id JOIN proposals p ON p.id = ?1
-         WHERE s.subject_ref = ?2 AND s.role = 'approver' AND a.kind = 'human' AND s.content_hash = p.payload_sha ORDER BY s.id DESC LIMIT 1`,
-        proposalId, `proposal:${proposalId}`,
-      );
-      if (!sig) fail('NOT_ALLOWED', `proposal:${proposalId} has no human approver sign-off; sign it first`);
-      checkReversalTarget(this.store, prop.entry);
-      assertBooksPeriodAllows(this.store, prop.entry.date, prop.entry.kind);
-      const id = nextId(this.store, 'entries');
-      const p: PostedPayload = { id, number: id, proposalId, signoffId: num(sig.id), postedBy: actor.id };
-      this.record(actor.id, 'entry.posted', `je:${id}`, p);
-      stageAutoReversal(this.closeHost(), proposalId, by);
-      const total = prop.entry.lines.reduce((t, l) => (BigInt(l.amountCents) > 0n ? t + BigInt(l.amountCents) : t), 0n);
-      return { number: id, proposalId, date: prop.entry.date, kind: prop.entry.kind, memo: prop.entry.memo, totalCents: total };
-    });
+    return this.store.tx(() => postOnBooks(this.signPostHost(), proposalId, by));
   }
 
   // ---- reports and checks -------------------------------------------------------------------
@@ -399,58 +300,70 @@ export class Books {
 
   /** Packet bound to a proposal, or null for books written before packets existed. */
   packet(proposalId: number): TxnPacketRecord | null {
-    return booksPacket(this.store, proposalId);
+    return readPacketByProposal(this.store, proposalId);
   }
 
   /** Plan a year-end close for an arbitrary through-date. Does not lock the period. */
   planYearEndClose(input: { throughDate: string; retainedEarningsAccount?: string }): YearEndClosePlan {
-    return planBooksYearEndClose(this.closeHost(), input);
+    return planClose(this.closeSurface(), input);
   }
 
   /** Propose the balanced closing entry. A human still signs and posts it. */
-  proposeYearEndClose(
-    input: { throughDate: string; retainedEarningsAccount?: string; source?: string },
-    by: string,
-  ): { plan: YearEndClosePlan; proposal: Proposal | null; source: string | null } {
-    return this.store.tx(() => proposeYearEndClose(this.closeHost(), input, by));
+  proposeYearEndClose(input: { throughDate: string; retainedEarningsAccount?: string; source?: string }, by: string): { plan: YearEndClosePlan; proposal: Proposal | null; source: string | null } {
+    return this.store.tx(() => proposeClose(this.closeSurface(), input, by));
   }
 
   /** Record the milestone snapshot and lock through `throughDate` after P&L is closed. */
-  finalizeYearEndClose(
-    input: { throughDate: string; reason: string; retainedEarningsAccount?: string; closingProposalId?: number; netIncomeCents?: bigint },
-    by: string,
-  ): { snapshotId: string; closedThrough: string | null; netIncomeCents: string; retainedEarningsCents: string } {
-    return this.store.tx(() => finalizeYearEndClose(this.closeHost(), input, by));
+  finalizeYearEndClose(input: { throughDate: string; reason: string; retainedEarningsAccount?: string; closingProposalId?: number; netIncomeCents?: bigint }, by: string): { snapshotId: string; closedThrough: string | null; netIncomeCents: string; retainedEarningsCents: string } {
+    return this.store.tx(() => finalizeClose(this.closeSurface(), input, by));
   }
 
   /** CPA prior-period and close exception report. */
   closeExceptions(): CloseExceptionReport {
-    return booksCloseExceptions(this.closeHost());
+    return exceptionsOf(this.closeSurface());
   }
 
   /** Import CPA-approved sovereign.accounting.aje.v1 payloads as tagged proposals. */
   importAjeV1(payload: unknown, by: string, fallbackSource: string): Proposal[] {
-    return this.store.tx(() => importAjeV1(this.closeHost(), payload, by, fallbackSource));
+    return this.store.tx(() => importAjes(this.closeSurface(), payload, by, fallbackSource));
   }
 
   /** PII-redacted packet or exception JSON for BYOK model context. */
   redactForModel(value: Json, scope: PacketRedactScope = {}): Json {
-    return redactForModel(value, scope);
+    return redactCloseJson(value, scope);
   }
 
-  private closeHost(): CloseHost {
+  private sourceHost(): SourceHost {
     return {
       store: this.store,
       dir: this.dir,
-      clock: this.clock,
-      guardrails: this.closeGuardrails,
       actor: (handle) => this.actorRow(handle),
-      record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
-      propose: (draft, by) => this.propose(draft, by),
-      addSource: (input, by) => this.addSource(input, by),
       source: (displayNo) => this.source(displayNo),
-      sourceBySha256: (hex) => this.sourceBySha256(hex),
-      accounts: () => this.accounts(),
+      proposal: (id) => this.proposal(id),
+      record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
+      tx: (fn) => this.store.tx(fn),
+    };
+  }
+
+  private signPostHost(): SignPostHost {
+    return {
+      store: this.store,
+      actor: (handle) => this.actorRow(handle),
+      proposal: (id) => this.proposal(id),
+      record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
+      verifiedSubject: (subject, expectedHash) => this.verifiedSubject(subject, expectedHash),
+      closeSurface: () => this.closeSurface(),
+    };
+  }
+
+  private closeSurface(): BooksCloseSurface {
+    return {
+      store: this.store, dir: this.dir, clock: this.clock, guardrails: this.closeGuardrails,
+      quoteCache: this.quoteCache, setQuoteCache: (value) => { this.quoteCache = value; },
+      actor: (handle) => this.actorRow(handle), record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
+      propose: (draft, by) => this.propose(draft, by), proposal: (id) => this.proposal(id),
+      addSource: (input, by) => this.addSource(input, by), source: (displayNo) => this.source(displayNo),
+      sourceBySha256: (hex) => this.sourceBySha256(hex), accounts: () => this.accounts(),
       closePeriod: (input, by) => this.closePeriod(input, by),
     };
   }
@@ -500,14 +413,4 @@ function defaultClock(): string {
 
 function busy(options: BooksOptions): { busyTimeoutMs?: number } {
   return options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
-}
-
-function proposeFlags(draft: EntryDraft): ProposeCloseFlags {
-  return {
-    ...(draft.autoReverse === undefined ? {} : { autoReverse: draft.autoReverse }),
-    ...(draft.reverseDate === undefined ? {} : { reverseDate: draft.reverseDate }),
-    ...(draft.confirmBackdate === undefined ? {} : { confirmBackdate: draft.confirmBackdate }),
-    ...(draft.missingSupport === undefined ? {} : { missingSupport: draft.missingSupport }),
-    ...(draft.audit === undefined ? {} : { audit: draft.audit }),
-  };
 }

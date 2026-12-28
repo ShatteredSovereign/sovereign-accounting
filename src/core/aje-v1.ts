@@ -45,6 +45,10 @@ function asText(value: unknown, label: string): string {
   return value.trim();
 }
 
+function optionalText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
 function parseCents(raw: unknown, label: string): string {
   if (typeof raw !== 'string' || !/^-?(0|[1-9][0-9]*)$/.test(raw)) {
     fail('INVALID_INPUT', `${label} must be an integer-cent string`);
@@ -102,9 +106,9 @@ export function parseAjeV1Payload(raw: unknown): AjeV1Payload {
   }
   return {
     schemaVersion: AJE_V1_SCHEMA,
-    clientId: typeof body.clientId === 'string' && body.clientId.trim() !== '' ? body.clientId.trim() : null,
-    engagementId: typeof body.engagementId === 'string' && body.engagementId.trim() !== '' ? body.engagementId.trim() : null,
-    approvedBy: typeof body.approvedBy === 'string' && body.approvedBy.trim() !== '' ? body.approvedBy.trim() : null,
+    clientId: optionalText(body.clientId),
+    engagementId: optionalText(body.engagementId),
+    approvedBy: optionalText(body.approvedBy),
     ajes: body.ajes.map(parseAje),
   };
 }

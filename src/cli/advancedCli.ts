@@ -15,6 +15,8 @@ import {
 } from './onboardingHelpCli.ts';
 import type { Io } from './context.ts';
 import type { Ctx } from './context.ts';
+import { closeExceptionsCommand, closeYearCommand, importAjeV1Command } from './closeCli.ts';
+export { CLOSE_HELP, CLOSE_OPTIONS } from './closeCli.ts';
 import {
   kgNeighborsCommand,
   kgPromoteCommand,
@@ -97,6 +99,9 @@ export const ADVANCED_COMMANDS: Record<string, AdvancedCliHandler> = {
   'workpaper history': workpaperHistoryCommand,
   'workpaper delete': workpaperDeleteCommand,
   'workpaper restore': workpaperRestoreCommand,
+  'close-year': closeYearCommand,
+  'close-exceptions': closeExceptionsCommand,
+  'import-aje-v1': importAjeV1Command,
   'client add': clientAddCommand,
   'client list': clientListCommand,
   'client link': clientLinkCommand,

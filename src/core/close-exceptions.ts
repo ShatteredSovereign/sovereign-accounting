@@ -116,39 +116,47 @@ function retainedEarningsNow(store: Store): bigint {
   return rows.reduce((sum, row) => sum + big(row.amount_cents), 0n);
 }
 
+function isLateBackdate(fact: PostedFact): boolean {
+  const result = evaluateDateGuardrails({ effectiveDate: fact.effectiveDate, recordedAt: fact.recordedAt });
+  return result.warnings.some((w) => w.code === 'CROSS_MONTH_BACKDATE' || w.code === 'CROSS_YEAR_BACKDATE');
+}
+
+function isSoftCloseOverride(fact: PostedFact, closedThrough: string | null): boolean {
+  if (closedThrough === null) return false;
+  if (fact.effectiveDate > closedThrough) return false;
+  return fact.kind === 'adjusting' || fact.kind === 'reversing';
+}
+
+function driftAfterSnapshot(facts: readonly PostedFact[], latest: { throughDate: string; journalSeq: number } | undefined): CloseExceptionEntry[] {
+  if (latest === undefined) return [];
+  return facts.filter((fact) => fact.effectiveDate <= latest.throughDate && fact.journalSeq > latest.journalSeq).map(toException);
+}
+
+function retainedEarningsDelta(store: Store, latest: { retainedEarningsCents: bigint } | undefined): string {
+  if (latest === undefined) return '0';
+  return (retainedEarningsNow(store) - latest.retainedEarningsCents).toString();
+}
+
 /** Build the CPA close-exception report from posted entries, locks and snapshots. */
 export function buildCloseExceptionReport(store: Store, recordedAt: string): CloseExceptionReport {
   const lock = readPeriodLockState(store);
   const facts = loadPostedFacts(store);
   const snapshots = listMilestoneSnapshots(store);
   const latest = snapshots[snapshots.length - 1];
-  const lateBackdatedEntries = facts.filter((fact) => {
-    const result = evaluateDateGuardrails({ effectiveDate: fact.effectiveDate, recordedAt: fact.recordedAt });
-    return result.warnings.some((w) => w.code === 'CROSS_MONTH_BACKDATE' || w.code === 'CROSS_YEAR_BACKDATE');
-  }).map(toException);
-  const softCloseOverrides = facts.filter((fact) =>
-    lock.closedThrough !== null && fact.effectiveDate <= lock.closedThrough && (fact.kind === 'adjusting' || fact.kind === 'reversing'),
-  ).map(toException);
-  const postFilingDrift = latest === undefined ? [] : facts.filter((fact) =>
-    fact.effectiveDate <= latest.throughDate && fact.journalSeq > latest.journalSeq,
-  ).map(toException);
-  const snapshotRe = latest?.retainedEarningsCents ?? 0n;
-  const currentRe = retainedEarningsNow(store);
-  const missingSupportPackets = store.all(
-    'SELECT packet_id, proposal_id FROM txn_packets WHERE missing_support = 1 ORDER BY id',
-  ).map((row) => ({ packetId: str(row.packet_id), proposalId: num(row.proposal_id) }));
   return {
     asOfRecordedAt: recordedAt,
     closedThrough: lock.closedThrough,
     unclosedPriorYears: unclosedPriorYears(facts, lock.closedThrough, recordedAt),
-    lateBackdatedEntries,
-    softCloseOverrides,
+    lateBackdatedEntries: facts.filter(isLateBackdate).map(toException),
+    softCloseOverrides: facts.filter((fact) => isSoftCloseOverride(fact, lock.closedThrough)).map(toException),
     periodReopenings: lock.history.filter((event) => event.action === 'reopen').map((event) => ({
       throughDate: event.throughDate, by: event.by, reason: event.reason, at: event.at,
     })),
-    postFilingDrift,
-    retainedEarningsDeltaCents: (latest === undefined ? 0n : currentRe - snapshotRe).toString(),
-    missingSupportPackets,
+    postFilingDrift: driftAfterSnapshot(facts, latest),
+    retainedEarningsDeltaCents: retainedEarningsDelta(store, latest),
+    missingSupportPackets: store.all(
+      'SELECT packet_id, proposal_id FROM txn_packets WHERE missing_support = 1 ORDER BY id',
+    ).map((row) => ({ packetId: str(row.packet_id), proposalId: num(row.proposal_id) })),
   };
 }
 

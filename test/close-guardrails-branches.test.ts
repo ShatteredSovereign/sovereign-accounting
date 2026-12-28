@@ -80,6 +80,17 @@ describe('close guardrail branch coverage', () => {
     assert.deepEqual(blocked, { redacted: true, reason: 'out-of-acl' });
     const kept = serializeRedactedPacket({ clientId: 'c1', engagementId: 'e1', memo: 'ok', flag: true }, { allowedClientIds: ['c1'], allowedEngagementIds: ['e1'] });
     assert.deepEqual(kept, { clientId: 'c1', engagementId: 'e1', memo: 'ok', flag: true });
+    const polluted = Object.create(null) as Record<string, unknown>;
+    polluted.memo = 'ok';
+    Object.defineProperty(polluted, '__proto__', { value: { polluted: true }, enumerable: true });
+    Object.defineProperty(polluted, 'constructor', { value: { prototype: { x: 1 } }, enumerable: true });
+    Object.defineProperty(polluted, 'prototype', { value: { y: 1 }, enumerable: true });
+    const safe = serializeRedactedPacket(polluted as never) as Record<string, unknown>;
+    assert.equal(safe.memo, 'ok');
+    assert.equal(Object.hasOwn(safe, '__proto__'), false);
+    assert.equal(Object.hasOwn(safe, 'constructor'), false);
+    assert.equal(Object.hasOwn(safe, 'prototype'), false);
+    assert.equal((Object.prototype as { polluted?: boolean }).polluted, undefined);
   });
 
   it('covers packet readers, reopen exceptions, tax-handoff lock prompt, and CLI text paths', async () => {
@@ -169,6 +180,38 @@ describe('close guardrail branch coverage', () => {
     assert.equal(first.source, second.source);
     const packet = books.packet(first.proposal.id);
     assert.ok(packet);
+    assert.equal(books.packet(9999), null);
     books.close();
+  });
+
+  it('reads a packet with no reverse date and lists the year-end milestone snapshot', async () => {
+    const { listMilestoneSnapshots, readAccrualLink, readPacketByProposal } = await import('../src/core/txn-packet.ts');
+    const { Store } = await import('../src/core/store.ts');
+    const { books, path, src } = smallBooks();
+    books.addAccount({ number: '3100', name: 'Retained Earnings', class: 'E' }, 'alex');
+    const proposed = books.propose(rentDraft(src), 'bot');
+    const packet = books.packet(proposed.id);
+    assert.ok(packet);
+    assert.equal(packet.reverseDate, null);
+    books.close();
+
+    const store = new Store(path, { now: () => '2026-01-01T00:00:00.000Z' });
+    assert.equal(readPacketByProposal(store, proposed.id)?.reverseDate, null);
+    assert.equal(readAccrualLink(store, proposed.id), null);
+    store.close();
+
+    const opened = Books.open(path);
+    postVia(opened, rentDraft(src, 10_000n, '2026-02-01'));
+    const close = opened.proposeYearEndClose({ throughDate: '2026-02-28', retainedEarningsAccount: '3100', source: src }, 'alex');
+    if (close.proposal !== null) {
+      const cref = `proposal:${String(close.proposal.id)}`;
+      opened.sign({ subject: cref, role: 'approver', statement: 'close', contentHash: opened.subject(cref).contentHash }, 'alex');
+      opened.post(close.proposal.id, 'alex');
+    }
+    opened.finalizeYearEndClose({ throughDate: '2026-02-28', reason: 'feb', retainedEarningsAccount: '3100' }, 'alex');
+    opened.close();
+    const after = new Store(path, { now: () => '2026-01-01T00:00:00.000Z' });
+    assert.equal(listMilestoneSnapshots(after).length, 1);
+    after.close();
   });
 });

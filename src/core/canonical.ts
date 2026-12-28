@@ -18,6 +18,12 @@ export function canonicalize(value: unknown): string {
   return write(value, 0);
 }
 
+/** Accept a journal payload only after canonical JSON has checked every field. */
+export function asJournalJson(value: unknown): Json {
+  canonicalize(value);
+  return value as Json;
+}
+
 const MAX_DEPTH = 64;
 
 function writeNumber(value: number): string {

@@ -57,6 +57,20 @@ function recordedDateOf(recordedAt: string): string {
   return isoDate(recordedAt.slice(0, 10), 'recorded_at date');
 }
 
+function graceDaysOf(value: number | undefined): number {
+  const graceDays = value ?? DEFAULT_BACKDATE_GRACE_DAYS;
+  if (!Number.isInteger(graceDays) || graceDays < 0) {
+    fail('INVALID_INPUT', 'graceDays must be a whole number of 0 or more');
+  }
+  return graceDays;
+}
+
+function needsDateConfirmation(warnings: readonly DateGuardrailWarning[]): boolean {
+  return warnings.some((w) =>
+    w.code === 'CROSS_MONTH_BACKDATE' || w.code === 'CROSS_YEAR_BACKDATE' || w.code === 'WRONG_YEAR' || w.code === 'BEYOND_GRACE',
+  );
+}
+
 function pushBackdateWarnings(
   effectiveDate: string,
   recordedDate: string,
@@ -111,17 +125,11 @@ export function evaluateDateGuardrails(input: {
 }): DateGuardrailResult {
   const effectiveDate = isoDate(input.effectiveDate, 'effective_date');
   const recordedDate = recordedDateOf(input.recordedAt);
-  const graceDays = input.graceDays ?? DEFAULT_BACKDATE_GRACE_DAYS;
-  if (!Number.isInteger(graceDays) || graceDays < 0) {
-    fail('INVALID_INPUT', 'graceDays must be a whole number of 0 or more');
-  }
+  const graceDays = graceDaysOf(input.graceDays);
   const warnings: DateGuardrailWarning[] = [];
   if (effectiveDate < recordedDate) pushBackdateWarnings(effectiveDate, recordedDate, graceDays, warnings);
   if (effectiveDate > recordedDate) pushFutureWarnings(effectiveDate, recordedDate, warnings);
-  const needsConfirmation = warnings.some((w) =>
-    w.code === 'CROSS_MONTH_BACKDATE' || w.code === 'CROSS_YEAR_BACKDATE' || w.code === 'WRONG_YEAR' || w.code === 'BEYOND_GRACE',
-  );
-  return { effectiveDate, recordedDate, warnings, needsConfirmation };
+  return { effectiveDate, recordedDate, warnings, needsConfirmation: needsDateConfirmation(warnings) };
 }
 
 /** Refuse when strict mode is on and a material date warning was not confirmed. */
