@@ -22,6 +22,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK_PATH = join(ROOT, 'installer/windows/modules.lock.json');
 const START_HERE = join(ROOT, 'installer/windows/START-HERE.txt');
 
+function readText(path: string): string {
+  return readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+}
+
 const EXPECTED_PINS: Readonly<Record<string, string>> = {
   'sovereign-accounting': '4bc5f77',
   'sovereign-fixed-assets': '0d07536',
@@ -38,7 +42,7 @@ const EXPECTED_PINS: Readonly<Record<string, string>> = {
 
 describe('Windows Sovereign Suite installer sources', () => {
   it('pins all 11 suite modules in modules.lock.json to the Clean Alpha commits', () => {
-    const lock = JSON.parse(readFileSync(LOCK_PATH, 'utf8')) as {
+    const lock = JSON.parse(readText(LOCK_PATH)) as {
       schemaVersion: string;
       suiteVersion: string;
       node: { version: string; windowsX64Zip: string; sha256: string };
@@ -115,14 +119,14 @@ describe('Windows Sovereign Suite installer sources', () => {
   });
 
   it('keeps START-HERE.txt plain and includes the SmartScreen note', () => {
-    const text = readFileSync(START_HERE, 'utf8');
+    const text = readText(START_HERE);
     assert.equal(text.includes('Windows may say it protected your PC. Click More info, then Run anyway.'), true);
     assert.equal(text.toLowerCase().includes('local ai'), false);
     assert.equal(text.includes('Double-click'), true);
   });
 
   it('runs the Windows smoke test with silent Inno flags and an install log', () => {
-    const smoke = readFileSync(join(ROOT, 'installer/windows/smoke-test.ps1'), 'utf8');
+    const smoke = readText(join(ROOT, 'installer/windows/smoke-test.ps1'));
     assert.equal(smoke.includes('/SP-'), true);
     assert.equal(smoke.includes('/VERYSILENT'), true);
     assert.equal(smoke.includes('/SUPPRESSMSGBOXES'), true);
@@ -131,14 +135,14 @@ describe('Windows Sovereign Suite installer sources', () => {
     assert.equal(smoke.includes('/DIR='), true);
     assert.equal(smoke.includes('inno-install.log'), true);
     assert.equal(smoke.includes('/LOG='), true);
-    const iss = readFileSync(join(ROOT, 'installer/windows/sovereign-suite.iss'), 'utf8');
+    const iss = readText(join(ROOT, 'installer/windows/sovereign-suite.iss'));
     assert.equal(iss.includes('skipifsilent'), true);
     assert.equal(iss.includes('PrivilegesRequired=lowest'), true);
     assert.equal(iss.includes('DisableStartupPrompt=yes'), true);
   });
 
   it('keeps the Windows installer workflow least-privilege except for the publish job', () => {
-    const workflow = readFileSync(join(ROOT, '.github/workflows/build-windows-installer.yml'), 'utf8');
+    const workflow = readText(join(ROOT, '.github/workflows/build-windows-installer.yml'));
     assert.equal(workflow.includes('permissions:\n  contents: read'), true);
     assert.equal(/^permissions:\n {2}contents: write/m.test(workflow), false);
     assert.equal(workflow.includes('publish-prerelease:'), true);
