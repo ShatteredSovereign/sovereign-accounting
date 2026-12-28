@@ -11,7 +11,7 @@ import { startSaUiServer } from '../../src/ui/server.ts';
 import { applyAppUpdate } from '../../src/ui/updates-apply.ts';
 import { checkForAppUpdate } from '../../src/ui/updates-check.ts';
 import { isNewerRelease, versionFromReleaseId } from '../../src/ui/updates-compare.ts';
-import { previewFeedback, submitFeedback } from '../../src/ui/feedback-delivery.ts';
+import { FEEDBACK_PAYLOAD_KEYS, previewFeedback, submitFeedback } from '../../src/ui/feedback-delivery.ts';
 import { parseGithubInstallerRelease, parseUpdatesLatestJson, sha256FromSumsFile } from '../../src/ui/updates-parse.ts';
 import { readBytesLimited, readTextLimited, timedRequest } from '../../src/ui/http-fetch.ts';
 
@@ -448,7 +448,7 @@ describe('feedback preview and submit', () => {
       }
       assert.ok(received);
       assert.equal(String(received['title']).includes('/home/alice'), false);
-      const allowed = new Set(['kind', 'title', 'description', 'appVersion', 'platform', 'buildHash', 'contactEmail']);
+      const allowed = new Set<string>(FEEDBACK_PAYLOAD_KEYS);
       for (const key of Object.keys(received)) {
         assert.equal(allowed.has(key), true, `unexpected feedback payload key: ${key}`);
       }
@@ -491,7 +491,7 @@ describe('feedback preview and submit', () => {
       );
       assert.equal(result.delivered, true);
       assert.ok(received);
-      const allowed = ['kind', 'title', 'description', 'appVersion', 'platform', 'buildHash', 'contactEmail'];
+      const allowed = [...FEEDBACK_PAYLOAD_KEYS];
       const keys = Object.keys(received).sort();
       for (const key of keys) {
         assert.equal(allowed.includes(key), true, `unexpected feedback payload key: ${key}`);
