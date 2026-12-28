@@ -10,10 +10,18 @@ describe('database-level rules (triggers and constraints)', () => {
   function raw() {
     const { books, path, src } = smallBooks();
     postVia(books, rentDraft(src));
+    books.addAccount({ number: '3100', name: 'Retained Earnings', class: 'E' }, 'alex');
     books.renameAccount('6100', 'Office Rent', 'alex');
+    postVia(books, { ...rentDraft(src, 25_000n, '2025-01-10'), memo: 'Accrue January rent', autoReverse: true, reverseDate: '2025-02-01' });
+    const close = books.proposeYearEndClose({ throughDate: '2025-12-31', retainedEarningsAccount: '3100', source: src }, 'alex');
+    if (close.proposal !== null) {
+      const ref = `proposal:${String(close.proposal.id)}`;
+      books.sign({ subject: ref, role: 'approver', statement: 'close', contentHash: books.subject(ref).contentHash }, 'alex');
+      books.post(close.proposal.id, 'alex');
+    }
     const open = books.propose(rentDraft(src), 'bot');
     books.recordExtraction({ source: src, extractor: 'test@1', profile: 'generic', rowCount: 1, proposals: { first: open.id, last: open.id }, checks: {} }, 'bot');
-    books.closePeriod({ throughDate: '2024-12-31', reason: 'prior-year hard lock for schema test' }, 'alex');
+    books.finalizeYearEndClose({ throughDate: '2025-12-31', reason: 'schema fixture year-end', retainedEarningsAccount: '3100' }, 'alex');
     books.close();
     const db = new DatabaseSync(path);
     db.exec('PRAGMA foreign_keys = ON');
