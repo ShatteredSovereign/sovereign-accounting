@@ -22,6 +22,13 @@ export type FirmPermission =
   | 'exports:run'
   | 'ingestion:run';
 
+/** Salted SHA-256 digest of a single-use printed recovery code. */
+export interface RecoveryCodeDigest {
+  readonly salt: string;
+  readonly hash: string;
+  readonly used: boolean;
+}
+
 /** Stored firm seat with salted scrypt password hash (never plaintext). */
 export interface FirmSeat {
   readonly seatId: string;
@@ -34,6 +41,11 @@ export interface FirmSeat {
   readonly allowedModules: readonly ModuleId[] | '*';
   readonly active: boolean;
   readonly createdAt: string;
+  readonly totpEnabled?: boolean | undefined;
+  readonly totpSecret?: string | undefined;
+  readonly totpLastStep?: number | null | undefined;
+  readonly totpPendingSecret?: string | undefined;
+  readonly recoveryDigests?: readonly RecoveryCodeDigest[] | undefined;
 }
 
 /** Public-safe seat view with password hash and salt stripped. */
@@ -46,6 +58,7 @@ export interface PublicFirmSeat {
   readonly allowedModules: readonly ModuleId[] | '*';
   readonly active: boolean;
   readonly createdAt: string;
+  readonly totpEnabled: boolean;
 }
 
 /** Local session record stored by SHA-256 token hash only. */

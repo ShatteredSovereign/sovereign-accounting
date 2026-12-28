@@ -4,65 +4,23 @@
  * Multi-Seat Business / Accounting Firm mode with local login, RBAC, and segregation of duties.
  */
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { fail } from '../core/errors.ts';
-import { ensureSafeDir, readJsonFileOrNull, writeJsonAtomic } from '../modules/fs-atomic.ts';
 import type { ModuleId } from '../modules/types.ts';
 import { appendFirmAudit } from './audit.ts';
-import { generateSessionToken, hashPassword, hashSessionToken, verifyPassword } from './auth.ts';
+import { generateSessionToken, hashPassword } from './auth.ts';
+import { loadFirmServerState, saveFirmServerState, toPublicSeat } from './persist.ts';
 import { assertSegregationOfDuties, canSeatAccess, isFirmRole } from './rbac.ts';
+import { buildSessionRecord } from './session.ts';
 import type {
   FirmRole,
   FirmSeat,
   FirmServerState,
-  FirmSessionRecord,
   PreparedWorkItem,
   PublicFirmSeat,
-  WorkspaceMode,
 } from './types.ts';
 
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-
-function statePath(dataDir: string): string {
-  return join(ensureSafeDir(dataDir), '.sovereign', 'firm-server.json');
-}
-
-function defaultState(mode: WorkspaceMode = 'solo-business'): FirmServerState {
-  return {
-    schemaVersion: '1.0.0',
-    mode,
-    authRequired: false,
-    firmName: '',
-    upgradedAt: null,
-    seats: [],
-    sessions: [],
-    workItems: [],
-  };
-}
-
-/** Strips password hash and salt from a FirmSeat for safe API/UI display. */
-export function toPublicSeat(seat: FirmSeat): PublicFirmSeat {
-  return {
-    seatId: seat.seatId,
-    username: seat.username,
-    displayName: seat.displayName,
-    role: seat.role,
-    allowedClientIds: seat.allowedClientIds,
-    allowedModules: seat.allowedModules,
-    active: seat.active,
-    createdAt: seat.createdAt,
-  };
-}
-
-/** Loads the current Firm Server state (defaults to zero-login Solo Business). */
-export function loadFirmServerState(dataDir: string, defaultMode: WorkspaceMode = 'solo-business'): FirmServerState {
-  const persisted = readJsonFileOrNull(statePath(dataDir)) as FirmServerState | null;
-  return persisted ?? defaultState(defaultMode);
-}
-
-function saveState(dataDir: string, state: FirmServerState): void {
-  writeJsonAtomic(statePath(dataDir), state);
-}
+export { loadFirmServerState, toPublicSeat } from './persist.ts';
+export { loginFirmSeat, logoutFirmSession, verifyFirmSession } from './session.ts';
 
 /** Input for 1-click opt-in upgrade from Personal / Solo Business to Firm Server mode. */
 export interface UpgradeFirmServerInput {
@@ -70,18 +28,6 @@ export interface UpgradeFirmServerInput {
   readonly adminUsername: string;
   readonly adminDisplayName: string;
   readonly adminPassword: string;
-}
-
-function buildSessionRecord(seat: FirmSeat, tokenHash: string, nowIso: string): FirmSessionRecord {
-  return {
-    tokenHash,
-    seatId: seat.seatId,
-    username: seat.username,
-    displayName: seat.displayName,
-    role: seat.role,
-    createdAt: nowIso,
-    expiresAt: new Date(Date.parse(nowIso) + SESSION_TTL_MS).toISOString(),
-  };
 }
 
 /** Upgrades a local workspace into Multi-Seat Firm Server mode with an initial Partner seat. */
@@ -121,7 +67,7 @@ export function upgradeToFirmServer(
     sessions: [sessionRec],
     workItems: [],
   };
-  saveState(dataDir, next);
+  saveFirmServerState(dataDir, next);
   appendFirmAudit(dataDir, {
     actorSeatId: seat.seatId,
     actorUsername: seat.username,
@@ -181,7 +127,7 @@ export function addFirmSeat(dataDir: string, input: AddFirmSeatInput): PublicFir
     active: true,
     createdAt: new Date().toISOString(),
   };
-  saveState(dataDir, { ...state, seats: [...state.seats, seat] });
+  saveFirmServerState(dataDir, { ...state, seats: [...state.seats, seat] });
   appendFirmAudit(dataDir, {
     actorSeatId: actor.seatId,
     actorUsername: actor.username,
@@ -191,64 +137,6 @@ export function addFirmSeat(dataDir: string, input: AddFirmSeatInput): PublicFir
     details: { username: seat.username, role: seat.role },
   });
   return toPublicSeat(seat);
-}
-
-/** Authenticates a firm seat with username + password and issues a local session token. */
-export function loginFirmSeat(
-  dataDir: string,
-  username: string,
-  password: string,
-): { readonly token: string; readonly seat: PublicFirmSeat; readonly expiresAt: string } {
-  const state = loadFirmServerState(dataDir);
-  if (state.mode !== 'firm-server') fail('NOT_ALLOWED', 'Firm Server mode is not enabled');
-  const norm = username.trim().toLowerCase();
-  const seat = state.seats.find((s) => s.username === norm);
-  if (seat === undefined || !seat.active || !verifyPassword(password, seat.passwordSalt, seat.passwordHash)) {
-    fail('NOT_ALLOWED', 'Invalid username or password');
-  }
-  const issued = generateSessionToken();
-  const now = Date.now();
-  const expiresAt = new Date(now + SESSION_TTL_MS).toISOString();
-  const rec: FirmSessionRecord = {
-    tokenHash: issued.tokenHash,
-    seatId: seat.seatId,
-    username: seat.username,
-    displayName: seat.displayName,
-    role: seat.role,
-    createdAt: new Date(now).toISOString(),
-    expiresAt,
-  };
-  const liveSessions = state.sessions.filter((s) => Date.parse(s.expiresAt) > now);
-  saveState(dataDir, { ...state, sessions: [...liveSessions, rec] });
-  appendFirmAudit(dataDir, {
-    actorSeatId: seat.seatId,
-    actorUsername: seat.username,
-    action: 'auth.login',
-    targetType: 'seat',
-    targetId: seat.seatId,
-  });
-  return { token: issued.token, seat: toPublicSeat(seat), expiresAt };
-}
-
-/** Verifies a raw session token and returns the active seat, or null if invalid/expired. */
-export function verifyFirmSession(dataDir: string, rawToken: string): FirmSeat | null {
-  if (rawToken.trim().length === 0) return null;
-  const state = loadFirmServerState(dataDir);
-  const digest = hashSessionToken(rawToken.trim());
-  const rec = state.sessions.find((s) => s.tokenHash === digest);
-  if (rec === undefined || Date.parse(rec.expiresAt) <= Date.now()) return null;
-  const seat = state.seats.find((s) => s.seatId === rec.seatId && s.active);
-  return seat ?? null;
-}
-
-/** Revokes an active session token. */
-export function logoutFirmSession(dataDir: string, rawToken: string): boolean {
-  const state = loadFirmServerState(dataDir);
-  const digest = hashSessionToken(rawToken.trim());
-  const nextSessions = state.sessions.filter((s) => s.tokenHash !== digest);
-  if (nextSessions.length === state.sessions.length) return false;
-  saveState(dataDir, { ...state, sessions: nextSessions });
-  return true;
 }
 
 /** Records a prepared close or tax return so a different seat must approve it. */
@@ -270,7 +158,7 @@ export function recordPreparedWork(
     approvedBySeatId: null,
     approvedAt: null,
   };
-  saveState(dataDir, { ...state, workItems: [...state.workItems.filter((w) => w.workId !== item.workId), item] });
+  saveFirmServerState(dataDir, { ...state, workItems: [...state.workItems.filter((w) => w.workId !== item.workId), item] });
   appendFirmAudit(dataDir, {
     actorSeatId: preparer.seatId,
     actorUsername: preparer.username,
@@ -301,7 +189,7 @@ export function approvePreparedWork(
     approvedBySeatId: approver.seatId,
     approvedAt: new Date().toISOString(),
   };
-  saveState(dataDir, {
+  saveFirmServerState(dataDir, {
     ...state,
     workItems: state.workItems.map((w) => (w.workId === workId ? approved : w)),
   });

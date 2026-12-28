@@ -187,6 +187,7 @@ html, body { margin: 0; padding: 0; background: var(--sov-bg-canvas); color: var
 .sov-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .sov-stack { display: flex; flex-direction: column; gap: 12px; }
 .sov-stack-sm { display: flex; flex-direction: column; gap: 6px; }
+.sov-stack-sm[hidden] { display: none; }
 .sov-form-narrow { max-width: 520px; }
 .sov-full { width: 100%; margin-top: 4px; }
 .sov-mb-sm { margin-bottom: 10px; }

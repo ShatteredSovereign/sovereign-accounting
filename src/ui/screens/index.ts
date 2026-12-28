@@ -3,6 +3,7 @@
  */
 export { renderArapScreen } from './arap.ts';
 export { renderFirmScreen } from './firm.ts';
+export { renderFirmMfaCards } from './firm-mfa.ts';
 export { renderFirmServerScreen } from './firm-server.ts';
 export { renderHomeScreen } from './home.ts';
 export { renderIngestionScreen } from './ingestion.ts';
