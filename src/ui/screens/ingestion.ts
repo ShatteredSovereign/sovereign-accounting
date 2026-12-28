@@ -49,7 +49,7 @@ function renderIngestedIndexCard(indexed: readonly IngestedDocRecord[]): string 
     .map((d, i) => {
       const hidden = i >= INGESTION_PAGE_SIZE ? ' hidden' : '';
       const year = d.taxYear === null ? '—' : String(d.taxYear);
-      return `<tr data-ingest-row="${String(i)}"${hidden}><td>${year}</td><td>${escapeHtml(d.clientSlug)}</td><td>${escapeHtml(d.docCategory)}</td><td>${escapeHtml(basenameOf(d.logicalPath))}</td><td><code>${escapeHtml(d.logicalPath)}</code></td></tr>`;
+      return `<tr data-ingest-row="${String(i)}"${hidden}><td>${escapeHtml(basenameOf(d.logicalPath))}</td><td>${escapeHtml(d.docCategory)}</td><td data-testid="ingestion-year">${year}</td><td>${escapeHtml(d.clientSlug)}</td><td><code>${escapeHtml(d.logicalPath)}</code></td></tr>`;
     })
     .join('');
   const showAll = indexed.length > INGESTION_PAGE_SIZE
@@ -57,7 +57,7 @@ function renderIngestedIndexCard(indexed: readonly IngestedDocRecord[]): string 
     : '';
   return renderCard({
     title: 'Rebuilt Legacy Document Index (Newest First)',
-    bodyHtml: `<div class="sov-table-wrap"><table class="sov-table" data-testid="ingestion-index-table"><thead><tr><th>Year</th><th>Client</th><th>Category</th><th>Filename</th><th>Logical Path</th></tr></thead><tbody>${docRows}</tbody></table></div>${showAll}`,
+    bodyHtml: `<div class="sov-table-wrap sov-ingestion-table-wrap"><table class="sov-table" data-testid="ingestion-index-table"><thead><tr><th>Filename</th><th>Category</th><th>Year</th><th>Client</th><th>Logical Path</th></tr></thead><tbody>${docRows}</tbody></table></div>${showAll}`,
   });
 }
 
