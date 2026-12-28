@@ -130,7 +130,7 @@ describe('card PDF and 1099 branch coverage', () => {
     b.addAccount({ number: '9999', name: 'Suspense', class: 'A' }, 'sam');
     const drop = join(booksDir, 'drop');
     mkdirSync(drop);
-    writeFileSync(join(drop, 'yearless.pdf'), pdfWith(['CHASE INK', '01/03 01/04 SHOP 10.00']));
+    writeFileSync(join(drop, 'yearless.pdf'), pdfWith(['CHASE INK CREDIT CARD STATEMENT', '01/03 01/04 SHOP 10.00']));
     const [item] = intake(b, join(drop, 'yearless.pdf'), { by: 'bot', bankAccount: '2100', offsetAccount: '9999' });
     assert.equal(item?.proposals, null);
     assert.match(item?.notes.join('\n') ?? '', /could not be read|no statement closing date/);

@@ -8,7 +8,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fail } from '../core/errors.ts';
 import { scanUntrustedText } from '../security/sanitizer.ts';
 import { extractBuiltInPdfText } from '../suite/pdf-statement.ts';
-import { parseCardStatementText, stitchFragmentedCardText, type CardStatement } from './card-statement.ts';
+import { looksLikeCardStatement, parseCardStatementText, stitchFragmentedCardText, type CardStatement } from './card-statement.ts';
+
+export { looksLikeCardStatement };
 import type { CardSignOption } from './card-sign.ts';
 import { assertPdfMagicBytes, DEFAULT_MAX_PDF_BYTES } from './pdf-extract.ts';
 

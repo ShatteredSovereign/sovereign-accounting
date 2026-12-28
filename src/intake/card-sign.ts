@@ -32,6 +32,29 @@ export interface CardSignRow {
   readonly typeText?: string;
 }
 
+/**
+ * Reads an explicit statement sign-convention line, such as Umpqua's
+ * "Negative (-) = Purchase/Charge; Positive (+) = Payment/Refund Credit"
+ * or Chase's "Positive = Charge; Negative = Payment".
+ */
+export function explicitCardSignFromText(text: string): ResolvedCardSign | null {
+  const lower = text.toLowerCase();
+  if (signPair(lower, 'negative', ['purchase', 'charge']) && signPair(lower, 'positive', ['payment', 'refund', 'credit'])) {
+    return 'charge-negative';
+  }
+  if (signPair(lower, 'positive', ['purchase', 'charge']) && signPair(lower, 'negative', ['payment', 'refund', 'credit'])) {
+    return 'charge-positive';
+  }
+  return null;
+}
+
+function signPair(lower: string, sign: string, words: readonly string[]): boolean {
+  const at = lower.indexOf(sign);
+  if (at < 0) return false;
+  const window = lower.slice(at, at + 48);
+  return words.some((w) => window.includes(w));
+}
+
 /** Parses `--card-sign`. Unknown values throw a short message for the CLI. */
 export function parseCardSignOption(raw: string | undefined): CardSignOption {
   if (raw === undefined || raw === '' || raw === 'auto') return 'auto';
