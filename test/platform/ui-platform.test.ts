@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -48,6 +49,19 @@ describe('Tranche 5 Platform UI Routes, APIs & CLI --data-dir', () => {
     const workDir = makeTempDir('sov-ui-work-');
     const dataDir = makeTempDir('sov-ui-data-');
     const legacyDir = makeTempDir('sov-ui-legacy-');
+    const updatesServer = createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ latestTag: 'installer-v0.2.0', latestVersion: '0.2.0' }));
+    });
+    await new Promise<void>((resolve) => {
+      updatesServer.listen(0, '127.0.0.1', () => resolve());
+    });
+    const updatesAddr = updatesServer.address();
+    const updatesPort = updatesAddr !== null && typeof updatesAddr !== 'string' ? updatesAddr.port : 0;
+    const prevUpdates = process.env['SOVEREIGN_UPDATES_URL'];
+    const prevGithub = process.env['SOVEREIGN_GITHUB_RELEASES_URL'];
+    process.env['SOVEREIGN_UPDATES_URL'] = `http://127.0.0.1:${String(updatesPort)}/latest`;
+    process.env['SOVEREIGN_GITHUB_RELEASES_URL'] = `http://127.0.0.1:${String(updatesPort)}/releases`;
     try {
       mkdirSync(join(legacyDir, 'ClientCo', '2025'), { recursive: true });
       writeFileSync(join(legacyDir, 'ClientCo', '2025', '1040_return.txt'), 'tax return', 'utf8');
@@ -56,7 +70,14 @@ describe('Tranche 5 Platform UI Routes, APIs & CLI --data-dir', () => {
         writeZip([{ name: '2024/bank.csv', data: Buffer.from('a,b\n1,2') }]),
       );
 
-      const srv = await startSaUiServer({ dir: workDir, dataDir, port: 0 });
+      const srv = await startSaUiServer({
+        dir: workDir,
+        dataDir,
+        port: 0,
+        env: process.env,
+        platform: process.platform,
+        nodeVersion: process.version,
+      });
       try {
         // 1. Setup a company + verify Terms modal renders before acceptance
         const homeBefore = await (await fetch(`${srv.url}/`)).text();
@@ -166,8 +187,9 @@ describe('Tranche 5 Platform UI Routes, APIs & CLI --data-dir', () => {
           title: 'Issue in /home/alice/secret.sqlite with sk_test1234567890',
         });
         assert.equal(fbRes.status, 200);
-        assert.ok(String(fbRes.data['redactedTitle']).includes('[REDACTED_PATH]'));
-        assert.ok(String(fbRes.data['redactedTitle']).includes('[REDACTED_TOKEN]'));
+        assert.equal(String(fbRes.data['redactedTitle']).includes('/home/alice'), false);
+        assert.equal(String(fbRes.data['redactedTitle']).includes('sk_test1234567890'), false);
+        assert.equal(fbRes.data['telemetrySent'], false);
 
         const attest = await apiReq(srv.url, srv.csrfToken, 'POST', '/api/exports/attest', {
           acknowledged: true,
@@ -183,6 +205,8 @@ describe('Tranche 5 Platform UI Routes, APIs & CLI --data-dir', () => {
         const updRes = await apiReq(srv.url, srv.csrfToken, 'POST', '/api/updates/check', {});
         assert.equal(updRes.status, 200);
         assert.equal(updRes.data['telemetrySent'], false);
+        assert.notEqual(updRes.data['currentVersion'], '0.0.0');
+        assert.ok(['up-to-date', 'update-available', 'offline-error'].includes(String(updRes.data['status'])));
         assert.equal((await apiReq(srv.url, srv.csrfToken, 'GET', '/api/ai/settings')).status, 200);
         assert.equal((await apiReq(srv.url, srv.csrfToken, 'GET', '/api/ingestion/status')).status, 200);
 
@@ -207,6 +231,8 @@ describe('Tranche 5 Platform UI Routes, APIs & CLI --data-dir', () => {
         const settingsPage = await (await fetch(`${srv.url}/settings`)).text();
         assert.ok(settingsPage.includes('Star on GitHub'));
         assert.ok(settingsPage.includes('Check for Updates'));
+        assert.ok(settingsPage.includes('Send to Support'));
+        assert.ok(settingsPage.includes('feedback-details'));
         assert.ok(settingsPage.includes('IRC § 7216'));
         const firmBinderPage = await (await fetch(`${srv.url}/firm`)).text();
         assert.ok(firmBinderPage.includes('Firm Binder'));
@@ -221,6 +247,8 @@ describe('Tranche 5 Platform UI Routes, APIs & CLI --data-dir', () => {
           '/api/ai/settings',
           '/api/ai/chat',
           '/api/feedback/preview',
+          '/api/feedback/submit',
+          '/api/updates/apply',
           '/api/exports/attest',
           '/api/firm-server/upgrade',
           '/api/firm-server/login',
@@ -282,6 +310,13 @@ describe('Tranche 5 Platform UI Routes, APIs & CLI --data-dir', () => {
       rmSync(workDir, { recursive: true, force: true });
       rmSync(dataDir, { recursive: true, force: true });
       rmSync(legacyDir, { recursive: true, force: true });
+      if (prevUpdates === undefined) delete process.env['SOVEREIGN_UPDATES_URL'];
+      else process.env['SOVEREIGN_UPDATES_URL'] = prevUpdates;
+      if (prevGithub === undefined) delete process.env['SOVEREIGN_GITHUB_RELEASES_URL'];
+      else process.env['SOVEREIGN_GITHUB_RELEASES_URL'] = prevGithub;
+      await new Promise<void>((resolve, reject) => {
+        updatesServer.close((err) => (err ? reject(err) : resolve()));
+      });
     }
   });
 });

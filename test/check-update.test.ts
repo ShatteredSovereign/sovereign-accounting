@@ -401,7 +401,7 @@ describe("no automatic network use", () => {
     };
     walk(path.join(root, "src"));
     const callers = files.filter((f) => /\bfetch\s*\(/.test(readFileSync(f, "utf8"))).map((f) => path.relative(root, f).replaceAll("\\", "/"));
-    expect(callers.sort()).toEqual(["src/cli/check-update.ts", "src/suite/byok/providers.ts"]);
+    expect(callers.sort()).toEqual(["src/cli/check-update.ts", "src/suite/byok/providers.ts", "src/ui/http-fetch.ts"]);
   });
 
   it("normal CLI commands never call fetch, and check-update calls it once", () => {

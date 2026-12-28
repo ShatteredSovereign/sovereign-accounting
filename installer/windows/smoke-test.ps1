@@ -48,9 +48,13 @@ if ($setup.ExitCode -ne 0) {
 $node = Join-Path $InstallDir 'runtime\node.exe'
 $launcher = Join-Path $InstallDir 'suite-launcher.mjs'
 $desktopWindow = Join-Path $InstallDir 'desktop-window.mjs'
+$postInstall = Join-Path $InstallDir 'post-install.mjs'
+$versionFile = Join-Path $InstallDir 'installer-version.json'
 if (-not (Test-Path $node)) { throw "Bundled node.exe missing at $node" }
 if (-not (Test-Path $launcher)) { throw "suite-launcher.mjs missing at $launcher" }
 if (-not (Test-Path $desktopWindow)) { throw "desktop-window.mjs missing at $desktopWindow" }
+if (-not (Test-Path $postInstall)) { throw "post-install.mjs missing at $postInstall" }
+if (-not (Test-Path $versionFile)) { throw "installer-version.json missing at $versionFile" }
 
 $port = 4173
 Write-Host "Starting launcher headless on port $port"
@@ -76,6 +80,27 @@ if ($proc -and -not $proc.HasExited) {
 
 if (-not $ok) { throw "Smoke test failed: $url did not return HTTP 200" }
 Write-Host "HTTP 200 from $url"
+
+# Upgrade must leave books, license activation, and setup.json untouched.
+$dataDir = Join-Path $InstallDir 'data\sovereign-accounting'
+New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
+$booksPath = Join-Path $dataDir 'books.sqlite'
+$licensePath = Join-Path $dataDir 'license-activation.json'
+$setupPath = Join-Path $InstallDir 'setup.json'
+Set-Content -LiteralPath $booksPath -Value 'preserve-books' -Encoding ascii
+Set-Content -LiteralPath $licensePath -Value '{"keep":true}' -Encoding ascii
+if (-not (Test-Path $setupPath)) {
+  Set-Content -LiteralPath $setupPath -Value '{"schemaVersion":"sovereign.suite-setup.v1","mode":"join-firm","sharedFolder":null,"installedAt":"2026-01-01T00:00:00.000Z"}' -Encoding ascii
+}
+$setupBefore = Get-Content -Raw -LiteralPath $setupPath
+$upgrade = Start-Process -FilePath $SetupExe -ArgumentList $setupArgs -Wait -PassThru
+if ($upgrade.ExitCode -ne 0) {
+  Write-InnoLog -Path $InnoLog
+  throw "Silent upgrade failed with exit $($upgrade.ExitCode)"
+}
+if ((Get-Content -Raw -LiteralPath $booksPath) -notmatch 'preserve-books') { throw 'Upgrade overwrote data/sovereign-accounting/books.sqlite' }
+if ((Get-Content -Raw -LiteralPath $licensePath) -notmatch '"keep":true') { throw 'Upgrade overwrote license-activation.json' }
+if ((Get-Content -Raw -LiteralPath $setupPath) -ne $setupBefore) { throw 'Upgrade overwrote setup.json' }
 
 $uninstaller = Get-ChildItem -Path $InstallDir -Filter 'unins*.exe' | Select-Object -First 1
 if (-not $uninstaller) { throw 'Uninstaller not found' }

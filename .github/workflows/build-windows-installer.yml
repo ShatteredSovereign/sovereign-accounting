@@ -62,7 +62,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist-installer -Force | Out-Null
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\windows\sovereign-suite.iss
+          $installerTag = 'installer-v0.2.0'
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME) { $installerTag = $env:GITHUB_REF_NAME }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DInstallerTag=$installerTag" installer\windows\sovereign-suite.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit $LASTEXITCODE" }
           if (-not (Test-Path 'dist-installer\Sovereign-Suite-Setup-0.2.0.exe')) {
             throw 'Installer exe was not produced'

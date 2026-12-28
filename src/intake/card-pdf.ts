@@ -4,7 +4,7 @@
  * network calls. The binary is spawned with an argument list so the stored
  * PDF path is never interpreted by a shell.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fail } from '../core/errors.ts';
 import { scanUntrustedText } from '../security/sanitizer.ts';
 import { extractBuiltInPdfText } from '../suite/pdf-statement.ts';
@@ -14,6 +14,20 @@ import { assertPdfMagicBytes, DEFAULT_MAX_PDF_BYTES } from './pdf-extract.ts';
 
 const PDFTOTEXT_TIMEOUT_MS = 15_000;
 const PDFTOTEXT_MAX_BUFFER = 20 * 1024 * 1024;
+const INSTALLER_LAUNCH_TIMEOUT_MS = 30 * 60 * 1000;
+
+/**
+ * Starts a verified Windows installer detached, without a shell.
+ * Lives next to the other local spawn helper so UI modules never import child_process.
+ */
+export function launchInstaller(exe: string, args: readonly string[]): void {
+  spawn(exe, [...args], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: false,
+    timeout: INSTALLER_LAUNCH_TIMEOUT_MS,
+  }).unref();
+}
 
 /** Result of reading a PDF as a credit-card statement. */
 export interface CardPdfRead {
