@@ -39,7 +39,7 @@ export function extractTaxYear(logicalPath: string): number | null {
 }
 
 /** Extracts a normalized client slug from the leading non-year path segment. */
-export function extractClientSlug(logicalPath: string): string {
+export function extractClientSlug(logicalPath: string, fallbackClient = 'default-client'): string {
   const segments = logicalPath.replace(/\\/g, '/').split('/').filter((s) => s.length > 0);
   for (const seg of segments.slice(0, -1)) {
     if (!/^(199[0-9]|20[0-3][0-9])$/.test(seg)) {
@@ -47,7 +47,8 @@ export function extractClientSlug(logicalPath: string): string {
       if (slug.length > 0) return slug;
     }
   }
-  return 'default-client';
+  const fallback = fallbackClient.trim();
+  return fallback === '' ? 'default-client' : fallback;
 }
 
 /** Infers entity type from path or filename tokens. */

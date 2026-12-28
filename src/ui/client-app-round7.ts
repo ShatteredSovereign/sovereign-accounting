@@ -61,12 +61,30 @@ export const JS_PART_ROUND7 =
   `  if (tutNext) tutNext.addEventListener('click', function () { if (tutIdx < tutSteps.length - 1) { tutIdx += 1; renderTutStep(); } else { closeTutorial(); } });\n` +
   `  if (tutClose) tutClose.addEventListener('click', closeTutorial);\n` +
   `  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && tutOverlay && !tutOverlay.hidden) closeTutorial(); });\n` +
+  `  function isBinaryIntakeName(name) {\n` +
+  `    return /\\.(png|jpe?g|gif|webp|pdf|xlsx|xls|zip|docx)$/i.test(String(name || ''));\n` +
+  `  }\n` +
   `  function readFileText(file, cb) {\n` +
   `    if (!file || typeof FileReader === 'undefined') { cb(''); return; }\n` +
   `    var reader = new FileReader();\n` +
   `    reader.onload = function () { cb(typeof reader.result === 'string' ? reader.result.slice(0, 262144) : ''); };\n` +
   `    reader.onerror = function () { cb(''); };\n` +
   `    reader.readAsText(file);\n` +
+  `  }\n` +
+  `  function readIntakeFile(file, cb) {\n` +
+  `    if (!file || typeof FileReader === 'undefined') { cb({ contentText: '', contentBase64: '' }); return; }\n` +
+  `    if (!isBinaryIntakeName(file.name)) {\n` +
+  `      readFileText(file, function (txt) { cb({ contentText: txt, contentBase64: '' }); });\n` +
+  `      return;\n` +
+  `    }\n` +
+  `    var reader = new FileReader();\n` +
+  `    reader.onload = function () {\n` +
+  `      var raw = typeof reader.result === 'string' ? reader.result : '';\n` +
+  `      var idx = raw.indexOf(',');\n` +
+  `      cb({ contentText: '', contentBase64: idx >= 0 ? raw.slice(idx + 1) : '' });\n` +
+  `    };\n` +
+  `    reader.onerror = function () { cb({ contentText: '', contentBase64: '' }); };\n` +
+  `    reader.readAsDataURL(file);\n` +
   `  }\n` +
   `  function refreshIntakeTrayList() {\n` +
   `    var listEl = document.getElementById('sov-intake-list');\n` +
@@ -108,6 +126,7 @@ export const JS_PART_ROUND7 =
   `      filename: opts.filename,\n` +
   `      mimeType: opts.mimeType || 'text/plain',\n` +
   `      contentText: opts.contentText || '',\n` +
+  `      contentBase64: opts.contentBase64 || '',\n` +
   `      note: opts.note || '',\n` +
   `      source: opts.source,\n` +
   `    }).then(function (r) {\n` +
@@ -135,12 +154,13 @@ export const JS_PART_ROUND7 =
   `      if (!file) return;\n` +
   `      var sel = document.getElementById(cfg.clientSelectId);\n` +
   `      var noteEl = cfg.noteId ? document.getElementById(cfg.noteId) : null;\n` +
-  `      readFileText(file, function (txt) {\n` +
+  `      readIntakeFile(file, function (payload) {\n` +
   `        submitIntakePayload({\n` +
   `          clientId: sel ? sel.value : '',\n` +
   `          filename: file.name,\n` +
   `          mimeType: file.type || 'application/octet-stream',\n` +
-  `          contentText: txt,\n` +
+  `          contentText: payload.contentText,\n` +
+  `          contentBase64: payload.contentBase64,\n` +
   `          note: noteEl ? noteEl.value : '',\n` +
   `          source: cfg.source,\n` +
   `          statusId: cfg.statusId,\n` +
@@ -156,12 +176,13 @@ export const JS_PART_ROUND7 =
   `        if (fnEl) fnEl.value = f.name;\n` +
   `        var sel = document.getElementById(cfg.clientSelectId);\n` +
   `        var noteEl = cfg.noteId ? document.getElementById(cfg.noteId) : null;\n` +
-  `        readFileText(f, function (txt) {\n` +
+  `        readIntakeFile(f, function (payload) {\n` +
   `          submitIntakePayload({\n` +
   `            clientId: sel ? sel.value : '',\n` +
   `            filename: f.name,\n` +
   `            mimeType: f.type || 'application/octet-stream',\n` +
-  `            contentText: txt,\n` +
+  `            contentText: payload.contentText,\n` +
+  `            contentBase64: payload.contentBase64,\n` +
   `            note: noteEl ? noteEl.value : '',\n` +
   `            source: cfg.source,\n` +
   `            statusId: cfg.statusId,\n` +

@@ -306,7 +306,8 @@ It is tamper-evident, not tamper-proof. Database triggers refuse edits and delet
 - Needs Node 24 or newer. `node:sqlite` is still marked release candidate by Node.
 - One writer at a time per books file (others wait up to 5 seconds, then get a clear error).
 - Quotes are only checked for CSV and text sources. PDF and image quotes are recorded as unchecked.
-- Bank layouts were built against synthetic look-alike files, not real statements. Check the first proposals from any new bank. Every bank row goes to the offset account; nothing is categorised yet. Proposals cannot be withdrawn yet.
+- Bank layouts were built against synthetic look-alike files, not real statements. Check the first proposals from any new bank. `sa ui` bank imports auto-categorize common memos (owner capital, invoice/ACH deposits, rent, utilities, office, software) and fall back to `6999` only when no rule matches. Proposals cannot be withdrawn yet.
+- The Assistant drawer works offline for built-in questions. Connecting an OpenAI, Anthropic, xAI, or Gemini key is optional. A saved key stays in local session memory and is never shown back in the page. How-to questions search the offline Help Wiki and link to the full article.
 - Intake refuses files over 100 MiB and does not parse CSVs over 20 MiB or about 50,000 rows.
 - `verify` holds a replay copy of the books in memory: about 600 MB at 100,000 entries. Numbers are in [docs/performance.md](docs/performance.md).
 - Keep backups of `books.sqlite` and `sources/` together, and use disk encryption. The tool does neither.

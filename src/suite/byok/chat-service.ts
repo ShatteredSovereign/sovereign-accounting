@@ -137,6 +137,17 @@ export class ByokChatService {
     return this.getConfig();
   }
 
+  /** Clears the in-memory API key and returns the assistant to offline deterministic mode. */
+  clearApiKey(): ByokConfigView {
+    this.apiKey = '';
+    this.config = validateAndSaveByokConfig(this.dataDir, this.config, {
+      provider: 'deterministic',
+      endpointUrl: '',
+      irc7216Acknowledged: false,
+    });
+    return this.getConfig();
+  }
+
   /** Executes a chat turn through either deterministic offline tools or the tiered BYOK router. */
   async chat(request: ByokChatRequest): Promise<ByokChatResponse> {
     const prompt = request.prompt.trim();

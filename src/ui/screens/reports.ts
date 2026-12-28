@@ -66,6 +66,28 @@ function renderBadgeSafe(label: string): string {
   return `<span class="sov-badge sov-badge-ok" data-testid="tb-balanced-badge">${escapeHtml(label)}</span>`;
 }
 
+function statementRow(label: string, amount: string, testid: string): string {
+  return `<tr data-testid="${escapeHtml(testid)}"><td>${escapeHtml(label)}</td><td class="sov-num">${escapeHtml(amount)}</td></tr>`;
+}
+
+function renderBalanceSheetTable(bs: ReturnType<typeof buildBalanceSheet>): string {
+  const lines = [...bs.assets, ...bs.liabilities, ...bs.equity];
+  if (lines.length === 0 && bs.currentNetIncomeCents === 0n) {
+    return '<div class="sov-empty">No posted asset, liability, or equity balances yet.</div>';
+  }
+  const drill = lines.length === 0 ? '' : renderDrillTable(lines, '');
+  const ni = bs.currentNetIncomeCents === 0n
+    ? ''
+    : statementRow('Current Period Net Income', formatMoney(bs.currentNetIncomeCents), 'bs-current-net-income');
+  const totalEquity = bs.totalEquityCents + bs.currentNetIncomeCents;
+  const summary = [
+    statementRow('Total Assets', formatMoney(bs.totalAssetsCents), 'bs-total-assets'),
+    statementRow('Total Equity', formatMoney(totalEquity), 'bs-total-equity'),
+    statementRow('Total Liabilities & Equity', formatMoney(bs.totalLiabilitiesAndEquityCents), 'bs-total-liabilities-equity'),
+  ].join('');
+  return `${drill}<div class="sov-table-wrap"><table class="sov-table" data-testid="reports-balance-sheet"><tbody>${ni}${summary}</tbody></table></div>`;
+}
+
 function renderSixColTbCard(books: Books): string {
   const six = buildSixColumnTrialBalance(books.trialBalance(), []);
   const table = renderDataTable({
@@ -107,7 +129,7 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
   });
   const bsCard = renderCard({
     title: `Balance Sheet (Assets: ${formatMoney(bs.totalAssetsCents)})`,
-    bodyHtml: renderDrillTable([...bs.assets, ...bs.liabilities, ...bs.equity], 'No posted asset, liability, or equity balances yet.'),
+    bodyHtml: renderBalanceSheetTable(bs),
   });
   const drillPanel = renderCard({
     title: '3-Hop Drill-Down Inspector (Report Line -> Ledger -> Source)',
