@@ -4,7 +4,6 @@
  */
 import type { Ctx } from './context.ts';
 import { ADVANCED_COMMANDS, ROUND5_NO_BOOKS } from './advancedCli.ts';
-import { bundleCommand } from './bundleCli.ts';
 import {
   backupCommand,
   proformaExportCommand,
@@ -15,8 +14,6 @@ import {
 import { mcpServeCommand } from './mcpCli.ts';
 import { checklistsEvaluateCommand } from './organizerCli.ts';
 import { importGlBatchCommand, ingestNoBooksCommand, searchBinderCommand, suiteStatusNoBooksCommand } from './suiteCli.ts';
-import { viewCommand } from './viewerCli.ts';
-import { xlsxDiffCommand, xlsxExportCommand } from './xlsxCli.ts';
 export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand };
 export { CLOSE_HELP, CLOSE_OPTIONS } from './advancedCli.ts';
 
@@ -36,10 +33,10 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'proforma import': () => 0,
   'proforma rollforward': proformaRollforwardCommand,
   'mcp-serve': mcpServeCommand,
-  view: (c) => viewCommand(c),
-  'xlsx-export': xlsxExportCommand,
-  'xlsx-diff': xlsxDiffCommand,
-  bundle: bundleCommand,
+  view: async (c) => (await import('./viewerCli.ts')).viewCommand(c),
+  'xlsx-export': async (c) => (await import('./xlsxCli.ts')).xlsxExportCommand(c),
+  'xlsx-diff': async (c) => (await import('./xlsxCli.ts')).xlsxDiffCommand(c),
+  bundle: async (c) => (await import('./bundleCli.ts')).bundleCommand(c),
   'verify-bundle': () => 0,
   'organizer generate': () => 0,
   'organizer status': () => 0,
