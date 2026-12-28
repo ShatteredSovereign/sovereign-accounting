@@ -12,9 +12,26 @@ function basenameOf(logicalPath: string): string {
   return parts[parts.length - 1] ?? logicalPath;
 }
 
-function formatIngestionSummary(summary: IngestionSummary): string {
-  const years = summary.yearsFound.length === 0 ? 'none' : summary.yearsFound.join(', ');
-  return `Ingested ${String(summary.newlyIngested)} docs (${String(summary.archivesExtracted)} zips, ${String(summary.deduplicatedBlobs)} deduped, skipped: ${String(summary.skippedMedia)}, years: ${years})`;
+/** Years present on indexed documents, newest first, ignoring rows with no year. */
+export function indexedDocumentYears(indexed: readonly { readonly taxYear: number | null }[]): readonly number[] {
+  const years = new Set<number>();
+  for (const doc of indexed) {
+    if (doc.taxYear !== null) years.add(doc.taxYear);
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
+/** Status line for the ingestion page: indexed total first, then last-scan deltas and years. */
+export function formatIngestionSummary(
+  summary: IngestionSummary | null,
+  indexed: readonly { readonly taxYear: number | null }[],
+): string {
+  if (summary === null && indexed.length === 0) return '';
+  const noun = indexed.length === 1 ? 'document' : 'documents';
+  const years = indexedDocumentYears(indexed);
+  const yearPart = years.length === 0 ? '' : ` · years: ${years.join(', ')}`;
+  if (summary === null) return `${String(indexed.length)} indexed ${noun}${yearPart}`;
+  return `${String(indexed.length)} indexed ${noun} (${String(summary.newlyIngested)} new on last scan, ${String(summary.skippedMedia)} skipped)${yearPart}`;
 }
 
 function renderStorageCard(storage: StorageConfig): string {
@@ -66,7 +83,7 @@ export function renderIngestionScreen(session: UiWorkspaceSession): string {
   const storage = loadStorageConfig(session.dataDir);
   const indexed = readIngestedIndex(session.dataDir);
   const lastSummary = readLastIngestionSummary(session.dataDir);
-  const summaryText = lastSummary === null ? '' : formatIngestionSummary(lastSummary);
+  const summaryText = formatIngestionSummary(lastSummary, indexed);
   const ingestCard = renderCard({
     title: '20-Year Streaming Whole-Folder Legacy Ingestion',
     actionsHtml: `<span data-testid="ingestion-docs-indexed">${renderBadge(`${indexed.length} docs indexed`, 'ok')}</span>`,

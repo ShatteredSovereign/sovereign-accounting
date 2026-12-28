@@ -74,7 +74,8 @@ describe('assistant drawer, ingestion table, and motion polish', () => {
     assert.match(js, /fillHelpWikiCard/);
     assert.match(js, /dedupeMetricReply/);
     assert.match(js, /ingestion-show-all/);
-    assert.match(js, /skipped: /);
+    assert.match(js, /new on last scan/);
+    assert.match(js, /skipped/);
 
     const workDir = tempDir();
     const dataDir = tempDir();
@@ -124,7 +125,10 @@ describe('assistant drawer, ingestion table, and motion polish', () => {
       assert.match(page, />2026</);
       assert.match(page, /data-testid="ingestion-year">—</);
       assert.match(page, /Show all \(\d+\)/);
-      assert.match(page, /skipped: 2/);
+      assert.match(page, /indexed documents \(\d+ new on last scan, 2 skipped\)/);
+      assert.match(page, /years: 2026, 2025/);
+      assert.doesNotMatch(page, /years: none/);
+      assert.doesNotMatch(page, /Ingested 0 docs/);
       assert.match(page, /data-ingest-row="15"[^>]*hidden/);
     } finally {
       await srv.close();

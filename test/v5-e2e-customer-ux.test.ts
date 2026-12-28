@@ -61,10 +61,13 @@ describe('customer click-through UX: drawer, ingestion, firm copy, shortcuts', (
 
   it('gives sticky ingestion headers an opaque surface and a visible Year column', async () => {
     const css = buildDesignSystemCss();
-    assert.match(css, /\.sov-table thead \{ position: sticky; top: 0; background: var\(--sov-bg-surface\); z-index: 2; \}/);
+    assert.match(css, /\.sov-table thead \{ position: sticky; top: 0; background: var\(--sov-bg-surface\); z-index: 5; \}/);
     assert.match(css, /\.sov-table thead th \{ position: sticky; top: 0; background: var\(--sov-bg-surface\);/);
+    assert.match(css, /background-color: var\(--sov-bg-surface\);/);
+    assert.match(css, /z-index: 5; overflow-wrap: anywhere;/);
     assert.match(css, /border-bottom: 1px solid var\(--sov-border-strong\)/);
-    assert.match(css, /\.sov-ingestion-table-wrap \{ max-height: min\(60vh, 520px\); overflow: auto; \}/);
+    assert.match(css, /\.sov-ingestion-table-wrap \{ overflow: visible; \}/);
+    assert.match(css, /\.sov-main \{ flex: 1; min-width: 0; min-height: 0; overflow-y: auto;/);
     assert.match(css, /\[data-theme="dark"\] \{[^}]*--sov-bg-surface: #13131A;/);
 
     const dataDir = tempDir();

@@ -112,12 +112,16 @@ export function renderAppShell(input: {
   readonly mainHtml: string;
   readonly drawerHtml?: string;
   readonly shortcutBarHtml?: string;
+  readonly sidebarFooterHtml?: string;
+  readonly disclaimerBarHtml?: string;
   readonly csrfToken?: string;
   readonly themeInitHref?: string;
 }): string {
   const themeAttr = input.theme === 'dark' ? ' data-theme="dark"' : '';
   const csrfMeta = input.csrfToken === undefined ? '' : `<meta name="sov-csrf" content="${escapeHtml(input.csrfToken)}"/>`;
   const scriptTag = input.scriptHref === undefined ? '' : `<script src="${sanitizeHref(input.scriptHref)}" defer></script>`;
+  const sidebarInner = `${input.leftNavHtml}${input.sidebarFooterHtml ?? ''}`;
+  const sidebarHtml = sidebarInner === '' ? '' : `<aside class="sov-sidebar">${sidebarInner}</aside>`;
   return [
     '<!doctype html>',
     `<html lang="en"${themeAttr}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>`,
@@ -126,7 +130,7 @@ export function renderAppShell(input: {
     `<link rel="stylesheet" href="${sanitizeHref(input.cssHref)}"/>`,
     input.themeInitHref === undefined ? '' : `<script src="${sanitizeHref(input.themeInitHref)}"></script>`,
     '</head><body>',
-    `<div class="sov-shell">${input.topBarHtml}${input.leftNavHtml}<main class="sov-main">${input.mainHtml}</main>${input.shortcutBarHtml ?? ''}</div>`,
+    `<div class="sov-shell">${input.topBarHtml}<div class="sov-workspace">${sidebarHtml}<main class="sov-main">${input.mainHtml}</main></div>${input.shortcutBarHtml ?? ''}${input.disclaimerBarHtml ?? ''}</div>`,
     input.drawerHtml ?? '',
     scriptTag,
     '</body></html>',
