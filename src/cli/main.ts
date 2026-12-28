@@ -174,8 +174,7 @@ const OPTIONS = {
   phone: { type: 'string' },
   email: { type: 'string' },
   'preserve-pl': { type: 'boolean', default: false },
-  'entity-profile': { type: 'string' },
-  once: { type: 'boolean', default: false },
+  'entity-profile': { type: 'string' }, once: { type: 'boolean', default: false },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */

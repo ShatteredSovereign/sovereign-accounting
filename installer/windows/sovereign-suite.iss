@@ -18,6 +18,8 @@ DefaultDirName={localappdata}\SovereignSuite
 DefaultGroupName=Sovereign Suite
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=commandline
+DisableStartupPrompt=yes
 OutputDir={#OutputDirPath}
 OutputBaseFilename=Sovereign-Suite-Setup-0.2.0
 Compression=lzma
@@ -41,7 +43,7 @@ Name: "{autoprograms}\Sovereign Suite"; Filename: "{sys}\wscript.exe"; Parameter
 Name: "{autodesktop}\Sovereign Suite"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\SovereignSuite.vbs"""; WorkingDir: "{app}"; Comment: "Open Sovereign Suite"; IconFilename: "{app}\runtime\node.exe"
 
 [Run]
-Filename: "{app}\START-HERE.txt"; Description: "Show START-HERE.txt"; Flags: postinstall shellexec skipifsilent
+Filename: "{app}\START-HERE.txt"; Description: "Show START-HERE.txt"; Flags: postinstall shellexec nowait skipifsilent
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\SovereignSuite.vbs"""; Description: "Open Sovereign Suite"; Flags: postinstall nowait skipifsilent unchecked
 
 [Code]
@@ -68,11 +70,16 @@ var
   Payload: String;
   DirPath: String;
 begin
-  if SetupPage.SelectedValueIndex = 1 then
+  if WizardSilent or (SetupPage = nil) then
+    Mode := 'main-firm'
+  else if SetupPage.SelectedValueIndex = 1 then
     Mode := 'join-firm'
   else
     Mode := 'main-firm';
-  Folder := Trim(FolderPage.Values[0]);
+  if WizardSilent or (FolderPage = nil) then
+    Folder := ''
+  else
+    Folder := Trim(FolderPage.Values[0]);
   DirPath := ExpandConstant('{localappdata}\SovereignSuite');
   ForceDirectories(DirPath);
   Payload :=
@@ -91,6 +98,8 @@ end;
 
 procedure InitializeWizard;
 begin
+  if WizardSilent then
+    Exit;
   SetupPage := CreateInputOptionPage(wpSelectDir,
     'How will this computer be used?',
     'Choose one setup option.',

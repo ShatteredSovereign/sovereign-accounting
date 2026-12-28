@@ -120,4 +120,28 @@ describe('Windows Sovereign Suite installer sources', () => {
     assert.equal(text.toLowerCase().includes('local ai'), false);
     assert.equal(text.includes('Double-click'), true);
   });
+
+  it('runs the Windows smoke test with silent Inno flags and an install log', () => {
+    const smoke = readFileSync(join(ROOT, 'installer/windows/smoke-test.ps1'), 'utf8');
+    assert.equal(smoke.includes('/SP-'), true);
+    assert.equal(smoke.includes('/VERYSILENT'), true);
+    assert.equal(smoke.includes('/SUPPRESSMSGBOXES'), true);
+    assert.equal(smoke.includes('/NORESTART'), true);
+    assert.equal(smoke.includes('/CURRENTUSER'), true);
+    assert.equal(smoke.includes('/DIR='), true);
+    assert.equal(smoke.includes('inno-install.log'), true);
+    assert.equal(smoke.includes('/LOG='), true);
+    const iss = readFileSync(join(ROOT, 'installer/windows/sovereign-suite.iss'), 'utf8');
+    assert.equal(iss.includes('skipifsilent'), true);
+    assert.equal(iss.includes('PrivilegesRequired=lowest'), true);
+    assert.equal(iss.includes('DisableStartupPrompt=yes'), true);
+  });
+
+  it('keeps the Windows installer workflow least-privilege except for the publish job', () => {
+    const workflow = readFileSync(join(ROOT, '.github/workflows/build-windows-installer.yml'), 'utf8');
+    assert.equal(workflow.includes('permissions:\n  contents: read'), true);
+    assert.equal(/^permissions:\n {2}contents: write/m.test(workflow), false);
+    assert.equal(workflow.includes('publish-prerelease:'), true);
+    assert.equal(workflow.includes('contents: write'), true);
+  });
 });
