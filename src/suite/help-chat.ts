@@ -5,7 +5,6 @@
 import { searchHelpWiki, type HelpWikiArticle } from '../help-wiki/index.ts';
 
 const HOW_TO_LIMIT = 3;
-const MAX_STEP_CHARS = 110;
 const MAX_BULLET_STEPS = 3;
 
 /** Structured Help Wiki answer for the Assistant drawer. */
@@ -32,17 +31,12 @@ function stripWikiMarkup(line: string): string {
   return line.replace(/^#+\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').replace(/^[-*]\s+/, '').trim();
 }
 
-function shortenStep(line: string): string {
-  if (line.length <= MAX_STEP_CHARS) return line;
-  return `${line.slice(0, MAX_STEP_CHARS - 3).trimEnd()}...`;
-}
-
 function wikiBulletSteps(markdown: string): readonly string[] {
   const rawLines = markdown.split('\n');
   const bullets = rawLines.filter((line) => /^\s*[-*]\s+/.test(line)).map(stripWikiMarkup).filter((line) => line.length > 0);
   const fallback = rawLines.map(stripWikiMarkup).filter((line) => line.length > 0).slice(1);
   const source = bullets.length > 0 ? bullets : fallback;
-  return source.slice(0, MAX_BULLET_STEPS).map(shortenStep);
+  return source.slice(0, MAX_BULLET_STEPS);
 }
 
 function firstTwoSentences(summary: string): string {

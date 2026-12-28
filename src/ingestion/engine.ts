@@ -4,28 +4,13 @@
  * safe nested ZIP extraction, streaming SHA-256 deduplicated blobs, and resumable atomic checkpoints.
  */
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fail } from '../core/errors.ts';
 import { assertInsideRoot, ensureSafeDir, readJsonFileOrNull, writeJsonAtomic } from '../modules/fs-atomic.ts';
 import { extractZipLeavesSafely, storeBufferBlob, storeFileBlobStreaming } from './blobs.ts';
-import {
-  assertValidLimits,
-  classifyDocCategory,
-  extractClientSlug,
-  extractEntityType,
-  extractTaxYear,
-  shouldSkipIngestionPath,
-  sortNewestYearsFirst,
-} from './classify.ts';
-import {
-  DEFAULT_INGESTION_LIMITS,
-  type IngestedDocRecord,
-  type IngestionCheckpoint,
-  type IngestionError,
-  type IngestionLimits,
-  type IngestionSummary,
-} from './types.ts';
+import { assertValidLimits, classifyDocCategory, extractClientSlug, extractEntityType, extractTaxYear, resolveDocumentTaxYear, shouldSkipIngestionPath, sortNewestYearsFirst } from './classify.ts';
+import { DEFAULT_INGESTION_LIMITS, type IngestedDocRecord, type IngestionCheckpoint, type IngestionError, type IngestionLimits, type IngestionSummary } from './types.ts';
 
 interface DiscoveredFile {
   readonly absPath: string;
@@ -40,12 +25,31 @@ interface WalkState {
   readonly maxFiles: number;
   readonly files: DiscoveredFile[];
   readonly errors: IngestionError[];
+  skippedMedia: number;
   truncated: boolean;
+}
+
+const TEXT_PEEK_BYTES = 8_192;
+
+function peekFileText(absPath: string, sizeBytes: number): string {
+  const length = Math.min(sizeBytes, TEXT_PEEK_BYTES);
+  if (length <= 0) return '';
+  const fd = openSync(absPath, 'r');
+  try {
+    const buf = Buffer.alloc(length);
+    const read = readSync(fd, buf, 0, length, 0);
+    return buf.subarray(0, read).toString('utf8');
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function recordDiscoveredFile(candidate: string, state: WalkState, sizeBytes: number, mtimeMs: number): void {
   const relPath = relative(state.rootReal, candidate).replace(/\\/g, '/');
-  if (shouldSkipIngestionPath(relPath)) return;
+  if (shouldSkipIngestionPath(relPath)) {
+    state.skippedMedia += 1;
+    return;
+  }
   state.files.push({
     absPath: candidate,
     relPath,
@@ -108,12 +112,13 @@ function buildDocRecord(input: {
   readonly fromArchive: string | null;
   readonly blob: { readonly contentHash: string; readonly storedBlobPath: string };
   readonly defaultClient: string;
+  readonly extractedText?: string;
 }): IngestedDocRecord {
   return {
     contentHash: input.blob.contentHash,
     logicalPath: input.logicalPath,
     clientSlug: extractClientSlug(input.logicalPath, input.defaultClient),
-    taxYear: extractTaxYear(input.logicalPath),
+    taxYear: resolveDocumentTaxYear(input.logicalPath, input.extractedText ?? ''),
     entityType: extractEntityType(input.logicalPath),
     docCategory: classifyDocCategory(input.logicalPath),
     sizeBytes: input.sizeBytes,
@@ -128,6 +133,7 @@ interface ProcessCounters {
   skippedCheckpoint: number;
   deduplicatedBlobs: number;
   archivesExtracted: number;
+  skippedMedia: number;
   readonly years: Set<number>;
   readonly clients: Set<string>;
   readonly errors: IngestionError[];
@@ -143,7 +149,10 @@ async function processZipFile(
   counters.archivesExtracted += 1;
   let lastHash = createHash('sha256').update(raw).digest('hex');
   for (const leaf of leaves) {
-    if (shouldSkipIngestionPath(leaf.logicalPath)) continue;
+    if (shouldSkipIngestionPath(leaf.logicalPath)) {
+      counters.skippedMedia += 1;
+      continue;
+    }
     const blob = await storeBufferBlob(ctx.dataDir, leaf.data);
     lastHash = blob.contentHash;
     if (blob.deduplicated) counters.deduplicatedBlobs += 1;
@@ -153,6 +162,7 @@ async function processZipFile(
       fromArchive: leaf.archivePath,
       blob,
       defaultClient: ctx.defaultClient,
+      extractedText: Buffer.from(leaf.data.subarray(0, TEXT_PEEK_BYTES)).toString('utf8'),
     });
     appendIndexRecord(ctx.dataDir, rec);
     counters.newlyIngested += 1;
@@ -175,12 +185,23 @@ async function processRegularFile(
     fromArchive: null,
     blob,
     defaultClient: ctx.defaultClient,
+    extractedText: peekFileText(file.absPath, file.sizeBytes),
   });
   appendIndexRecord(ctx.dataDir, rec);
   counters.newlyIngested += 1;
   if (rec.taxYear !== null) counters.years.add(rec.taxYear);
   counters.clients.add(rec.clientSlug);
   return blob.contentHash;
+}
+
+function lastSummaryPath(dataDir: string): string {
+  const dir = ensureSafeDir(join(ensureSafeDir(dataDir), 'ingestion'));
+  return join(dir, 'last-summary.json');
+}
+
+/** Reads the most recent whole-folder ingestion summary, if one was saved. */
+export function readLastIngestionSummary(dataDir: string): IngestionSummary | null {
+  return readJsonFileOrNull(lastSummaryPath(dataDir)) as IngestionSummary | null;
 }
 
 /** Reads all indexed legacy documents from <dataDir>/ingestion/index.jsonl. */
@@ -249,7 +270,7 @@ export async function runWholeFolderIngestion(options: RunIngestionOptions): Pro
   assertValidLimits(limits);
   const rootReal = validateSourceRoot(options.sourceDir);
   const runId = computeRunId(rootReal);
-  const walkState: WalkState = { rootReal, maxFiles: limits.maxFiles, files: [], errors: [], truncated: false };
+  const walkState: WalkState = { rootReal, maxFiles: limits.maxFiles, files: [], errors: [], skippedMedia: 0, truncated: false };
   walkDirectory(rootReal, walkState);
   const ordered = sortNewestYearsFirst(walkState.files);
   const cpFile = checkpointPath(options.dataDir, runId);
@@ -260,6 +281,7 @@ export async function runWholeFolderIngestion(options: RunIngestionOptions): Pro
     skippedCheckpoint: 0,
     deduplicatedBlobs: 0,
     archivesExtracted: 0,
+    skippedMedia: walkState.skippedMedia,
     years: new Set<number>(),
     clients: new Set<string>(),
     errors: [...walkState.errors],
@@ -269,17 +291,30 @@ export async function runWholeFolderIngestion(options: RunIngestionOptions): Pro
   for (const file of ordered) {
     await ingestOneDiscoveredFile(ctx, file, completed, counters);
   }
+  const summary = summarizeIngestionRun({ runId, rootReal, orderedCount: ordered.length, counters, truncated: walkState.truncated });
+  writeJsonAtomic(lastSummaryPath(options.dataDir), summary);
+  return summary;
+}
+
+function summarizeIngestionRun(input: {
+  readonly runId: string;
+  readonly rootReal: string;
+  readonly orderedCount: number;
+  readonly counters: ProcessCounters;
+  readonly truncated: boolean;
+}): IngestionSummary {
   return {
-    runId,
-    sourceRoot: rootReal,
-    totalDiscovered: ordered.length,
-    newlyIngested: counters.newlyIngested,
-    skippedCheckpoint: counters.skippedCheckpoint,
-    deduplicatedBlobs: counters.deduplicatedBlobs,
-    archivesExtracted: counters.archivesExtracted,
-    errors: counters.errors,
-    yearsFound: [...counters.years].sort((a, b) => b - a),
-    clientsFound: [...counters.clients].sort(),
-    truncated: walkState.truncated,
+    runId: input.runId,
+    sourceRoot: input.rootReal,
+    totalDiscovered: input.orderedCount,
+    newlyIngested: input.counters.newlyIngested,
+    skippedCheckpoint: input.counters.skippedCheckpoint,
+    skippedMedia: input.counters.skippedMedia,
+    deduplicatedBlobs: input.counters.deduplicatedBlobs,
+    archivesExtracted: input.counters.archivesExtracted,
+    errors: input.counters.errors,
+    yearsFound: [...input.counters.years].sort((a, b) => b - a),
+    clientsFound: [...input.counters.clients].sort(),
+    truncated: input.truncated,
   };
 }
