@@ -17,7 +17,8 @@ const P0_DOMAIN_TABLES = ['actors', 'accounts', 'source_docs', 'proposals', 'cit
 const P1_DOMAIN_TABLES = ['extractions'] as const;
 const P2_DOMAIN_TABLES = ['period_lock_events'] as const;
 const P3_DOMAIN_TABLES = ['account_renames'] as const;
-export const DOMAIN_TABLES = [...P0_DOMAIN_TABLES, ...P1_DOMAIN_TABLES, ...P2_DOMAIN_TABLES, ...P3_DOMAIN_TABLES] as const;
+const P4_DOMAIN_TABLES = ['txn_packets', 'milestone_snapshots', 'accrual_reversal_links'] as const;
+export const DOMAIN_TABLES = [...P0_DOMAIN_TABLES, ...P1_DOMAIN_TABLES, ...P2_DOMAIN_TABLES, ...P3_DOMAIN_TABLES, ...P4_DOMAIN_TABLES] as const;
 export type DomainTable = (typeof DOMAIN_TABLES)[number];
 
 /** Primary key columns per table, used to order rows when the journal is replayed and compared. */
@@ -33,6 +34,9 @@ export const PRIMARY_KEYS: Record<DomainTable, readonly string[]> = {
   extractions: ['id'],
   period_lock_events: ['id'],
   account_renames: ['id'],
+  txn_packets: ['id'],
+  milestone_snapshots: ['id'],
+  accrual_reversal_links: ['id'],
 };
 
 const P0_TABLES = `
@@ -250,6 +254,47 @@ CREATE TABLE account_renames(
 
 const P3_SQL = P3_TABLES + P3_DOMAIN_TABLES.map(appendOnlyTriggers).join('') + P3_DOMAIN_TABLES.map(sameTransactionTrigger).join('') + '\n';
 
+/**
+ * Atomic transaction packets, year-end milestone snapshots, and auto-reversal links.
+ * Each row is append-only and written with its journal event so verify can replay it.
+ */
+const P4_TABLES = `
+CREATE TABLE txn_packets(
+  id INTEGER PRIMARY KEY,
+  packet_id TEXT NOT NULL UNIQUE,
+  proposal_id INTEGER NOT NULL UNIQUE REFERENCES proposals(id),
+  envelope TEXT NOT NULL,
+  missing_support INTEGER NOT NULL CHECK (missing_support IN (0,1)),
+  auto_reverse INTEGER NOT NULL CHECK (auto_reverse IN (0,1)),
+  reverse_date TEXT,
+  origin_module TEXT NOT NULL,
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq)
+) STRICT;
+
+CREATE TABLE milestone_snapshots(
+  id INTEGER PRIMARY KEY,
+  snapshot_id TEXT NOT NULL UNIQUE,
+  through_date TEXT NOT NULL CHECK (through_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  trial_balance TEXT NOT NULL,
+  retained_earnings_cents TEXT NOT NULL,
+  net_income_cents TEXT NOT NULL,
+  closing_proposal_id INTEGER REFERENCES proposals(id),
+  actor_id INTEGER NOT NULL REFERENCES actors(id),
+  recorded_at TEXT NOT NULL,
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq)
+) STRICT;
+
+CREATE TABLE accrual_reversal_links(
+  id INTEGER PRIMARY KEY,
+  original_proposal_id INTEGER NOT NULL UNIQUE REFERENCES proposals(id),
+  reversal_proposal_id INTEGER NOT NULL UNIQUE REFERENCES proposals(id),
+  reverse_date TEXT NOT NULL CHECK (reverse_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  journal_seq INTEGER NOT NULL REFERENCES journal(seq)
+) STRICT;
+`;
+
+const P4_SQL = P4_TABLES + P4_DOMAIN_TABLES.map(appendOnlyTriggers).join('') + P4_DOMAIN_TABLES.map(sameTransactionTrigger).join('') + '\n';
+
 /** Versioned SQLite schema migration applied once when opening or creating books. */
 export interface Migration {
   readonly id: number;
@@ -267,6 +312,7 @@ export const MIGRATIONS: readonly Migration[] = [
   migration(2, 'p1-intake-extractions', P1_SQL),
   migration(3, 'p2-period-lock-events', P2_SQL),
   migration(4, 'p3-account-renames', P3_SQL),
+  migration(5, 'p4-close-packets', P4_SQL),
 ];
 
 /** The migrations table is created before any migration runs and is append-only like the rest. */

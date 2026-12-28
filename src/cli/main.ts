@@ -175,6 +175,10 @@ const OPTIONS = {
   email: { type: 'string' },
   'preserve-pl': { type: 'boolean', default: false },
   'entity-profile': { type: 'string' },
+  're-account': { type: 'string' },
+  'confirm-backdate': { type: 'boolean', default: false },
+  'strict-dates': { type: 'boolean', default: false },
+  lock: { type: 'boolean', default: false },
 } as const;
 
 /** Full CLI usage text shown by `sa --help`. */
@@ -220,6 +224,11 @@ Entries
   lock [--year YYYY | --through YYYY-MM-DD] --as <human> --reason "..."
                                          Prior-Year Hard Lock: close books through a fiscal year or cutoff
   lock status                            show whether a period lock is in force
+  close-year --through YYYY-MM-DD --as <human> --reason "..."
+                                         one-click year-end close for any fiscal date; never auto-runs on Jan 1
+  close-exceptions                       CPA prior-period and close exception report
+  import-aje-v1 <file> --as <handle> --source S-0001
+                                         import sovereign.accounting.aje.v1 packets from workpapers
 
 Feedback
   feedback [--bug | --feature] [--title T --message M] [--error-file F] [--out F] [--no-open]

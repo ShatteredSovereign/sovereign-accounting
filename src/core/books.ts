@@ -20,6 +20,26 @@ import { fail } from './errors.ts';
 import { addAccountOnBooks, checkDraft, checkReversalTarget, configureBooks, rawPublicKey, renameAccountOnBooks, signatureFor, storeSourceFile, validateExtractionInput, type AccountAdminHost, type QuoteCache } from './books-draft.ts';
 import { appendEvent, accountHasPostings, assertProposalReadyToPost, assertProposalReadyToSupersede, buildReversalDraft, formatSourceNo, generalLedger, listAccounts, listActors, listProposalIds, listSignoffs, periodTrialBalance, proposalIsSuperseded, readActorByHandle, readBooksStatus, readConfiguredEntityType, readExtractionRow, readHead, readProposal, readSource, readSourceBySha256, subjectContent, trialBalance, type Account, type Actor, type BooksOptions, type EntryDraft, type Extraction, type LedgerAccount, type LedgerQuery, type PostedEntry, type Proposal, type Signoff, type SourceDoc, type TrialBalance } from './books-queries.ts';
 import { assertBooksPeriodAllows, closeBooksPeriod, readPeriodLockState, reopenBooksPeriod, type PeriodLockState } from './books-lock.ts';
+import {
+  attachPacket,
+  booksCloseExceptions,
+  booksPacket,
+  checkProposeGuardrails,
+  readAttachedPacket,
+  finalizeYearEndClose,
+  importAjeV1,
+  planBooksYearEndClose,
+  proposeYearEndClose,
+  redactForModel,
+  stageAutoReversal,
+  type CloseHost,
+  type ProposeCloseFlags,
+} from './books-close.ts';
+import type { CloseExceptionReport } from './close-exceptions.ts';
+import type { CloseGuardrailOptions } from './close-guardrails.ts';
+import type { TxnPacketRecord } from './txn-packet.ts';
+import type { YearEndClosePlan } from './year-end-close.ts';
+import type { PacketRedactScope } from './packet-redact.ts';
 import { verifyBooks, type VerifyOptions, type VerifyReport } from './verify.ts';
 import {
   applyEvent, nextId, type AccountClass, type ActorKind, type ActorPayload, type EventType, type ExtractionPayload, type NormalSide, type PostedPayload, type ProposalPayload, type Provenance,
@@ -36,16 +56,18 @@ export class Books {
   readonly dir: string;
   private readonly store: Store;
   private readonly clock: () => string;
+  private readonly closeGuardrails: CloseGuardrailOptions;
   /** Lines of the last text source a quote was checked against. Sources are content-addressed and
    *  read-only, so the cache can only be stale if the file was tampered with, which verify reports;
    *  it keeps proposing thousands of rows from one CSV linear instead of re-reading it per row. */
   private quoteCache: QuoteCache | null = null;
 
-  private constructor(path: string, store: Store, clock: () => string) {
+  private constructor(path: string, store: Store, clock: () => string, closeGuardrails: CloseGuardrailOptions) {
     this.path = path;
     this.dir = dirname(resolve(path));
     this.store = store;
     this.clock = clock;
+    this.closeGuardrails = closeGuardrails;
   }
 
   /** Create a new books file. Refuses to overwrite an existing one. */
@@ -53,7 +75,7 @@ export class Books {
     const name = v.text(input.name, 'books name', 200);
     const clock = options.clock ?? defaultClock;
     const store = new Store(path, { create: true, ...busy(options), now: clock });
-    const books = new Books(path, store, clock);
+    const books = new Books(path, store, clock, options.closeGuardrails ?? {});
     const system: ActorPayload = { id: 1, handle: 'system', kind: 'code', displayName: 'sovereign-accounting', pubkey: null };
     try {
       books.record(1, 'books.created', 'books', { name, schema: 1, system });
@@ -73,7 +95,7 @@ export class Books {
       store.close();
       fail('SCHEMA', `${path} is not a sovereign-accounting books file (empty journal)`);
     }
-    return new Books(path, store, clock);
+    return new Books(path, store, clock, options.closeGuardrails ?? {});
   }
 
   close(): void {
@@ -240,13 +262,19 @@ export class Books {
   propose(draft: EntryDraft, by: string): Proposal {
     return this.store.tx(() => {
       const actor = this.actorRow(by);
+      const flags = proposeFlags(draft);
+      const guard = checkProposeGuardrails(this.closeHost(), draft, flags);
       const draftCtx = { store: this.store, dir: this.dir, quoteCache: this.quoteCache };
       const entry = checkDraft(draftCtx, draft);
       this.quoteCache = draftCtx.quoteCache;
       assertBooksPeriodAllows(this.store, entry.date, entry.kind);
-      const p: ProposalPayload = { id: nextId(this.store, 'proposals'), kind: 'entry', entry, proposedBy: actor.id };
-      this.record(actor.id, 'proposal.created', `proposal:${p.id}`, p);
-      return this.proposal(p.id);
+      const proposalId = nextId(this.store, 'proposals');
+      const packet = attachPacket(this.closeHost(), proposalId, entry.date, entry.cites.map((c) => c.source), draft, by, flags);
+      const p: ProposalPayload = { id: proposalId, kind: 'entry', entry, proposedBy: actor.id, packet };
+      this.record(actor.id, 'proposal.created', `proposal:${p.id}`, p as unknown as Json);
+      const proposal = this.proposal(p.id);
+      const attached = readAttachedPacket(this.store, proposal.id, guard.warnings);
+      return { ...proposal, packetId: attached.packet.packetId, dateWarnings: attached.warnings };
     });
   }
 
@@ -328,6 +356,7 @@ export class Books {
       const id = nextId(this.store, 'entries');
       const p: PostedPayload = { id, number: id, proposalId, signoffId: num(sig.id), postedBy: actor.id };
       this.record(actor.id, 'entry.posted', `je:${id}`, p);
+      stageAutoReversal(this.closeHost(), proposalId, by);
       const total = prop.entry.lines.reduce((t, l) => (BigInt(l.amountCents) > 0n ? t + BigInt(l.amountCents) : t), 0n);
       return { number: id, proposalId, date: prop.entry.date, kind: prop.entry.kind, memo: prop.entry.memo, totalCents: total };
     });
@@ -366,6 +395,64 @@ export class Books {
       store: this.store, actor: this.actorRow(by), clock: this.clock,
       record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
     }, input));
+  }
+
+  /** Packet bound to a proposal, or null for books written before packets existed. */
+  packet(proposalId: number): TxnPacketRecord | null {
+    return booksPacket(this.store, proposalId);
+  }
+
+  /** Plan a year-end close for an arbitrary through-date. Does not lock the period. */
+  planYearEndClose(input: { throughDate: string; retainedEarningsAccount?: string }): YearEndClosePlan {
+    return planBooksYearEndClose(this.closeHost(), input);
+  }
+
+  /** Propose the balanced closing entry. A human still signs and posts it. */
+  proposeYearEndClose(
+    input: { throughDate: string; retainedEarningsAccount?: string; source?: string },
+    by: string,
+  ): { plan: YearEndClosePlan; proposal: Proposal | null; source: string | null } {
+    return this.store.tx(() => proposeYearEndClose(this.closeHost(), input, by));
+  }
+
+  /** Record the milestone snapshot and lock through `throughDate` after P&L is closed. */
+  finalizeYearEndClose(
+    input: { throughDate: string; reason: string; retainedEarningsAccount?: string; closingProposalId?: number; netIncomeCents?: bigint },
+    by: string,
+  ): { snapshotId: string; closedThrough: string | null; netIncomeCents: string; retainedEarningsCents: string } {
+    return this.store.tx(() => finalizeYearEndClose(this.closeHost(), input, by));
+  }
+
+  /** CPA prior-period and close exception report. */
+  closeExceptions(): CloseExceptionReport {
+    return booksCloseExceptions(this.closeHost());
+  }
+
+  /** Import CPA-approved sovereign.accounting.aje.v1 payloads as tagged proposals. */
+  importAjeV1(payload: unknown, by: string, fallbackSource: string): Proposal[] {
+    return this.store.tx(() => importAjeV1(this.closeHost(), payload, by, fallbackSource));
+  }
+
+  /** PII-redacted packet or exception JSON for BYOK model context. */
+  redactForModel(value: Json, scope: PacketRedactScope = {}): Json {
+    return redactForModel(value, scope);
+  }
+
+  private closeHost(): CloseHost {
+    return {
+      store: this.store,
+      dir: this.dir,
+      clock: this.clock,
+      guardrails: this.closeGuardrails,
+      actor: (handle) => this.actorRow(handle),
+      record: (id, type, ref, payload) => { this.record(id, type, ref, payload); },
+      propose: (draft, by) => this.propose(draft, by),
+      addSource: (input, by) => this.addSource(input, by),
+      source: (displayNo) => this.source(displayNo),
+      sourceBySha256: (hex) => this.sourceBySha256(hex),
+      accounts: () => this.accounts(),
+      closePeriod: (input, by) => this.closePeriod(input, by),
+    };
   }
 
   generalLedger(query: LedgerQuery = {}): LedgerAccount[] {
@@ -413,4 +500,14 @@ function defaultClock(): string {
 
 function busy(options: BooksOptions): { busyTimeoutMs?: number } {
   return options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
+}
+
+function proposeFlags(draft: EntryDraft): ProposeCloseFlags {
+  return {
+    ...(draft.autoReverse === undefined ? {} : { autoReverse: draft.autoReverse }),
+    ...(draft.reverseDate === undefined ? {} : { reverseDate: draft.reverseDate }),
+    ...(draft.confirmBackdate === undefined ? {} : { confirmBackdate: draft.confirmBackdate }),
+    ...(draft.missingSupport === undefined ? {} : { missingSupport: draft.missingSupport }),
+    ...(draft.audit === undefined ? {} : { audit: draft.audit }),
+  };
 }

@@ -55,6 +55,12 @@ This repository is the open-source core of a desktop-first accounting module. AI
 
 Details and limits: [docs/intake.md](docs/intake.md).
 
+## Year-end close and CPA exceptions
+
+- `sa close-year --through YYYY-MM-DD --as <human> --reason "..."` plans a balanced close for any fiscal date, proposes the closing entry, and after a human signs and posts it, records a milestone snapshot and locks the period. Nothing rolls forward automatically on January 1.
+- `sa close-exceptions` lists unclosed prior years, late backdated entries, soft-close overrides, reopenings, and post-filing drift.
+- Accrual entries may set `autoReverse: true` so the reversing proposal is staged for the next period.
+
 ## What does not exist yet
 
 No receipt OCR, QuickBooks PDF reports, or image text. Credit-card statement PDFs are read. No categorisation of bank rows. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.

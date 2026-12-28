@@ -7,7 +7,7 @@ import type { EntryDraft } from '../core/books.ts';
 import { fail } from '../core/errors.ts';
 import { parseMoney } from '../core/money.ts';
 
-const ENTRY_KEYS = new Set(['date', 'memo', 'kind', 'reversesEntry', 'lines', 'cites']);
+const ENTRY_KEYS = new Set(['date', 'memo', 'kind', 'reversesEntry', 'lines', 'cites', 'autoReverse', 'reverseDate', 'confirmBackdate', 'missingSupport']);
 const LINE_KEYS = new Set(['account', 'debit', 'credit', 'memo']);
 const CITE_KEYS = new Set(['source', 'page', 'line', 'quote']);
 
@@ -69,5 +69,9 @@ export function parseEntryJson(text: string): EntryDraft {
     cites: (e.cites as unknown[]).map(parseCite),
     ...(e.kind === undefined ? {} : { kind: e.kind as EntryDraft['kind'] & string }),
     ...(e.reversesEntry === undefined ? {} : { reversesEntry: e.reversesEntry as number }),
+    ...(e.autoReverse === undefined ? {} : { autoReverse: e.autoReverse as boolean }),
+    ...(e.reverseDate === undefined ? {} : { reverseDate: e.reverseDate as string }),
+    ...(e.confirmBackdate === undefined ? {} : { confirmBackdate: e.confirmBackdate as boolean }),
+    ...(e.missingSupport === undefined ? {} : { missingSupport: e.missingSupport as boolean }),
   };
 }

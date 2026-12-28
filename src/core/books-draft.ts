@@ -184,7 +184,7 @@ export function checkDraft(ctx: DraftCheckCtx, d: EntryDraft): EntryContent {
   const kind: EntryKind = d.kind ?? 'book';
   if (!VALID_KINDS.has(kind)) fail('INVALID_INPUT', 'kind must be book, adjusting, reversing or opening');
   const lines = checkDraftLines(ctx.store, d.lines);
-  const cites = checkCites(ctx, d.cites);
+  const cites = d.missingSupport === true && d.cites.length === 0 ? [] : checkCites(ctx, d.cites);
   const reversesEntry = d.reversesEntry ?? null;
   if ((kind === 'reversing') !== (reversesEntry !== null)) {
     fail('INVALID_INPUT', 'a reversing entry must name the entry it reverses, and only a reversing entry may');
