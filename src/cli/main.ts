@@ -55,7 +55,7 @@ const OPTIONS = {
   'bank-account': { type: 'string' },
   'offset-account': { type: 'string' },
   profile: { type: 'string' },
-  'date-format': { type: 'string' },
+  'date-format': { type: 'string' }, 'card-sign': { type: 'string' },
   format: { type: 'string' },
   type: { type: 'string' },
   entity: { type: 'string' },
@@ -199,12 +199,12 @@ Source documents
 
 Intake (bank and card CSVs, PDFs, receipt images)
   intake <file|folder> --as <handle> [--bank-account N --offset-account N]
-         [--profile ID] [--date-format mdy|dmy|ymd] [--tax-year YYYY] [--provenance ...]
+         [--profile ID] [--date-format mdy|dmy|ymd] [--tax-year YYYY] [--card-sign auto|charge-negative|charge-positive] [--provenance ...]
                                          store each file read-only (exact duplicates are skipped);
                                          with both accounts, each CSV or credit-card PDF row becomes a PROPOSED entry
                                          profiles: chase-checking, chase-card, bofa-checking, bofa-card,
                                          wells-fargo, capital-one-card, capital-one-360, generic
-                                         --tax-year keeps only rows whose txn_date falls in that year
+                                         --tax-year keeps txn_date in that year; --card-sign overrides card charge-sign detection
 
 Entries
   propose <entry.json> --as <handle>     any actor, including an agent, may propose

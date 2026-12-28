@@ -6,9 +6,10 @@ import { parseBankAmount } from './bank-csv/amount.ts';
 import { parseBankDate } from './bank-csv/dates.ts';
 
 const ISO_DATE_LEN = 10;
-const CLOSING_DATE = /(?:statement closing date|closing date|period ending)[:\s]+(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})/i;
-const STATEMENT_DATE = /statement date[:\s]+(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})/i;
-const PERIOD_RANGE = /(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
+const DATE_TOKEN = String.raw`(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})`;
+const CLOSING_DATE = new RegExp(String.raw`(?:statement closing date|(?<!opening/)closing date|period ending)[:\s]+${DATE_TOKEN}`, 'i');
+const STATEMENT_DATE = new RegExp(String.raw`statement date[:\s]+${DATE_TOKEN}`, 'i');
+const PERIOD_RANGE = new RegExp(String.raw`${DATE_TOKEN}\s*(?:[-–]|to|through)\s*${DATE_TOKEN}`, 'i');
 
 /** Tokens recovered from one card-statement line. */
 export interface CardLineBits {
@@ -151,20 +152,36 @@ export function parseAmountToken(raw: string): bigint | null {
   }
 }
 
-function amountStartsAt(s: string, i: number): boolean {
-  const ch = s[i] ?? '';
-  return ch === '-' || ch === '(' || ch === '$' || isDigit(ch);
+function moneyMarker(core: string): boolean {
+  return core.includes('.') || core.includes('$') || core.includes(',') || core.includes('(') || core.startsWith('-');
+}
+
+function looksLikeMoneyToken(token: string): boolean {
+  return parseAmountToken(token) !== null && moneyMarker(stripCreditSuffix(token).core);
+}
+
+function trailingTokens(s: string): string[] {
+  return s.split(/\s+/u).filter((t) => t !== '');
+}
+
+function lastAmountIndex(tokens: readonly string[]): number {
+  let i = tokens.length - 1;
+  while (i >= 0 && parseAmountToken(tokens[i] ?? '') === null) i -= 1;
+  return i;
+}
+
+function pickAmountIndex(tokens: readonly string[]): number {
+  const i = lastAmountIndex(tokens);
+  if (i <= 0) return i;
+  const lastMoney = looksLikeMoneyToken(tokens[i] ?? '');
+  const prevMoney = looksLikeMoneyToken(tokens[i - 1] ?? '');
+  return lastMoney && prevMoney ? i - 1 : i;
 }
 
 function findAmountStart(s: string): number {
-  let i = s.length;
-  while (i > 0) {
-    i -= 1;
-    if (!isSpace(s[i] ?? '')) continue;
-    const after = skipSpaces(s, i + 1);
-    if (after < s.length && amountStartsAt(s, after)) return after;
-  }
-  return amountStartsAt(s, 0) ? 0 : -1;
+  const tokens = trailingTokens(s);
+  const i = pickAmountIndex(tokens);
+  return i < 0 ? -1 : s.lastIndexOf(tokens[i] ?? '');
 }
 
 function takeDate(line: string, start: number): { value: string; next: number } | null {
@@ -182,7 +199,9 @@ function splitDescriptionAmount(rest: string): { description: string; amountRaw:
   if (amountAt <= 0) return null;
   const description = cr.core.slice(0, amountAt).trim();
   if (description === '') return null;
-  const amountCore = cr.core.slice(amountAt).trim();
+  const tokens = trailingTokens(cr.core.slice(amountAt));
+  const amountCore = tokens[0] ?? '';
+  if (parseAmountToken(amountCore) === null) return null;
   return { description, amountRaw: cr.credit ? `${amountCore} CR` : amountCore };
 }
 

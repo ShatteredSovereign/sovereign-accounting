@@ -14,6 +14,7 @@
  */
 import { fail } from '../../core/errors.ts';
 import { normalizeCsvHeader, type CsvRecord } from '../../core/csv.ts';
+import { feedAmountColumn, looksLikeBrokerageHeaders, looksLikeCryptoHeaders } from '../feed-layout.ts';
 import type { DateOrder } from './dates.ts';
 
 /** How a profile finds the signed amount of a row: one signed column, separate out and in columns, or an unsigned column plus a type column. */
@@ -40,6 +41,10 @@ export interface Profile {
   readonly postDate?: string | null;
   /** Issuer reference / transaction id column when the export has one. */
   readonly reference?: string | null;
+  /** Type / action column used to read card-feed sign convention. */
+  readonly type?: string | null;
+  /** Brokerage or crypto memo enrichment; omitted for ordinary bank CSVs. */
+  readonly feed?: 'brokerage' | 'crypto' | null;
   /** Fixed date order, or null to infer it from the file. */
   readonly order: DateOrder | null;
   readonly description: string;
@@ -175,15 +180,22 @@ function indexOf(names: readonly string[]): Map<string, number> {
 }
 
 const SYNONYMS = {
-  date: ['posted date', 'posting date', 'post date', 'date', 'transaction date', 'trans date', 'trans. date', 'value date', 'booking date'],
-  txnDate: ['transaction date', 'trans date', 'trans. date', 'txn date'],
-  postDate: ['posted date', 'posting date', 'post date'],
-  reference: ['transaction id', 'reference number', 'reference', 'ref', 'fitid'],
+  date: [
+    'txn date', 'transaction date', 'trans date', 'trans. date', 'trade date', 'date', 'timestamp',
+    'settlement date', 'posted date', 'posting date', 'post date', 'value date', 'booking date',
+  ],
+  txnDate: ['txn date', 'transaction date', 'trans date', 'trans. date', 'trade date', 'timestamp'],
+  postDate: ['posted date', 'posting date', 'post date', 'settlement date'],
+  reference: [
+    'transaction id', 'txn id', 'fitid', 'reference id', 'id', 'tx hash', 'transaction hash',
+    'reference number', 'reference', 'ref',
+  ],
   description: ['description', 'transaction description', 'payee', 'merchant', 'name', 'memo', 'narrative', 'details'],
-  amount: ['amount', 'transaction amount', 'amt', 'amount (usd)'],
+  amount: ['amount', 'transaction amount', 'amt', 'amount (usd)', 'net amount', 'total', 'usd value', 'fiat value'],
   out: ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'charges'],
   in: ['credit', 'credits', 'credit amount', 'deposit', 'deposits', 'deposit amount', 'money in', 'paid in', 'payments'],
   balance: ['balance', 'running balance', 'running bal.', 'running bal', 'closing balance', 'available balance'],
+  type: ['type', 'transaction type', 'trans type', 'action', 'side'],
 } as const;
 
 function firstOf(names: readonly string[], options: readonly string[]): string | null {
@@ -203,21 +215,52 @@ function buildGenericRule(amount: string | null, out: string | null, inn: string
   return amount !== null ? { kind: 'signed', column: amount } : { kind: 'split', out: out ?? '', in: inn ?? '' };
 }
 
+function genericLabel(names: readonly string[]): string {
+  if (looksLikeCryptoHeaders(names)) return 'Generic crypto CSV';
+  if (looksLikeBrokerageHeaders(names)) return 'Generic brokerage CSV';
+  return 'Generic bank CSV';
+}
+
+function genericFeed(names: readonly string[]): 'brokerage' | 'crypto' | null {
+  if (looksLikeCryptoHeaders(names)) return 'crypto';
+  if (looksLikeBrokerageHeaders(names)) return 'brokerage';
+  return null;
+}
+
+function genericAmountColumn(names: readonly string[]): string | null {
+  return feedAmountColumn(names) ?? firstOf(names, SYNONYMS.amount);
+}
+
+function genericHasAmount(amount: string | null, out: string | null, inn: string | null): boolean {
+  return amount !== null || (out !== null && inn !== null);
+}
+
+function genericAssumptions(
+  cols: { readonly amount: string | null; readonly out: string | null; readonly inn: string | null; readonly description: string },
+  feed: 'brokerage' | 'crypto' | null,
+): string[] {
+  const assumptions = buildGenericAssumptions(cols.amount, cols.out, cols.inn, cols.description);
+  if (feed !== null) assumptions.push(`${feed} CSV: cash amount and review memo are taken from the trade or chain columns`);
+  return assumptions;
+}
+
 function genericMapping(fields: readonly string[], index: number): Mapping | null {
   const names = fields.map(normalizeCsvHeader);
   const date = firstOf(names, SYNONYMS.date);
-  const amount = firstOf(names, SYNONYMS.amount);
+  const amount = genericAmountColumn(names);
   const out = firstOf(names, SYNONYMS.out);
   const inn = firstOf(names, SYNONYMS.in);
-  const hasSplit = out !== null && inn !== null;
-  if (date === null || (amount === null && !hasSplit)) return null;
+  if (date === null || !genericHasAmount(amount, out, inn)) return null;
   const description = firstOf(names, SYNONYMS.description) ?? '';
-  const rule = buildGenericRule(amount, out, inn);
+  const feed = genericFeed(names);
   const profile: Profile = {
-    id: 'generic', label: 'Generic bank CSV', header: names.filter((n) => n !== ''), date, order: null, description,
-    amount: rule, balance: firstOf(names, SYNONYMS.balance),
+    id: 'generic', label: genericLabel(names), header: names.filter((n) => n !== ''), date, order: null, description,
+    amount: buildGenericRule(amount, out, inn), balance: firstOf(names, SYNONYMS.balance),
     txnDate: firstOf(names, SYNONYMS.txnDate), postDate: firstOf(names, SYNONYMS.postDate),
-    reference: firstOf(names, SYNONYMS.reference),
+    reference: firstOf(names, SYNONYMS.reference), type: firstOf(names, SYNONYMS.type), feed,
   };
-  return { profile, headerIndex: index, columns: indexOf(names), assumptions: buildGenericAssumptions(amount, out, inn, description) };
+  return {
+    profile, headerIndex: index, columns: indexOf(names),
+    assumptions: genericAssumptions({ amount, out, inn, description }, feed),
+  };
 }

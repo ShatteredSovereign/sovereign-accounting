@@ -8,7 +8,13 @@ import type { AccountClass } from '../core/events.ts';
 import { runChecks } from './bank-csv/checks.ts';
 import type { BankRow, BankStatement } from './bank-csv/parse.ts';
 import type { CardStatement, CardStatementRow } from './card-statement.ts';
-import { ledgerAmountForIntakeAccount } from './card-sign.ts';
+import {
+  detectCardSignConvention,
+  ledgerAmountForIntakeAccount,
+  cardProfileKeepsParsedSigns,
+  type CardSignOption,
+  type ResolvedCardSign,
+} from './card-sign.ts';
 import { dedupeStatementRows, seenStatementIds } from './cross-file-dedupe.ts';
 import { splitRowsByTaxYear, taxYearSplitNotes, type TaxYearSplit } from './tax-year-split.ts';
 
@@ -24,6 +30,8 @@ export interface IntakeStatementRow {
   readonly quote: string | null;
   readonly transactionId: string;
   readonly contentHash: string;
+  readonly typeText: string;
+  readonly externalId: string | null;
 }
 
 /** Outcome of filtering parsed rows for proposals. */
@@ -34,6 +42,7 @@ export interface PreparedRows {
   readonly contentHashes: readonly string[];
   readonly split: TaxYearSplit<IntakeStatementRow> | null;
   readonly duplicateCount: number;
+  readonly dedupeKeys: readonly string[];
 }
 
 /** Maps a bank CSV row onto the shared intake row shape. */
@@ -49,6 +58,8 @@ export function bankRowToIntake(row: BankRow): IntakeStatementRow {
     quote: row.quote,
     transactionId: row.transactionId,
     contentHash: row.contentHash,
+    typeText: row.typeText,
+    externalId: row.externalId,
   };
 }
 
@@ -65,6 +76,8 @@ export function cardRowToIntake(row: CardStatementRow): IntakeStatementRow {
     quote: null,
     transactionId: row.transactionId,
     contentHash: row.contentHash,
+    typeText: '',
+    externalId: row.issuerRef,
   };
 }
 
@@ -82,6 +95,8 @@ export function cardStatementAsBank(card: CardStatement): BankStatement {
     formulaLike: false,
     transactionId: r.transactionId,
     contentHash: r.contentHash,
+    typeText: '',
+    externalId: r.issuerRef,
   }));
   return {
     profile: card.profile,
@@ -166,6 +181,7 @@ export function prepareStatementRows(
     contentHashes: rows.map((r) => r.contentHash),
     split,
     duplicateCount: deduped.duplicates.length,
+    dedupeKeys: deduped.keys,
   };
 }
 
@@ -175,6 +191,7 @@ export function identityChecks(prepared: PreparedRows, extra: Json): Json {
     ...extraObject(extra),
     transactionIds: prepared.transactionIds,
     contentHashes: prepared.contentHashes,
+    dedupeKeys: prepared.dedupeKeys,
     duplicateCount: prepared.duplicateCount,
     ...splitCounts(prepared),
   })) as Json;
@@ -188,6 +205,17 @@ export interface ProposeIntakeInput {
   readonly accounts: { readonly bank: string; readonly offset: string };
   readonly by: string;
   readonly profile?: string;
+  readonly cardSign?: CardSignOption;
+}
+
+/** Resolves the card-feed convention used when proposing liability rows. */
+export function cardSignForProposal(
+  rows: readonly IntakeStatementRow[],
+  profile: string,
+  override: CardSignOption = 'auto',
+): ResolvedCardSign {
+  if (cardProfileKeepsParsedSigns(profile, override)) return 'charge-negative';
+  return detectCardSignConvention(rows, override);
 }
 
 function bankAccountClass(books: Books, number: string): AccountClass {
@@ -198,8 +226,9 @@ function bankAccountClass(books: Books, number: string): AccountClass {
 export function proposeIntakeRows(input: ProposeIntakeInput): { first: number; last: number } {
   const accountClass = bankAccountClass(input.books, input.accounts.bank);
   const profile = input.profile ?? 'generic';
+  const convention = cardSignForProposal(input.rows, profile, input.cardSign ?? 'auto');
   const ids = input.rows.map((r) => {
-    const ledgerCents = ledgerAmountForIntakeAccount(r.amountCents, accountClass, profile);
+    const ledgerCents = ledgerAmountForIntakeAccount(r.amountCents, accountClass, profile, convention);
     return input.books.propose({
       date: r.date,
       memo: r.description === '' ? '(no description)' : r.description,
