@@ -15,13 +15,13 @@ export function renderForensicCard(taxYear: number): string {
     '</div>',
     '<div id="sov-forensic-status" data-testid="forensic-status" class="sov-metric-sub sov-mt-sm" role="status">Click Run Forensic Cleanup to inspect findings.</div>',
     '<p class="sov-metric-sub"><strong>Findings</strong></p>',
-    '<pre id="sov-forensic-findings" data-testid="forensic-findings" class="sov-metric-sub"></pre>',
+    '<pre id="sov-forensic-findings" data-testid="forensic-findings" class="sov-metric-sub sov-forensic-pre"></pre>',
     '<p class="sov-metric-sub"><strong>YoY variances and outliers</strong></p>',
-    '<pre id="sov-forensic-yoy" data-testid="forensic-yoy" class="sov-metric-sub"></pre>',
+    '<pre id="sov-forensic-yoy" data-testid="forensic-yoy" class="sov-metric-sub sov-forensic-pre"></pre>',
     '<p class="sov-metric-sub"><strong>PBC client questions</strong></p>',
-    '<pre id="sov-forensic-pbc" data-testid="forensic-pbc" class="sov-metric-sub"></pre>',
+    '<pre id="sov-forensic-pbc" data-testid="forensic-pbc" class="sov-metric-sub sov-forensic-pre"></pre>',
     '<p class="sov-metric-sub"><strong>Rounding variance</strong></p>',
-    '<pre id="sov-forensic-rounding" data-testid="forensic-rounding" class="sov-metric-sub"></pre>',
+    '<pre id="sov-forensic-rounding" data-testid="forensic-rounding" class="sov-metric-sub sov-forensic-pre"></pre>',
   ].join('');
   return `<div data-testid="forensic-cleanup-card" data-year="${year}">${renderCard({ title: 'Forensic GL Cleanup & PBC', bodyHtml: body })}</div>`;
 }

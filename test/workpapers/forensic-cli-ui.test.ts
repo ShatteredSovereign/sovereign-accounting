@@ -95,6 +95,7 @@ describe('forensic CLI and UI', () => {
       assert.match(html, /btn-forensic-scan/);
       assert.match(html, /data-year="/);
       assert.match(html, /forensic-rounding/);
+      assert.match(html, /sov-forensic-pre/);
       const scan = await fetch(`${srv.url}/api/forensic/scan?year=2026`, { headers: { host: `127.0.0.1:${String(srv.port)}` } });
       assert.equal(scan.status, 200);
       const bad = await fetch(`${srv.url}/api/forensic/scan?year=1800`, { headers: { host: `127.0.0.1:${String(srv.port)}` } });

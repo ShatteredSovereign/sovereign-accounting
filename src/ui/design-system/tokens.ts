@@ -230,6 +230,7 @@ body.sov-drawer-open .sov-main { padding-right: min(536px, 94vw); }
 .sov-tutorial-card { max-width: 520px; width: 100%; border-color: var(--sov-gold); box-shadow: var(--sov-shadow-md); }
 .sov-tutorial-highlight { outline: 2px solid var(--sov-gold) !important; outline-offset: 3px; position: relative; z-index: 10001; }
 @media print { html, body { height: auto; overflow: visible; } .sov-topbar, .sov-nav, .sov-sidebar, .sov-shortcut-bar, .sov-disclaimer-bar, .sov-drawer { display: none !important; } .sov-shell, .sov-workspace, .sov-main { display: block; height: auto; overflow: visible; } .sov-card { box-shadow: none; break-inside: avoid; } }
+.sov-forensic-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 `;
 
 /** Returns the complete offline Sovereign UI CSS string (theme vars + components + print). */
