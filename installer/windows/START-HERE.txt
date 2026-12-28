@@ -8,7 +8,7 @@ HOW TO OPEN IT
 1. Find Sovereign Suite on your desktop.
 2. Double-click it.
 3. Wait a few seconds.
-4. Your web browser will open.
+4. A dedicated Sovereign Suite window will open.
 
 IF WINDOWS SAYS IT PROTECTED YOUR PC
 Windows may say it protected your PC. Click More info, then Run anyway.
@@ -18,7 +18,7 @@ Open the Sovereign Suite folder.
 Double-click SovereignSuite.cmd.
 
 HOW TO CLOSE IT
-Close the browser tab.
+Close the Sovereign Suite window.
 If a black window is open, close that too.
 
 TWO SETUP CHOICES

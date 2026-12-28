@@ -168,6 +168,7 @@ async function handleRunIngestion(session: UiWorkspaceSession, req: IncomingMess
     const summary = await runWholeFolderIngestion({
       dataDir: session.dataDir,
       sourceDir: strField(parsed.data, 'sourceDir'),
+      defaultClient: session.contextBus.getState().activeCompanyName,
     });
     sendJson(res, HTTP_OK, { summary });
   } catch (err) {

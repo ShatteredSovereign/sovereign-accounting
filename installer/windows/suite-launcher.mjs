@@ -9,6 +9,9 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateSetupJson } from './setup-schema.mjs';
+import { buildDesktopWindowLaunch } from './desktop-window.mjs';
+
+export { buildDesktopWindowLaunch, desktopBrowserCandidates, desktopWindowUserDataDir } from './desktop-window.mjs';
 
 export const DEFAULT_UI_PORT = 4173;
 export const LOOPBACK_HOST = '127.0.0.1';
@@ -241,7 +244,9 @@ export async function waitForHttpOk(url, timeoutMs = 30000) {
 
 export function openDefaultBrowser(url) {
   if (process.platform === 'win32') {
-    spawn('cmd.exe', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    const launch = buildDesktopWindowLaunch(url);
+    if (launch.userDataDir) mkdirSync(launch.userDataDir, { recursive: true });
+    spawn(launch.command, launch.args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     return;
   }
   const opener = process.platform === 'darwin' ? 'open' : 'xdg-open';

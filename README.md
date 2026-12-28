@@ -137,7 +137,7 @@ npx sa verify
 
 ### Windows installer (Clean Alpha)
 
-A self-contained Windows setup file is built from `installer/windows/`. Double-click `Sovereign-Suite-Setup-0.2.0.exe`. It installs for the current user only. Then open Sovereign Suite from the desktop. If Windows says it protected your PC, click More info, then Run anyway. See `installer/windows/START-HERE.txt`.
+A self-contained Windows setup file is built from `installer/windows/`. Double-click `Sovereign-Suite-Setup-0.2.0.exe`. It installs for the current user only. Then open Sovereign Suite from the desktop. On Windows 10/11 the launcher opens a dedicated Edge or Chrome app window (no tabs or URL bar) at 1360×860, and uses the default browser only when neither is installed. If Windows says it protected your PC, click More info, then Run anyway. See `installer/windows/START-HERE.txt`.
 
 ### Start your own books
 
@@ -307,7 +307,8 @@ It is tamper-evident, not tamper-proof. Database triggers refuse edits and delet
 - Needs Node 24 or newer. `node:sqlite` is still marked release candidate by Node.
 - One writer at a time per books file (others wait up to 5 seconds, then get a clear error).
 - Quotes are only checked for CSV and text sources. PDF and image quotes are recorded as unchecked.
-- Bank layouts were built against synthetic look-alike files, not real statements. Check the first proposals from any new bank. Every bank row goes to the offset account; nothing is categorised yet. Proposals cannot be withdrawn yet.
+- Bank layouts were built against synthetic look-alike files, not real statements. Check the first proposals from any new bank. `sa ui` bank imports auto-categorize common memos (owner capital, invoice/ACH deposits, rent, utilities, office, software) and fall back to `6999` only when no rule matches. Proposals cannot be withdrawn yet.
+- The Assistant drawer works offline for built-in questions. Connecting an OpenAI, Anthropic, xAI, or Gemini key is optional. A saved key stays in local session memory and is never shown back in the page. How-to questions search the offline Help Wiki and return the article title, a short summary, up to three steps, and a link to the full article. Send clears the chat box.
 - Intake refuses files over 100 MiB and does not parse CSVs over 20 MiB or about 50,000 rows.
 - `verify` holds a replay copy of the books in memory: about 600 MB at 100,000 entries. Numbers are in [docs/performance.md](docs/performance.md).
 - Keep backups of `books.sqlite` and `sources/` together, and use disk encryption. The tool does neither.

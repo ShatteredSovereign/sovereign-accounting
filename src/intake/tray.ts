@@ -15,18 +15,20 @@ import {
 } from '../acl/index.ts';
 import { fail } from '../core/errors.ts';
 import { sha256, toHex } from '../core/hash.ts';
-import { neutralizeFormulaCell } from '../export/sanitize.ts';
 import type { FirmSeat } from '../firm-server/types.ts';
 import { readBoundedUtf8, writeJsonAtomic } from '../modules/fs-atomic.ts';
-import { scanUntrustedText, type SanitizeFindingKind } from '../security/sanitizer.ts';
+import {
+  sanitizeIntakeFilename,
+  sanitizeIntakePayload,
+  type IntakeSanitizeFindingSummary,
+} from './tray-sanitize.ts';
+
+export { MAX_INTAKE_TEXT_BYTES } from './tray-sanitize.ts';
+export type { IntakeSanitizeFindingSummary };
 
 /** Schema version for persisted intake tray records. */
 export const INTAKE_TRAY_SCHEMA_VERSION = 'sovereign.intake-tray.v1' as const;
 
-/** Maximum allowed text payload per filed intake item (512 KiB). */
-export const MAX_INTAKE_TEXT_BYTES = 512 * 1024;
-const MAX_FILENAME_CHARS = 180;
-const MAX_NOTE_CHARS = 1000;
 const MAX_TRAY_ITEMS = 500;
 const MAX_TRAY_FILE_BYTES = 8 * 1024 * 1024;
 const TRAY_FILE = 'intake-tray.json';
@@ -40,13 +42,6 @@ const VALID_SOURCES: ReadonlySet<string> = new Set<IntakeFilingSource>([
   'manual',
   'client_drop',
 ]);
-
-/** Compact sanitizer finding summary stored on an intake tray item. */
-export interface IntakeSanitizeFindingSummary {
-  readonly kind: SanitizeFindingKind;
-  readonly severity: 'high' | 'medium';
-  readonly rule: string;
-}
 
 /** One sanitized, ACL-gated document filed into the Global Intake Tray. */
 export interface IntakeTrayItem {
@@ -81,6 +76,8 @@ export interface FileIntakeDocumentInput {
   readonly filename: string;
   readonly mimeType?: string;
   readonly contentText?: string;
+  readonly contentBase64?: string;
+  readonly contentBytes?: Uint8Array;
   readonly note?: string;
   readonly source?: IntakeFilingSource;
   readonly workstation?: string;
@@ -122,60 +119,6 @@ export function loadIntakeTrayState(dataDir: string): IntakeTrayState {
   const obj = parsed as { items?: unknown };
   const items = Array.isArray(obj.items) ? (obj.items as IntakeTrayItem[]) : [];
   return { schemaVersion: INTAKE_TRAY_SCHEMA_VERSION, items };
-}
-
-function stripPathAndDots(raw: string): string {
-  const normalized = raw.replaceAll('\\', '/');
-  const base = normalized.split('/').pop() ?? '';
-  let out = base.trim();
-  while (out.startsWith('.')) out = out.slice(1);
-  return out.slice(0, MAX_FILENAME_CHARS);
-}
-
-function sanitizeIntakeFilename(rawFilename: string): {
-  readonly safeFilename: string;
-  readonly flagged: boolean;
-  readonly invisibleCount: number;
-  readonly findings: readonly IntakeSanitizeFindingSummary[];
-} {
-  const scan = scanUntrustedText(rawFilename);
-  const base = stripPathAndDots(scan.cleanText);
-  if (base.length === 0) {
-    fail('INVALID_INPUT', 'filename must contain at least one visible non-path character');
-  }
-  const safeFilename = neutralizeFormulaCell(base);
-  const findings = scan.findings.map((f) => ({ kind: f.kind, severity: f.severity, rule: f.rule }));
-  return { safeFilename, flagged: scan.flagged, invisibleCount: scan.invisibleCount, findings };
-}
-
-function sanitizeIntakePayload(contentText: string, note: string): {
-  readonly sizeBytes: number;
-  readonly contentSha256: string;
-  readonly sanitizedNote: string;
-  readonly flagged: boolean;
-  readonly invisibleCount: number;
-  readonly findings: readonly IntakeSanitizeFindingSummary[];
-} {
-  const sizeBytes = Buffer.byteLength(contentText, 'utf8');
-  if (!Number.isFinite(sizeBytes) || sizeBytes > MAX_INTAKE_TEXT_BYTES) {
-    fail('INVALID_INPUT', `Intake document exceeds ${MAX_INTAKE_TEXT_BYTES} byte limit`);
-  }
-  const bodyScan = scanUntrustedText(contentText);
-  const noteScan = scanUntrustedText(note.slice(0, MAX_NOTE_CHARS));
-  const sanitizedNote = noteScan.cleanText.trim().length > 0 ? neutralizeFormulaCell(noteScan.cleanText.trim()) : '';
-  const findings = [...bodyScan.findings, ...noteScan.findings].map((f) => ({
-    kind: f.kind,
-    severity: f.severity,
-    rule: f.rule,
-  }));
-  return {
-    sizeBytes,
-    contentSha256: toHex(sha256(bodyScan.cleanText)),
-    sanitizedNote,
-    flagged: bodyScan.flagged || noteScan.flagged,
-    invisibleCount: bodyScan.invisibleCount + noteScan.invisibleCount,
-    findings,
-  };
 }
 
 function buildItemId(clientId: string, contentSha256: string, filedAt: string): string {
@@ -246,7 +189,13 @@ function buildSanitizedIntakeItem(
   meta: IntakeFilingMeta,
 ): IntakeTrayItem {
   const nameClean = sanitizeIntakeFilename(input.filename);
-  const bodyClean = sanitizeIntakePayload(input.contentText ?? '', input.note ?? '');
+  const bodyClean = sanitizeIntakePayload({
+    filename: input.filename,
+    ...(input.contentText === undefined ? {} : { contentText: input.contentText }),
+    ...(input.contentBase64 === undefined ? {} : { contentBase64: input.contentBase64 }),
+    ...(input.contentBytes === undefined ? {} : { contentBytes: input.contentBytes }),
+    ...(input.note === undefined ? {} : { note: input.note }),
+  });
   const findings = [...nameClean.findings, ...bodyClean.findings];
   return {
     itemId: buildItemId(meta.clientId, bodyClean.contentSha256, meta.nowIso),
