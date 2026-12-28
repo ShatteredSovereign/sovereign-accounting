@@ -45,10 +45,22 @@ function accountSums(store: Store, asOf: string | null, from: string | null = nu
   return sums;
 }
 
+/**
+ * Places a signed debit-positive balance into trial-balance columns.
+ * Abnormal balances (negative cash, debit-balance equity, credit-balance A/R) use the opposite
+ * column so every amount stays non-negative and total debits still equal total credits.
+ */
+export function splitTrialBalanceColumns(balanceCents: bigint): { readonly debitCents: bigint; readonly creditCents: bigint } {
+  if (balanceCents > 0n) return { debitCents: balanceCents, creditCents: 0n };
+  if (balanceCents < 0n) return { debitCents: 0n, creditCents: -balanceCents };
+  return { debitCents: 0n, creditCents: 0n };
+}
+
 function toTrialBalanceRow(a: Row, balance: bigint): TrialBalanceRow {
+  const columns = splitTrialBalanceColumns(balance);
   return {
     account: str(a.number), name: str(a.name), class: str(a.class) as AccountClass, normal: str(a.normal) as NormalSide,
-    balanceCents: balance, debitCents: balance > 0n ? balance : 0n, creditCents: balance < 0n ? -balance : 0n,
+    balanceCents: balance, debitCents: columns.debitCents, creditCents: columns.creditCents,
   };
 }
 

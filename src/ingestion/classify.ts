@@ -17,7 +17,7 @@ const ENTITY_PATTERNS: readonly (readonly [RegExp, string])[] = [
 ];
 
 const SKIP_INGEST_EXTS: ReadonlySet<string> = new Set([
-  '.mp4', '.webm', '.mov', '.avi', '.mp3', '.wav',
+  '.mp4', '.webm', '.mov', '.avi', '.mkv', '.mp3', '.wav',
 ]);
 
 const GENERIC_FOLDER_SLUG = /^(screenshots?|videos?|exports?|tmp|temp|downloads?|media|recordings?|audio)(-[a-z0-9]+)*$/;
@@ -42,6 +42,17 @@ export function extractTaxYear(logicalPath: string): number | null {
     }
   }
   return latest;
+}
+
+/** Extracts a tax year from document text, including ISO dates such as 2025-03-01. */
+export function extractTaxYearFromText(text: string): number | null {
+  const trimmed = text.trim();
+  return trimmed === '' ? null : extractTaxYear(trimmed);
+}
+
+/** Prefers a year in the path or filename, then a year found in extracted document text. */
+export function resolveDocumentTaxYear(logicalPath: string, extractedText = ''): number | null {
+  return extractTaxYear(logicalPath) ?? (extractedText === '' ? null : extractTaxYearFromText(extractedText));
 }
 
 function folderSlug(segment: string): string {

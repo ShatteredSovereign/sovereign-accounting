@@ -1,9 +1,21 @@
 /**
  * User-Chosen Storage, Read-Only Workpaper Mounts & 20-Year Streaming Whole-Folder Legacy Ingestion screen.
  */
-import { loadStorageConfig, readIngestedIndex, type IngestedDocRecord, type StorageConfig } from '../../ingestion/index.ts';
+import { loadStorageConfig, readIngestedIndex, readLastIngestionSummary, type IngestedDocRecord, type IngestionSummary, type StorageConfig } from '../../ingestion/index.ts';
 import { escapeHtml, renderBadge, renderCard } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+
+const INGESTION_PAGE_SIZE = 15;
+
+function basenameOf(logicalPath: string): string {
+  const parts = logicalPath.replace(/\\/g, '/').split('/').filter((part) => part.length > 0);
+  return parts[parts.length - 1] ?? logicalPath;
+}
+
+function formatIngestionSummary(summary: IngestionSummary): string {
+  const years = summary.yearsFound.length === 0 ? 'none' : summary.yearsFound.join(', ');
+  return `Ingested ${String(summary.newlyIngested)} docs (${String(summary.archivesExtracted)} zips, ${String(summary.deduplicatedBlobs)} deduped, skipped: ${String(summary.skippedMedia)}, years: ${years})`;
+}
 
 function renderStorageCard(storage: StorageConfig): string {
   const mountList =
@@ -32,17 +44,20 @@ function renderIngestedIndexCard(indexed: readonly IngestedDocRecord[]): string 
       bodyHtml: '<p class="sov-metric-sub">No legacy folders ingested yet.</p>',
     });
   }
-  const docRows = indexed
-    .slice(-15)
-    .reverse()
-    .map(
-      (d) =>
-        `<tr><td>${d.taxYear === null ? '—' : String(d.taxYear)}</td><td>${escapeHtml(d.clientSlug)}</td><td>${escapeHtml(d.docCategory)}</td><td><code>${escapeHtml(d.logicalPath)}</code></td></tr>`,
-    )
+  const newestFirst = [...indexed].reverse();
+  const docRows = newestFirst
+    .map((d, i) => {
+      const hidden = i >= INGESTION_PAGE_SIZE ? ' hidden' : '';
+      const year = d.taxYear === null ? '—' : String(d.taxYear);
+      return `<tr data-ingest-row="${String(i)}"${hidden}><td>${year}</td><td>${escapeHtml(d.clientSlug)}</td><td>${escapeHtml(d.docCategory)}</td><td>${escapeHtml(basenameOf(d.logicalPath))}</td><td><code>${escapeHtml(d.logicalPath)}</code></td></tr>`;
+    })
     .join('');
+  const showAll = indexed.length > INGESTION_PAGE_SIZE
+    ? `<button type="button" class="sov-btn sov-mt-sm" data-testid="btn-ingestion-show-all" data-action="ingestion-show-all">Show all (${String(indexed.length)})</button>`
+    : '';
   return renderCard({
     title: 'Rebuilt Legacy Document Index (Newest First)',
-    bodyHtml: `<div class="sov-table-wrap"><table class="sov-table" data-testid="ingestion-index-table"><thead><tr><th>Year</th><th>Client</th><th>Category</th><th>Logical Path</th></tr></thead><tbody>${docRows}</tbody></table></div>`,
+    bodyHtml: `<div class="sov-table-wrap"><table class="sov-table" data-testid="ingestion-index-table"><thead><tr><th>Year</th><th>Client</th><th>Category</th><th>Filename</th><th>Logical Path</th></tr></thead><tbody>${docRows}</tbody></table></div>${showAll}`,
   });
 }
 
@@ -50,6 +65,8 @@ function renderIngestedIndexCard(indexed: readonly IngestedDocRecord[]): string 
 export function renderIngestionScreen(session: UiWorkspaceSession): string {
   const storage = loadStorageConfig(session.dataDir);
   const indexed = readIngestedIndex(session.dataDir);
+  const lastSummary = readLastIngestionSummary(session.dataDir);
+  const summaryText = lastSummary === null ? '' : formatIngestionSummary(lastSummary);
   const ingestCard = renderCard({
     title: '20-Year Streaming Whole-Folder Legacy Ingestion',
     actionsHtml: `<span data-testid="ingestion-docs-indexed">${renderBadge(`${indexed.length} docs indexed`, 'ok')}</span>`,
@@ -59,7 +76,7 @@ export function renderIngestionScreen(session: UiWorkspaceSession): string {
       '<input id="sov-ingestion-source" data-testid="ingestion-source-input" class="sov-input sov-flex-1" placeholder="Path to legacy client archive folder"/>',
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-run-ingestion" data-action="run-ingestion">Run Whole-Folder Ingestion</button>',
       '</div>',
-      '<div id="sov-ingestion-summary" data-testid="ingestion-summary" class="sov-metric-sub sov-mt-sm" role="status"></div>',
+      `<div id="sov-ingestion-summary" data-testid="ingestion-summary" class="sov-metric-sub sov-mt-sm" role="status">${escapeHtml(summaryText)}</div>`,
     ].join(''),
   });
   return [

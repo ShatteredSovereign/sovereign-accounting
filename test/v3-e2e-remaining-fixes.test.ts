@@ -134,7 +134,8 @@ describe('v3 remaining PDF sanitizer, ingestion, and assistant UX fixes', () => 
     assert.match(backup?.reply ?? '', /^Nightly Firm Backups/);
     assert.match(backup?.reply ?? '', /• /);
     assert.equal((backup?.reply ?? '').includes('# Nightly'), false);
-    assert.ok((backup?.reply ?? '').length < 700);
+    assert.equal((backup?.reply ?? '').includes('...'), false);
+    assert.match(backup?.reply ?? '', /zero Windows DPAPI/);
 
     const workDir = tempDir();
     const dataDir = tempDir();

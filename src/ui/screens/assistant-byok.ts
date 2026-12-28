@@ -39,8 +39,9 @@ export function renderAssistantByokSection(cfg: ByokConfigView | null): string {
     : '';
   return [
     `<div class="sov-byok-status sov-mb-sm" data-testid="ai-offline-badge">${renderAssistantByokBadge(cfg)}</div>`,
-    '<details class="sov-byok-details" data-testid="ai-byok-details">',
-    '<summary>Optional: Connect Your Own AI Key</summary>',
+    '<div class="sov-byok-details" data-testid="ai-byok-details">',
+    '<button type="button" class="sov-byok-summary" data-action="toggle-byok" data-testid="btn-toggle-byok" aria-expanded="false">Optional: Connect Your Own AI Key</button>',
+    '<div class="sov-byok-panel"><div class="sov-byok-panel-inner">',
     helpParagraphs(),
     '<div class="sov-stack-sm sov-mt-sm">',
     `<label>AI company <select id="sov-drawer-byok-provider" data-testid="drawer-byok-provider" class="sov-select">${providerOptions(active)}</select></label>`,
@@ -52,6 +53,7 @@ export function renderAssistantByokSection(cfg: ByokConfigView | null): string {
     '</div>',
     '<div id="sov-drawer-byok-status" data-testid="drawer-byok-status" class="sov-metric-sub" role="status"></div>',
     '</div>',
-    '</details>',
+    '</div></div>',
+    '</div>',
   ].join('');
 }

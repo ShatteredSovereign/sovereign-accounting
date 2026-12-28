@@ -2,6 +2,8 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Assistant Help Wiki cards wrap full bullet text inside the drawer. Cash replies no longer repeat a bare dollar amount under the sentence. The chat hint stays on the input placeholder. The AI drawer and BYOK accordion ease open and closed in 180ms. Legacy Ingestion shows Filename, fills Year from the path or document text, offers **Show all (N)** past 15 rows, and reports skipped media files in the summary.
+- Trial Balance puts abnormal balances in the opposite column (overdrawn cash as a credit, debit-balance equity as a debit, credit-balance A/R as a credit) so total debits still equal total credits. Bank-feed rules now categorize payroll/wages, owner draws, loan principal payments, and equipment purchases at or above $2,500.
 - Firm Server seats can turn on offline RFC 6238 TOTP 2-step verification with a Base32 setup key, `otpauth://` URI, and 8 printed single-use recovery codes. Login then requires a 6-digit authenticator code or an unused recovery code. Recovery codes are stored only as salted SHA-256 hashes and burned on use. A Partner can locally reset a staff seat password or 2FA; the action is written to the hash-chained Firm Audit Log. No cloud account is required.
 - Intake Tray PDF drops extract text operators only, so a clean binary invoice such as `invoice-acme-1042.pdf` reports `Clean` with zero findings instead of treating stream bytes as control characters.
 - Legacy folder scans skip video and audio files (`.mp4`, `.webm`, `.mov`, `.avi`, `.mp3`, `.wav`) and skip zip archives that sit in generic dump folders. Top-level files and generic folders such as `screenshots-v2`, `videos`, `exports`, and `tmp` use the active workspace entity name as the Client column.
