@@ -12,6 +12,7 @@ import {
 } from '../../firm-server/index.ts';
 import { escapeHtml, renderBadge, renderCard } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+import { renderFirmMfaCards } from './firm-mfa.ts';
 
 function renderUpgradeCard(): string {
   return renderCard({
@@ -41,6 +42,7 @@ function renderLoginCard(session: UiWorkspaceSession, state: FirmServerState): s
       '<form id="sov-firm-login-form" data-testid="firm-login-form" class="sov-row">',
       '<input id="sov-login-user" data-testid="firm-login-user" class="sov-input" placeholder="Username"/>',
       '<input id="sov-login-pass" data-testid="firm-login-pass" class="sov-input" type="password" placeholder="Password"/>',
+      '<input id="sov-login-totp" data-testid="firm-login-totp" class="sov-input" placeholder="6-digit code or recovery code"/>',
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-firm-login" data-action="firm-login">Sign In</button>',
       '<button type="button" class="sov-btn" data-testid="btn-firm-logout" data-action="firm-logout">Sign Out</button>',
       '</form>',
@@ -90,7 +92,7 @@ export function renderFirmServerScreen(session: UiWorkspaceSession): string {
   const state = loadFirmServerState(session.dataDir);
   const body =
     state.mode === 'firm-server'
-      ? [renderLoginCard(session, state), renderSeatsCard(state), renderAuditCard(session.dataDir)].join('\n')
+      ? [renderLoginCard(session, state), renderFirmMfaCards(session), renderSeatsCard(state), renderAuditCard(session.dataDir)].join('\n')
       : renderUpgradeCard();
   return [
     '<div><h1 class="sov-h1">Firm Server &amp; Access</h1><p class="sov-metric-sub">Zero-login Personal/Solo mode or opt-in Multi-Seat Firm Server with local scrypt auth, RBAC, and segregation of duties.</p></div>',

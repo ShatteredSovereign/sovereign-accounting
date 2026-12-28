@@ -2,6 +2,7 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Firm Server seats can turn on offline RFC 6238 TOTP 2-step verification with a Base32 setup key, `otpauth://` URI, and 8 printed single-use recovery codes. Login then requires a 6-digit authenticator code or an unused recovery code. Recovery codes are stored only as salted SHA-256 hashes and burned on use. A Partner can locally reset a staff seat password or 2FA; the action is written to the hash-chained Firm Audit Log. No cloud account is required.
 - Bank CSV / OFX / QBO imports fingerprint each row (date, amount, normalized description, account, plus FITID when present) against open proposals and posted entries, skip duplicates, and show a visible skipped-duplicate warning so re-importing the same statement cannot double-count. Imports auto-categorize against the active Chart of Accounts (owner capital to equity, client payments to revenue, rent/utilities/office/software to the matching expense) and fall back to `6999` only when no rule matches. Open proposals can be recategorized inline before approval.
 - The AI Assistant drawer is on by default. Deterministic chat answers cash/bank balance, trial balance, balance sheet, pending proposals, and posted net income (noting open proposals). The drawer keeps a scrollable multi-turn history and the submit button is labeled Send.
 - Binary PNG/JPEG/GIF/WebP/PDF/XLSX/XLS/ZIP/DOCX uploads sanitize filename and extracted text only. Clean PNG and PDF files report zero sanitization findings.

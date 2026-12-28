@@ -43,6 +43,7 @@ This repository is the open-source core of a desktop-first accounting module. AI
 - Reversing entries for corrections (nothing is ever edited).
 - The `sa` command and a made-up example business to explore.
 - Zero runtime dependencies. It uses Node's built-in `node:sqlite` and `node:crypto`.
+- Optional Multi-Seat Firm Server login can turn on offline TOTP 2-step verification, print 8 single-use recovery codes, and let a Partner reset a locked staff seat locally. No cloud account is required.
 
 ## What works today (P1, first slice: intake)
 
