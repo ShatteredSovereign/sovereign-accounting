@@ -69,6 +69,7 @@ async function ingestByExtension(
   }
   if (opts.lowerName.endsWith('.pdf')) return ingestPdfBytes(rawBytes);
   const stmt = parseBankCsv(rawBytes);
+  if (stmt.realization) return emptyResult('csv', []);
   const rows = stmt.rows.map((r) => ({ date: r.date, description: r.description, amountCents: r.amountCents }));
   return fromPropose('csv', proposeBankImportRows(books, rows, { ...opts, profile: stmt.profile }));
 }

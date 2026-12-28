@@ -4,6 +4,8 @@
  * as dollars.
  */
 import { normalizeCsvHeader, type CsvRecord } from '../core/csv.ts';
+import { looksLikeOnchainHeaders } from './onchain-ledger.ts';
+import { looksLike1099BHeaders, looksLike1099DaHeaders } from './realization-feed.ts';
 
 /** Extra columns copied into a review memo for brokerage and crypto rows. */
 export interface FeedMemoSpec {
@@ -23,7 +25,8 @@ const MEMO_COLUMNS = [
   'quantity', 'qty', 'units sold', 'price', 'price usd', 'spot price usd',
   'tx hash', 'transaction hash', 'fee usd', 'usd value', 'fiat value',
   'notes', 'cost basis box 1e', 'cost basis box 1g', 'wash sale disallowed box 1g',
-  'date acquired', 'term', 'holding period',
+  'date acquired', 'term', 'holding period', 'onchain action', 'protocol or route',
+  'quote currency', 'swap principal usdc', 'dex lp fee usdc', 'paymaster gas fee usdc',
 ] as const;
 const CRYPTO_CASH_COLUMNS = [
   'net usd cash change', 'usd value', 'fiat value', 'amount', 'net amount', 'total',
@@ -38,14 +41,6 @@ function hasAny(names: readonly string[], markers: readonly string[]): boolean {
   return markers.some((m) => names.includes(m));
 }
 
-function looksLike1099BHeaders(names: readonly string[]): boolean {
-  return names.includes('sale txn id') && names.includes('date sold') && names.includes('proceeds box 1d');
-}
-
-function looksLike1099DaHeaders(names: readonly string[]): boolean {
-  return names.includes('sale txn id') && names.includes('date sold') && names.includes('net proceeds box 1f');
-}
-
 /** True when headers look like a brokerage trade, dividend, cash export, or 1099-B. */
 export function looksLikeBrokerageHeaders(names: readonly string[]): boolean {
   if (looksLike1099BHeaders(names)) return true;
@@ -55,7 +50,7 @@ export function looksLikeBrokerageHeaders(names: readonly string[]): boolean {
 
 /** True when headers look like an on-chain, crypto cash, or 1099-DA export. */
 export function looksLikeCryptoHeaders(names: readonly string[]): boolean {
-  if (looksLike1099DaHeaders(names)) return true;
+  if (looksLike1099DaHeaders(names) || looksLikeOnchainHeaders(names)) return true;
   return hasAny(names, CRYPTO_MARKERS) || (names.includes('timestamp') && (names.includes('asset') || names.includes('token')));
 }
 

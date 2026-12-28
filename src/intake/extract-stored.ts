@@ -10,6 +10,7 @@ import { resolveStoredPath } from '../core/source-docs.ts';
 import type { DateOrder } from './bank-csv/dates.ts';
 import { parseBankCsv, type BankStatement } from './bank-csv/parse.ts';
 import { looksLikeCardStatement, readCardPdfStatement } from './card-pdf.ts';
+import { realizationCashNote } from './realization-feed.ts';
 import { scanStatementRows } from './sanitize-rows.ts';
 import {
   bankRowToIntake,
@@ -118,9 +119,37 @@ function unreadRowsNote(st: BankStatement): string {
   return String(st.errorCount) + ' row(s) could not be read, so no entries were proposed from this file: ' + sample;
 }
 
+function recordRealizationExtract(job: ProposeJob, notes: string[]): StoredRead {
+  const prepared = prepareStatementRows(
+    job.ctx.books, job.rows, job.ctx.options.taxYear, job.ctx.accounts?.bank,
+  );
+  job.ctx.books.recordExtraction(
+    {
+      source: job.src.displayNo,
+      extractor: job.extractor,
+      profile: job.st.profile,
+      rowCount: job.st.rows.length,
+      proposals: null,
+      checks: identityChecks(prepared, extractionChecks(job.st, job.ctx.accounts)),
+    },
+    job.ctx.options.by,
+  );
+  return {
+    proposals: null,
+    statement: job.st,
+    notes: [...notes, ...prepared.notes, realizationCashNote(job.st.rows.length)],
+  };
+}
+
 function finishExtract(job: ProposeJob, notes: string[]): StoredRead {
   if (job.st.errorCount > 0) return { proposals: null, statement: job.st, notes: [...notes, unreadRowsNote(job.st)] };
   if (job.st.rows.length === 0) return { proposals: null, statement: job.st, notes: [...notes, 'no transaction rows found'] };
+  if (job.st.realization) {
+    if (job.ctx.accounts === null) {
+      return { proposals: null, statement: job.st, notes: [...notes, realizationCashNote(job.st.rows.length)] };
+    }
+    return recordRealizationExtract(job, notes);
+  }
   if (job.ctx.accounts === null) {
     return {
       proposals: null,

@@ -114,6 +114,7 @@ export function cardStatementAsBank(card: CardStatement): BankStatement {
     errors: card.errors,
     errorCount: card.errors.length,
     checks: runChecks(rows),
+    realization: false,
   };
 }
 
