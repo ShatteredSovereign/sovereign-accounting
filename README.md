@@ -376,6 +376,16 @@ sa export --books books.sqlite --format tax-summary-json --type tax-summary --ta
 
 `--tax-year` scopes the tax summary to journal entries dated `YYYY-01-01` through `YYYY-12-31` inclusive, so a prior-year entry cannot inflate the requested year's totals.
 
+## Forensic GL Cleanup and rounding variance
+
+Scan messy imported books without posting anything:
+
+```bash
+sa forensic scan --books books.sqlite --year 2026 --json
+```
+
+The scan reports retained-earnings rollforward breaks, abnormal-sign balances, capitalization and loan/disposal misposts, suspense, YoY spikes, PBC questions, and balanced `PROPOSED` AJEs. A person still signs and posts. Internal tie-out remains `$0.00`; external client documents may use a default `$1.00` rounding tolerance tagged `ROUNDING_VARIANCE`.
+
 ## Prior-Year Hard Lock
 
 Close a fiscal year or period cutoff from the CLI. Ordinary `book` and `opening` entries dated on or before the lock are refused; adjusting and reversing entries stay available.

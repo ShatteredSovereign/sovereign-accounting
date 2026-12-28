@@ -12,8 +12,6 @@ import { SaError } from '../core/errors.ts';
 import { buildExample } from '../example/widget-co.ts';
 import { BILLING_HELP, STAR_LINKS_HELP, SUPPORT_INFO_HELP } from './cliStarLinks.ts';
 import { CLOSE_HELP, CLOSE_OPTIONS, COMMANDS, EXCHANGE_USAGE, ROUND5_NO_BOOKS, ROUND6_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand } from './commands.ts';
-import { verifyBundleNoBooks } from './bundleCli.ts';
-import { uiNoBooksCommand } from './uiCli.ts';
 import { checklistsListNoBooks, checklistsSignoffNoBooks, organizerGenerateNoBooks, organizerStatusNoBooks } from './organizerCli.ts';
 import { ENTITY_PROFILE_HELP, entityProfileNoBooksCommand, licenseNoBooksCommand, proformaImportNoBooks, restoreBackupNoBooks, verifyBackupNoBooks } from './firmCli.ts';
 import { json, UsageError, type Ctx, type Io } from './context.ts';
@@ -256,6 +254,7 @@ Reports and checks
   statements [--type T] [--as-of DATE]   income, balance, six-col, cashflow [--cash-basis] [--format json|text]
   reconcile <file.json> [--type T]       statement reconciliation or carryforward parity check
   review-queue [--high-value CENTS]      risk-triaged proposals waiting for human review
+  forensic scan [--year YYYY]            deterministic GL cleanup findings, PBC questions, PROPOSED AJEs
   backup --out DIR | verify-backup DIR | restore DIR --out TARGET
   proforma export|import|rollforward     sovereign.proforma.v1 SALY rollforward & CSV import
   lens-compare [--as-of D] [--lenses L]  multi-book Book/Tax/Bank-Covenant comparison & M-1/M-3 bridge
@@ -383,12 +382,12 @@ const NO_BOOKS_COMMANDS: ReadonlyMap<string, NoBooksHandler> = new Map<string, N
   ['verify-backup', verifyBackupNoBooks],
   ['restore', restoreBackupNoBooks],
   ['proforma import', proformaImportNoBooks],
-  ['verify-bundle', verifyBundleNoBooks],
+  ['verify-bundle', async (args, opts, io) => (await import('./bundleCli.ts')).verifyBundleNoBooks(args, opts, io)],
   ['organizer generate', organizerGenerateNoBooks],
   ['organizer status', organizerStatusNoBooks],
   ['checklists list', checklistsListNoBooks],
   ['checklists signoff', checklistsSignoffNoBooks],
-  ['ui', uiNoBooksCommand],
+  ['ui', async (args, opts, io) => (await import('./uiCli.ts')).uiNoBooksCommand(args, opts, io)],
   ['license', licenseNoBooksCommand],
   ['entity-profile', entityProfileNoBooksCommand],
   ['ingest', ingestNoBooksCommand],

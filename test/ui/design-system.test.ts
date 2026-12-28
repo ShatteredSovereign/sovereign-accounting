@@ -51,6 +51,7 @@ describe('Standalone Public Sovereign UI Design System (./ui-kit)', () => {
     assert.equal(css.includes('--sov-bg-canvas: ' + SOVEREIGN_DARK_TOKENS.bgCanvas), true);
     assert.equal(css.includes('tabular-nums'), true);
     assert.equal(css.includes('@media print'), true);
+    assert.equal(css.includes('.sov-forensic-pre'), true);
     assert.equal(buildThemeCssVars().includes('[data-theme="dark"]'), true);
     assert.equal(SOVEREIGN_BRAND.suiteName, 'Sovereign');
     assert.equal(renderSovereignEmblemSvg(Number.NaN).includes('width="28"'), true);

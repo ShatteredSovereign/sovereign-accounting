@@ -16,6 +16,7 @@ import { renderMultiBookCard } from './multibook-card.ts';
 import { loadModuleRegistryState } from '../../modules/index.ts';
 import { renderRound6ReportsCards } from './round6-drawers.ts';
 import { renderSchedulesCard } from './schedules-card.ts';
+import { renderForensicCard } from './forensic-card.ts';
 import { noteFeatureGuideVisit } from '../feature-guide.ts';
 
 function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): string {
@@ -144,6 +145,7 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
     bsCard,
     renderLiveTrialBalanceCard(books),
     drillPanel,
+    renderForensicCard(session.contextBus.getState().taxYear),
   ];
   if (session.viewDensity === 'cpa') {
     sections.push(renderSixColTbCard(books));
