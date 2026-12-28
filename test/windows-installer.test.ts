@@ -147,5 +147,7 @@ describe('Windows Sovereign Suite installer sources', () => {
     assert.equal(/^permissions:\n {2}contents: write/m.test(workflow), false);
     assert.equal(workflow.includes('publish-prerelease:'), true);
     assert.equal(workflow.includes('contents: write'), true);
+    assert.equal(workflow.includes('GH_REPO: ${{ github.repository }}'), true);
+    assert.equal(workflow.includes('--repo "${{ github.repository }}"'), true);
   });
 });

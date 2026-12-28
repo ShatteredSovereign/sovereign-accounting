@@ -42,7 +42,7 @@ function renderIngestedIndexCard(indexed: readonly IngestedDocRecord[]): string 
     .join('');
   return renderCard({
     title: 'Rebuilt Legacy Document Index (Newest First)',
-    bodyHtml: `<div class="sov-table-wrap"><table class="sov-table"><thead><tr><th>Year</th><th>Client</th><th>Category</th><th>Logical Path</th></tr></thead><tbody>${docRows}</tbody></table></div>`,
+    bodyHtml: `<div class="sov-table-wrap"><table class="sov-table" data-testid="ingestion-index-table"><thead><tr><th>Year</th><th>Client</th><th>Category</th><th>Logical Path</th></tr></thead><tbody>${docRows}</tbody></table></div>`,
   });
 }
 
@@ -52,7 +52,7 @@ export function renderIngestionScreen(session: UiWorkspaceSession): string {
   const indexed = readIngestedIndex(session.dataDir);
   const ingestCard = renderCard({
     title: '20-Year Streaming Whole-Folder Legacy Ingestion',
-    actionsHtml: renderBadge(`${indexed.length} docs indexed`, 'ok'),
+    actionsHtml: `<span data-testid="ingestion-docs-indexed">${renderBadge(`${indexed.length} docs indexed`, 'ok')}</span>`,
     bodyHtml: [
       '<p class="sov-metric-sub">Point at an entire legacy client folder tree (including nested .zip archives). Streams files with flat RAM, SHA-256 deduplicates blobs on disk, runs newest-years-first, and checkpoints every file for idempotent resume.</p>',
       '<div class="sov-row">',

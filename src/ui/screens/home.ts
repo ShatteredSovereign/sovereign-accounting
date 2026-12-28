@@ -6,6 +6,7 @@ import { Books, buildBalanceSheet, buildIncomeStatement, formatMoney } from '../
 import { escapeHtml, renderBadge, renderBanner, renderCard, renderMetricTile } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderBuyerWorkbench } from './buyer-workbench.ts';
+import { renderFeatureGuideCard } from '../feature-guide.ts';
 
 function sumCashAssetsCents(books: Books): bigint {
   const bs = buildBalanceSheet(books.trialBalance());
@@ -82,6 +83,7 @@ export function renderHomeScreen(session: UiWorkspaceSession, books: Books): str
   const stepsHtml = renderGuidedSteps(status.openProposals, session.lastImportProposalIds.length > 0);
   return [
     `<div><h1 class="sov-h1">Home — ${escapeHtml(status.name)}</h1>${subtitle}</div>`,
+    renderFeatureGuideCard(session.dataDir, session.activeBooksPath),
     integrityBanner,
     kpis,
     attentionCard,

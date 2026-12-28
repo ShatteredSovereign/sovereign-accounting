@@ -3,16 +3,15 @@
  * Runs against the real Books SQLite ledger, intake parsers, reconciliation,
  * subledgers, checklists, and audit bundle engine (zero mocked data).
  */
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { createAuditBundle, verifyAuditBundle } from '../bundle/index.ts';
-import { Books, parseMoney, type EntryDraft } from '../core/index.ts';
+import { Books, parseMoney } from '../core/index.ts';
 import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.ts';
-import { assertPdfMagicBytes, extractPdfForIntake, parseBankCsv, parseOfxStatement } from '../intake/index.ts';
-import { cardProfileKeepsParsedSigns, detectCardSignConvention, ledgerAmountForIntakeAccount } from '../intake/card-sign.ts';
-import { importXlsxEdits } from '../xlsx/index.ts';
-import { handleBuyerApiRoute, importTrialBalanceCsv, shouldImportTrialBalance } from './api-buyer.ts';
+import { handleBuyerApiRoute } from './api-buyer.ts';
+import { handleAssistantChatRoute, handleGuideApiRoute } from './api-guide.ts';
+import { importUploadedFile } from './api-import.ts';
 import type { UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
 import { setViewDensity, type UiWorkspaceSession } from './workspace-state.ts';
@@ -20,7 +19,6 @@ import { setViewDensity, type UiWorkspaceSession } from './workspace-state.ts';
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
 const HTTP_BAD_REQUEST = 400;
-const DEFAULT_OFFSET_ACCOUNT = '6999';
 const VALID_CHECKLIST_ANSWERS: ReadonlySet<string> = new Set(['yes', 'no', 'na', 'needs-client-info']);
 
 interface ScreenRouteCtx {
@@ -46,85 +44,6 @@ function firstHumanActor(books: Books): string {
   return 'owner';
 }
 
-function ensureAccount(
-  books: Books,
-  spec: { readonly number: string; readonly name: string; readonly cls: 'A' | 'R' | 'X' },
-  by: string,
-): void {
-  if (!books.accounts().some((a) => a.number === spec.number)) {
-    books.addAccount({ number: spec.number, name: spec.name, class: spec.cls }, by);
-  }
-}
-
-function proposeStatementRows(
-  books: Books,
-  opts: { readonly bankAccount: string; readonly sourceNo: string; readonly actor: string; readonly profile?: string },
-  rows: readonly { readonly date: string; readonly description: string; readonly amountCents: bigint }[],
-): number[] {
-  ensureAccount(books, { number: opts.bankAccount, name: 'Checking / Bank', cls: 'A' }, opts.actor);
-  ensureAccount(books, { number: DEFAULT_OFFSET_ACCOUNT, name: 'Uncategorized Activity', cls: 'X' }, opts.actor);
-  const accountClass = books.accounts().find((a) => a.number === opts.bankAccount)?.class ?? 'A';
-  const profile = opts.profile ?? 'generic';
-  const convention = cardProfileKeepsParsedSigns(profile, 'auto')
-    ? 'charge-negative'
-    : detectCardSignConvention(rows.map((r) => ({ amountCents: r.amountCents, description: r.description })));
-  const ids: number[] = [];
-  for (const row of rows) {
-    if (row.amountCents === 0n) continue;
-    const ledgerCents = ledgerAmountForIntakeAccount(row.amountCents, accountClass, profile, convention);
-    const draft: EntryDraft = {
-      date: row.date,
-      memo: row.description || 'Imported bank transaction',
-      lines: [
-        { account: opts.bankAccount, amountCents: ledgerCents },
-        { account: DEFAULT_OFFSET_ACCOUNT, amountCents: -ledgerCents },
-      ],
-      cites: [{ source: opts.sourceNo }],
-    };
-    ids.push(books.propose(draft, opts.actor).id);
-  }
-  return ids;
-}
-
-async function ingestPdfBytes(rawBytes: Buffer): Promise<{ readonly format: string; readonly proposedIds: number[] }> {
-  assertPdfMagicBytes(rawBytes);
-  try {
-    await extractPdfForIntake(rawBytes);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (!msg.includes('sovereign-pdf-extract')) throw err;
-  }
-  return { format: 'pdf', proposedIds: [] };
-}
-
-async function ingestByExtension(
-  books: Books,
-  rawBytes: Buffer,
-  opts: { readonly lowerName: string; readonly bankAccount: string; readonly sourceNo: string; readonly actor: string },
-): Promise<{ readonly format: string; readonly proposedIds: number[] }> {
-  if (opts.lowerName.endsWith('.ofx') || opts.lowerName.endsWith('.qfx')) {
-    const stmt = parseOfxStatement(rawBytes.toString('utf8'));
-    const rows = stmt.transactions.map((t) => ({ date: t.date, description: t.name || t.memo, amountCents: t.amountCents }));
-    return { format: 'ofx', proposedIds: proposeStatementRows(books, { ...opts, profile: 'ofx' }, rows) };
-  }
-  if (opts.lowerName.endsWith('.xlsx')) {
-    const imported = importXlsxEdits(books, rawBytes, opts.actor);
-    return { format: 'xlsx', proposedIds: imported.createdProposals.map((p) => p.id) };
-  }
-  if (opts.lowerName.endsWith('.pdf')) return ingestPdfBytes(rawBytes);
-  const stmt = parseBankCsv(rawBytes);
-  const rows = stmt.rows.map((r) => ({ date: r.date, description: r.description, amountCents: r.amountCents }));
-  return { format: 'csv', proposedIds: proposeStatementRows(books, { ...opts, profile: stmt.profile }, rows) };
-}
-
-function stageUploadedBytes(rootDir: string, filename: string, rawBytes: Buffer): { readonly safeName: string; readonly filePath: string } {
-  const stagingDir = mkdtempSync(join(rootDir, '.sa-ui-import-'));
-  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_') || 'upload.dat';
-  const filePath = join(stagingDir, safeName);
-  writeFileSync(filePath, rawBytes);
-  return { safeName, filePath };
-}
-
 async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
   const booksPath = ctx.session.activeBooksPath;
   if (booksPath === null) { sendJson(ctx.res, HTTP_BAD_REQUEST, { error: 'No active books initialized' }); return; }
@@ -133,31 +52,33 @@ async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
   const filename = strField(parsed.data, 'filename', 'statement.csv');
   const contentBase64 = strField(parsed.data, 'contentBase64');
   const rawBytes = contentBase64 !== '' ? Buffer.from(contentBase64, 'base64') : Buffer.from(strField(parsed.data, 'content'), 'utf8');
-  const bankAccount = strField(parsed.data, 'bankAccount', '1000');
-
   const books = Books.open(booksPath);
   try {
-    const actor = firstHumanActor(books);
-    const { safeName, filePath } = stageUploadedBytes(ctx.session.rootDir, filename, rawBytes);
-    const lowerName = filename.toLowerCase();
-    const csvText = rawBytes.toString('utf8');
-    if (shouldImportTrialBalance(strField(parsed.data, 'kind', 'auto'), filename, csvText)) {
-      const imported = importTrialBalanceCsv(books, csvText, actor, booksPath);
-      sendJson(ctx.res, HTTP_CREATED, { ok: true, format: 'trial-balance', bytes: rawBytes.length, proposedCount: imported.importedCount, accountsCreated: imported.accountsCreated });
+    const ingested = await importUploadedFile(books, {
+      rootDir: ctx.session.rootDir,
+      filename,
+      rawBytes,
+      bankAccount: strField(parsed.data, 'bankAccount', '1000'),
+      kind: strField(parsed.data, 'kind', 'auto'),
+      booksPath,
+    });
+    ctx.session.lastImportBatchId = `batch-${String(Date.now())}`;
+    ctx.session.lastImportProposalIds = [...ingested.proposedIds];
+    ctx.session.lastImportNotice = ingested.warning;
+    ctx.debugLogger?.record('file_import', { filename, format: ingested.format, bytes: rawBytes.length, proposed: ingested.proposedIds.length });
+    if (ingested.trialBalance !== undefined) {
+      sendJson(ctx.res, HTTP_CREATED, { ok: true, format: 'trial-balance', bytes: rawBytes.length, proposedCount: ingested.trialBalance.importedCount, accountsCreated: ingested.trialBalance.accountsCreated });
       return;
     }
-    const ingested = lowerName.endsWith('.xlsx')
-      ? { format: 'xlsx', proposedIds: importXlsxEdits(books, rawBytes, actor).createdProposals.map((p) => p.id) }
-      : await ingestByExtension(books, rawBytes, {
-          lowerName,
-          bankAccount,
-          sourceNo: books.addSource({ path: filePath, provenance: 'client' }, actor).displayNo,
-          actor,
-        });
-    ctx.session.lastImportBatchId = `batch-${String(Date.now())}`;
-    ctx.session.lastImportProposalIds = ingested.proposedIds;
-    ctx.debugLogger?.record('file_import', { filename: safeName, format: ingested.format, bytes: rawBytes.length, proposed: ingested.proposedIds.length });
-    sendJson(ctx.res, HTTP_CREATED, { ok: true, format: ingested.format, bytes: rawBytes.length, proposedCount: ingested.proposedIds.length, proposedIds: ingested.proposedIds });
+    sendJson(ctx.res, HTTP_CREATED, {
+      ok: true,
+      format: ingested.format,
+      bytes: rawBytes.length,
+      proposedCount: ingested.proposedIds.length,
+      proposedIds: ingested.proposedIds,
+      skippedDuplicateCount: ingested.skippedDuplicateCount,
+      warning: ingested.warning,
+    });
   } finally {
     books.close();
   }
@@ -314,6 +235,8 @@ export async function handleScreenApiRoute(
   route: { readonly pathname: string; readonly searchParams: URLSearchParams; readonly debugLogger: UiDebugLogger | null },
 ): Promise<boolean> {
   if (await handleBuyerApiRoute(session, req, res, route.pathname)) return true;
+  if (await handleGuideApiRoute(session, req, res, route.pathname)) return true;
+  if (await handleAssistantChatRoute(session, req, res, route.pathname)) return true;
   const method = (req.method ?? 'GET').toUpperCase();
   const handler = SCREEN_ROUTES.get(`${method} ${route.pathname}`);
   if (handler === undefined) return false;

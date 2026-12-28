@@ -122,7 +122,7 @@ function renderDensitySelect(density: UiViewDensity): string {
 
 function renderSetupWizardHtml(): string {
   const templateOpts = listCoaTemplates()
-    .map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)} (${escapeHtml(t.tier)})</option>`)
+    .map((t) => `<option value="${escapeHtml(t.id)}"${t.id === 'sole-prop-schedule-c' ? ' selected' : ''}>${escapeHtml(t.label)} (${escapeHtml(t.tier)})</option>`)
     .join('');
   const formBody = [
     '<form id="sov-setup-form" data-testid="setup-form" class="sov-stack sov-form-narrow">',
@@ -231,6 +231,7 @@ export function renderWorkspaceShellPage(
   const topCtx = buildTopBarContextSlots(session, clients);
   const rightButtons = [
     topCtx.aiBtn,
+    '<button type="button" class="sov-btn" data-testid="btn-guide-features" data-action="guide-reopen">Guide &amp; Features</button>',
     renderDensitySelect(session.viewDensity),
     '<button type="button" class="sov-btn" data-open-drawer="sov-intake-drawer" data-testid="btn-intake-tray">Intake Tray</button>',
     '<button type="button" class="sov-btn" data-open-drawer="sov-acl-drawer" data-testid="btn-acl-drawer">Permissions</button>',

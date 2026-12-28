@@ -41,6 +41,7 @@ export interface UiWorkspaceSession {
   theme: 'dark' | 'light';
   lastImportBatchId: string | null;
   lastImportProposalIds: number[];
+  lastImportNotice: string | null;
   statementEndingCents: bigint;
   clearedEntryIds: Set<string>;
   arDocs: SubledgerDoc[];
@@ -147,6 +148,7 @@ export function createWorkspaceSession(
     theme: 'dark',
     lastImportBatchId: null,
     lastImportProposalIds: [],
+    lastImportNotice: null,
     statementEndingCents: 0n,
     clearedEntryIds: new Set<string>(),
     arDocs: [],

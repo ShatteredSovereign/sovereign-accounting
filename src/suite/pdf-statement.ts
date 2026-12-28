@@ -1,12 +1,8 @@
-/**
- * Pure-TS PDF text extractor and bank-statement table parser with integer-cent
- * running-balance reconciliation (honoring sovereign-pdf-extract + sovereign-pdf-to-xlsx).
- * Uses strictly O(n) linear scanners (FM-013), FM-009 inflation caps, FM-019 sanitization,
- * FM-023 bigint cents, FM-027 magic-byte checks, and FM-029 finite numeric limits.
- */
+/** Pure-TS PDF text extractor and bank-statement parser (FM-013, FM-019, FM-023, FM-027). */
 import { inflateSync } from 'node:zlib';
 import { fail } from '../core/errors.ts';
 import { assertPdfMagicBytes, DEFAULT_MAX_PDF_BYTES } from '../intake/pdf-extract.ts';
+import { keepPrintableExtractedText } from '../security/binary-sanitize.ts';
 import { scanUntrustedText } from '../security/sanitizer.ts';
 import { tryLoadSiblingModule } from './delegation.ts';
 import type { PdfStatementParseResult, PdfStatementRow, SuiteReviewFlag } from './types.ts';
@@ -86,8 +82,7 @@ function tryInflateStream(body: string): Buffer | null {
   try {
     return inflateSync(Buffer.from(body, 'latin1'), { maxOutputLength: MAX_DECOMPRESSED_STREAM_BYTES });
   } catch {
-    // intentional-fallback: uncompressed or non-Flate PDF stream; raw latin1 chunk is already scanned.
-    return null;
+    return null; // uncompressed or non-Flate stream
   }
 }
 
@@ -141,7 +136,7 @@ export function extractBuiltInPdfText(
   for (const chunk of inflatePdfStreams(pdfBytes)) {
     lines.push(...extractSingleTj(chunk), ...extractTjArrays(chunk));
   }
-  return lines.join('\n');
+  return keepPrintableExtractedText(lines.join('\n'));
 }
 
 /** Parses a signed currency token into exact bigint cents without floating-point math (FM-023). */
@@ -274,15 +269,9 @@ export function parsePdfBankStatement(text: string): PdfStatementParseResult {
 }
 
 /** Extracts and sanitizes a PDF buffer, delegating to sovereign-pdf-extract when installed. */
-export async function extractPdfWithSuite(
-  pdfBytes: Uint8Array,
-  maxBytes: number = DEFAULT_MAX_PDF_BYTES,
-): Promise<{
-  readonly extractorId: string;
-  readonly delegated: boolean;
-  readonly rawText: string;
-  readonly sanitizedText: string;
-  readonly flagged: boolean;
+export async function extractPdfWithSuite(pdfBytes: Uint8Array, maxBytes: number = DEFAULT_MAX_PDF_BYTES): Promise<{
+  readonly extractorId: string; readonly delegated: boolean; readonly rawText: string;
+  readonly sanitizedText: string; readonly flagged: boolean;
   readonly findings: ReturnType<typeof scanUntrustedText>['findings'];
   readonly statement: PdfStatementParseResult;
 }> {
@@ -292,15 +281,10 @@ export async function extractPdfWithSuite(
   const rawText = delegated
     ? await (sibling['extractPdfText'] as (buf: Uint8Array) => Promise<string>)(pdfBytes)
     : extractBuiltInPdfText(pdfBytes, maxBytes);
-  const scanned = scanUntrustedText(rawText);
-  const statement = parsePdfBankStatement(scanned.cleanText);
+  const scanned = scanUntrustedText(keepPrintableExtractedText(rawText));
   return {
     extractorId: delegated ? 'sovereign-pdf-extract' : 'built-in-pdf-statement',
-    delegated,
-    rawText,
-    sanitizedText: scanned.cleanText,
-    flagged: scanned.flagged,
-    findings: scanned.findings,
-    statement,
+    delegated, rawText, sanitizedText: scanned.cleanText, flagged: scanned.flagged,
+    findings: scanned.findings, statement: parsePdfBankStatement(scanned.cleanText),
   };
 }

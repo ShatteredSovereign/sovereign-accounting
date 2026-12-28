@@ -97,7 +97,7 @@ export const BUILTIN_MODULES: readonly ModuleManifest[] = [
     version: '1.0.0',
     description: 'Optional local Ollama/GPU or BYOK tool-driving chat drawer (100% deterministic without AI).',
     required: false,
-    defaultEnabled: false,
+    defaultEnabled: true,
     navRoutes: ['/settings'],
     dataTables: [],
   },
@@ -131,7 +131,7 @@ export function buildDefaultEnabledMap(): Record<ModuleId, boolean> {
     'time-billing': true,
     'tax-export': true,
     'tax-prep': true,
-    'ai-assistant': false,
+    'ai-assistant': true,
   };
 }
 

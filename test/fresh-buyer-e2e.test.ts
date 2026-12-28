@@ -169,7 +169,7 @@ describe('P1 interactive UI, entity-profile init, and tax-handoff schema', () =>
       assert.equal(imported.status, 201);
 
       const bank = await fetch(`${base}api/import`, {
-        method: 'POST', headers, body: JSON.stringify({ filename: 'bank.csv', content: 'date,description,amount\n2026-02-01,Staples,-12.00\n', bankAccount: '1000' }),
+        method: 'POST', headers, body: JSON.stringify({ filename: 'bank.csv', content: 'date,description,amount\n2026-02-01,Mystery vendor,-12.00\n', bankAccount: '1000' }),
       });
       assert.equal(bank.status, 201);
 

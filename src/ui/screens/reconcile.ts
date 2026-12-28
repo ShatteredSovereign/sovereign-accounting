@@ -4,6 +4,7 @@
 import { Books, formatMoney, reconcileStatement, type LedgerItem } from '../../core/index.ts';
 import { escapeHtml, renderBanner, renderCard, renderSplitPane } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+import { noteFeatureGuideVisit } from '../feature-guide.ts';
 
 function collectCashLedgerItems(books: Books): readonly LedgerItem[] {
   const gl = books.generalLedger();
@@ -35,6 +36,7 @@ function renderCheckList(items: readonly LedgerItem[], clearedIds: ReadonlySet<s
 
 /** Renders the live 2-Pane Bank Reconciliation screen. */
 export function renderReconcileScreen(session: UiWorkspaceSession, books: Books): string {
+  noteFeatureGuideVisit(session.dataDir, 'reconcile');
   const ledgerItems = collectCashLedgerItems(books);
   const deposits = ledgerItems.filter((i) => i.amountCents >= 0n);
   const payments = ledgerItems.filter((i) => i.amountCents < 0n);

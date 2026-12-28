@@ -5,6 +5,7 @@
 import { listModulesWithState, type ModuleManifest } from '../../modules/index.ts';
 import { escapeHtml, renderBadge, renderCard } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
+import { noteFeatureGuideVisit } from '../feature-guide.ts';
 
 function renderModuleRow(mod: ModuleManifest & { readonly enabled: boolean }): string {
   const statusBadge = mod.enabled ? renderBadge('ON', 'ok') : renderBadge('OFF', 'neutral');
@@ -22,6 +23,7 @@ function renderModuleRow(mod: ModuleManifest & { readonly enabled: boolean }): s
 
 /** Renders the Modules & Add-Ons management page. */
 export function renderModulesScreen(session: UiWorkspaceSession): string {
+  noteFeatureGuideVisit(session.dataDir, 'modules');
   const modules = listModulesWithState(session.dataDir);
   const rows = modules.map(renderModuleRow).join('');
   const tableHtml = [
