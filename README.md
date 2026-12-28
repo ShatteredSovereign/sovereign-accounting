@@ -134,6 +134,10 @@ npx sa verify
 
 `verify` prints the journal's head hash. Keep a copy of it somewhere else. Later, `npx sa verify --head <that hash>` proves the history up to that point was not rewritten.
 
+### Windows installer (Clean Alpha)
+
+A self-contained Windows setup file is built from `installer/windows/`. Double-click `Sovereign-Suite-Setup-0.2.0.exe`. It installs for the current user only. Then open Sovereign Suite from the desktop. If Windows says it protected your PC, click More info, then Run anyway. See `installer/windows/START-HERE.txt`.
+
 ### Start your own books
 
 Make a new folder inside `my-books` (where the package is installed, so `npx sa` finds it) and run these there. Every command uses `./books.sqlite` unless you pass `--books <file>`. The example below cites a bank statement saved as `statement.csv`; to follow along exactly, save this as `statement.csv` first:

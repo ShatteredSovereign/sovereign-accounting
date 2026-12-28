@@ -1,0 +1,124 @@
+name: Build Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: GitHub prerelease tag
+        required: false
+        default: installer-v0.2.0
+  push:
+    tags:
+      - 'installer-v*'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-installer:
+    name: Build Sovereign Suite Windows installer
+    runs-on: windows-latest
+    steps:
+      - name: Check out sovereign-accounting
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 24 for the build
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Check out pinned sibling modules
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $lock = Get-Content -Raw 'installer/windows/modules.lock.json' | ConvertFrom-Json
+          New-Item -ItemType Directory -Path 'modules-src' -Force | Out-Null
+          foreach ($module in $lock.modules) {
+            if ($module.name -eq 'sovereign-accounting') { continue }
+            $dest = Join-Path 'modules-src' $module.name
+            git clone --filter=blob:none "https://github.com/$($module.repo).git" $dest
+            git -C $dest checkout --force $module.fullCommit
+            $head = (git -C $dest rev-parse HEAD).Trim()
+            if ($head -ne $module.fullCommit) {
+              throw "Checkout mismatch for $($module.name): $head"
+            }
+          }
+
+      - name: Build, pack, and stage modules plus Node runtime
+        shell: pwsh
+        run: ./installer/windows/build-stage.ps1
+
+      - name: Ensure Inno Setup 6 is available
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+
+      - name: Compile Sovereign-Suite-Setup-0.2.0.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist-installer -Force | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\windows\sovereign-suite.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit $LASTEXITCODE" }
+          if (-not (Test-Path 'dist-installer\Sovereign-Suite-Setup-0.2.0.exe')) {
+            throw 'Installer exe was not produced'
+          }
+
+      - name: Write SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $exe = 'dist-installer\Sovereign-Suite-Setup-0.2.0.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $exe).Hash.ToLowerInvariant()
+          "$hash  Sovereign-Suite-Setup-0.2.0.exe" | Set-Content -Path dist-installer\SHA256SUMS.txt -Encoding ascii
+          Get-Content dist-installer\SHA256SUMS.txt
+
+      - name: Windows smoke test
+        shell: pwsh
+        run: ./installer/windows/smoke-test.ps1
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Sovereign-Suite-Setup-0.2.0
+          path: |
+            dist-installer/Sovereign-Suite-Setup-0.2.0.exe
+            dist-installer/SHA256SUMS.txt
+
+  publish-prerelease:
+    name: Publish Sovereign Suite Windows prerelease
+    needs: build-windows-installer
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download installer artifacts
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: Sovereign-Suite-Setup-0.2.0
+          path: dist-installer
+
+      - name: Publish GitHub prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ '${{ github.ref_type }}' = 'tag' ]; then
+            tag='${{ github.ref_name }}'
+          elif [ -n '${{ github.event.inputs.release_tag }}' ]; then
+            tag='${{ github.event.inputs.release_tag }}'
+          else
+            tag='installer-v0.2.0'
+          fi
+          exe='dist-installer/Sovereign-Suite-Setup-0.2.0.exe'
+          sums='dist-installer/SHA256SUMS.txt'
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$exe" "$sums" --clobber
+          else
+            gh release create "$tag" "$exe" "$sums" --prerelease --title "$tag" --notes "Sovereign Suite Clean Alpha Windows installer ($tag)."
+          fi
