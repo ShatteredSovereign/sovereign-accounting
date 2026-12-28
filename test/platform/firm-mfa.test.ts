@@ -26,7 +26,7 @@ const RFC_SECRET_ASCII = '12345678901234567890';
 const RFC_SECRET_BASE32 = encodeBase32(Buffer.from(RFC_SECRET_ASCII, 'ascii'));
 
 function makeTempDir(): string {
-  return mkdtempSync(join(tmpdir(), 'sov-mfa-'));
+  return mkdtempSync(join(tmpdir(), 'sov-totp-'));
 }
 
 function enrollSeat(dir: string, seatId: string): { secret: string; codes: readonly string[] } {

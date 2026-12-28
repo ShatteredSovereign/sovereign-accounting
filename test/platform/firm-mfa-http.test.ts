@@ -34,8 +34,8 @@ async function apiReq(
 
 describe('Firm Server offline TOTP HTTP and /firm UI', () => {
   it('enrolls TOTP over HTTP, requires a second factor, and records Partner reset on the audit log', async () => {
-    const workDir = makeTempDir('sov-mfa-http-work-');
-    const dataDir = makeTempDir('sov-mfa-http-data-');
+    const workDir = makeTempDir('sov-totp-http-work-');
+    const dataDir = makeTempDir('sov-totp-http-data-');
     const srv = await startSaUiServer({ dir: workDir, dataDir, port: 0 });
     try {
       const upg = await apiReq(srv.url, srv.csrfToken, 'POST', '/api/firm-server/upgrade', {

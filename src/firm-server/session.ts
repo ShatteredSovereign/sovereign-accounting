@@ -46,25 +46,25 @@ export function loginFirmSeat(
   const seat = state.seats.find((s) => s.username === username.trim().toLowerCase());
   if (!passwordOk(seat, password)) fail('NOT_ALLOWED', 'Invalid username or password');
   const now = Date.now();
-  const mfa = applyLoginSecondFactor(seat, factor, Math.floor(now / MS_PER_SEC));
-  if (!mfa.ok) fail('NOT_ALLOWED', mfa.reason);
+  const secondFactor = applyLoginSecondFactor(seat, factor, Math.floor(now / MS_PER_SEC));
+  if (!secondFactor.ok) fail('NOT_ALLOWED', secondFactor.reason);
   const issued = generateSessionToken();
   const expiresAt = new Date(now + SESSION_TTL_MS).toISOString();
-  const rec = buildSessionRecord(mfa.seat, issued.tokenHash, new Date(now).toISOString());
+  const rec = buildSessionRecord(secondFactor.seat, issued.tokenHash, new Date(now).toISOString());
   const liveSessions = state.sessions.filter((s) => Date.parse(s.expiresAt) > now);
   saveFirmServerState(dataDir, {
     ...state,
-    seats: replaceSeat(state.seats, mfa.seat),
+    seats: replaceSeat(state.seats, secondFactor.seat),
     sessions: [...liveSessions, rec],
   });
   appendFirmAudit(dataDir, {
-    actorSeatId: mfa.seat.seatId,
-    actorUsername: mfa.seat.username,
+    actorSeatId: secondFactor.seat.seatId,
+    actorUsername: secondFactor.seat.username,
     action: 'auth.login',
     targetType: 'seat',
-    targetId: mfa.seat.seatId,
+    targetId: secondFactor.seat.seatId,
   });
-  return { token: issued.token, seat: toPublicSeat(mfa.seat), expiresAt };
+  return { token: issued.token, seat: toPublicSeat(secondFactor.seat), expiresAt };
 }
 
 /** Verifies a raw session token and returns the active seat, or null if invalid/expired. */
