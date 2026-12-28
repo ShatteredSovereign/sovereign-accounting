@@ -5,6 +5,7 @@
  */
 
 import { JS_PART_BUYER } from './client-app-buyer.ts';
+import { JS_PART_MFA } from './client-app-mfa.ts';
 
 export const JS_PART_PLATFORM = [
   "  function valById(id) { var el = document.getElementById(id); return el ? (el.value || '') : ''; }",
@@ -46,7 +47,7 @@ export const JS_PART_PLATFORM = [
   "        else setTextById('sov-firm-server-status', r.data.error || 'Upgrade failed');",
   "      });",
   "    } else if (act === 'firm-login') {",
-  "      postJson('/api/firm-server/login', { username: valById('sov-login-user'), password: valById('sov-login-pass') }).then(function (r) {",
+  "      postJson('/api/firm-server/login', { username: valById('sov-login-user'), password: valById('sov-login-pass'), totpCode: valById('sov-login-totp'), recoveryCode: valById('sov-login-totp') }).then(function (r) {",
   "        if (r.ok) window.location.reload();",
   "        else setTextById('sov-firm-server-status', r.data.error || 'Login failed');",
   "      });",
@@ -207,4 +208,4 @@ export const JS_PART_PLATFORM = [
   "      if (sendBtn) sendBtn.click();",
   "    }",
   "  });",
-].join('\n') + '\n' + JS_PART_BUYER;
+].join('\n') + '\n' + JS_PART_BUYER + '\n' + JS_PART_MFA;

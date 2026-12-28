@@ -2,6 +2,7 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- Firm Server seats can turn on offline RFC 6238 TOTP 2-step verification with a Base32 setup key, `otpauth://` URI, and 8 printed single-use recovery codes. Login then requires a 6-digit authenticator code or an unused recovery code. Recovery codes are stored only as salted SHA-256 hashes and burned on use. A Partner can locally reset a staff seat password or 2FA; the action is written to the hash-chained Firm Audit Log. No cloud account is required.
 - Intake Tray PDF drops extract text operators only, so a clean binary invoice such as `invoice-acme-1042.pdf` reports `Clean` with zero findings instead of treating stream bytes as control characters.
 - Legacy folder scans skip video and audio files (`.mp4`, `.webm`, `.mov`, `.avi`, `.mp3`, `.wav`) and skip zip archives that sit in generic dump folders. Top-level files and generic folders such as `screenshots-v2`, `videos`, `exports`, and `tmp` use the active workspace entity name as the Client column.
 - The Assistant drawer clears the chat box on Send, answers how-to questions with the article title, a short summary, and up to three bullet steps plus **Open full article**, and shows the BYOK explainer at 14px in primary ink.

@@ -25,6 +25,7 @@ import {
 import {
   renderArapScreen,
   renderAiChatDrawerHtml,
+  renderFirmMfaCards,
   renderFirmScreen,
   renderFirmServerScreen,
   renderHelpWikiScreen,
@@ -163,7 +164,7 @@ function renderScreenForRoute(session: UiWorkspaceSession, route: UiRouteId, boo
     case 'reports':
       return renderReportsScreen(session, books);
     case 'firm':
-      return renderFirmScreen(session, books);
+      return [renderFirmScreen(session, books), renderFirmMfaCards(session)].join('\n');
     case 'settings':
       return renderSettingsScreen(session);
     default:

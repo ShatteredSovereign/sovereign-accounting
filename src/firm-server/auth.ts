@@ -1,6 +1,7 @@
 /**
  * Local password hashing (scrypt with per-user random salt) and SHA-256 hashed session tokens.
  * Zero plaintext passwords or raw session tokens are ever persisted to disk.
+ * When a seat has offline TOTP enabled, login also requires a 6-digit authenticator code or a recovery code.
  */
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { fail } from '../core/errors.ts';
