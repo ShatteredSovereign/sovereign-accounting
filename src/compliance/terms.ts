@@ -9,7 +9,7 @@ import { fail } from '../core/errors.ts';
 import { ensureSafeDir, readJsonFileOrNull, writeJsonAtomic } from '../modules/fs-atomic.ts';
 
 /** Terms of Use version identifier — decoupled from package.json APP_VERSION. */
-export const TERMS_VERSION = '2026-12-25.1';
+export const TERMS_VERSION = '2026-12-28.1';
 
 /** Legal entity publishing the software and Terms of Use. */
 export const TERMS_ENTITY = 'Infinite Systems LLC';
@@ -19,10 +19,14 @@ export const BUNDLED_TERMS_TEXT = [
   'SOVEREIGN ACCOUNTING — TERMS OF USE & DISCLAIMER (INFINITE SYSTEMS LLC)',
   `Terms Version: ${TERMS_VERSION}`,
   '',
-  '1. AS-IS MIT LICENSE & ZERO LIABILITY CAP ($0):',
-  'This software is provided by Infinite Systems LLC strictly "AS IS", without warranty of any kind,',
-  'express or implied. To the maximum extent permitted by law, Infinite Systems LLC total aggregate',
-  'liability for any claim arising out of or relating to this software is capped at $0 USD.',
+  '1. INFINITE SYSTEMS SOURCE-AVAILABLE LICENSE 1.0 & ZERO LIABILITY CAP ($0):',
+  'This software is licensed under the Infinite Systems Source-Available License 1.0. You may view,',
+  'download, clone, and audit the source for security review, verification of formulas and accounting',
+  'or tax math, and personal non-commercial evaluation. Production, commercial, business, or',
+  'client-facing use requires a Commercial License from Infinite Systems LLC',
+  '(https://infinitesystems.org). The software is provided strictly "AS IS", without warranty of any',
+  'kind, express or implied. To the maximum extent permitted by law, Infinite Systems LLC total',
+  'aggregate liability for any claim arising out of or relating to this software is capped at $0 USD.',
   '',
   '2. NOT TAX, ACCOUNTING, OR LEGAL ADVICE:',
   'Sovereign Accounting is a local deterministic bookkeeping and workpaper tool. It does not provide',

@@ -60,6 +60,7 @@ const ROUTE_MAP = new Map<string, UiRouteId>([
   ['/', 'home'],
   ['/transactions', 'transactions'],
   ['/reconcile', 'reconcile'],
+  ['/period-close', 'period-close'],
   ['/arap', 'arap'],
   ['/reports', 'reports'],
   ['/firm', 'firm'],
@@ -129,6 +130,13 @@ async function dispatchApiRoute(
   }
 }
 
+function periodThroughParam(routeId: UiRouteId, url: URL): { readonly periodThrough?: string } {
+  if (routeId !== 'period-close') return {};
+  const through = url.searchParams.get('through');
+  if (through === null || through === '') return {};
+  return { periodThrough: through };
+}
+
 async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: RequestContext): Promise<void> {
   const port = ctx.getPort();
   if (!enforceRequestSecurity(req, res, port, ctx.csrfToken)) return;
@@ -145,6 +153,7 @@ async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: R
     const html = renderWorkspaceShellPage(ctx.session, routeId, ctx.csrfToken, {
       debugEnabled: ctx.debugLogger !== null,
       popout: parsePopoutParams(url.searchParams),
+      ...periodThroughParam(routeId, url),
     });
     ctx.debugLogger?.record('nav', { route: pathname, routeId });
     sendText(res, HTTP_OK, 'text/html; charset=utf-8', html);

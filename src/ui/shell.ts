@@ -39,6 +39,7 @@ import {
   renderPracticeScreen,
   renderGlobalIntakeTrayDrawer,
   renderOwnerAclDrawer,
+  renderPeriodCloseScreen,
   renderPopoutBanner,
   renderTermsModalHtml,
   renderReconcileScreen,
@@ -50,7 +51,7 @@ import { listWorkspaceClients, type UiViewDensity, type UiWorkspaceSession } fro
 
 
 /** Supported UI workspace routes. */
-export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'hub' | 'license' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
+export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'period-close' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'hub' | 'license' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
 
 function buildNavItems(
   active: UiRouteId,
@@ -70,6 +71,7 @@ function buildNavItems(
       group: 'Workspace',
     },
     { id: 'reconcile', label: 'Reconcile', href: '/reconcile', active: active === 'reconcile', group: 'Workspace' },
+    { id: 'period-close', label: 'Period Close', href: '/period-close', active: active === 'period-close', group: 'Workspace' },
   ];
   if (tier !== 'personal' || density === 'cpa') {
     items.push({ id: 'arap', label: 'Invoices & Bills', href: '/arap', active: active === 'arap', group: 'Workspace' });
@@ -153,12 +155,19 @@ function renderSetupWizardHtml(): string {
   });
 }
 
-function renderScreenForRoute(session: UiWorkspaceSession, route: UiRouteId, books: Books): string {
+function renderScreenForRoute(
+  session: UiWorkspaceSession,
+  route: UiRouteId,
+  books: Books,
+  periodThrough?: string,
+): string {
   switch (route) {
     case 'transactions':
       return renderTransactionsScreen(session, books);
     case 'reconcile':
       return renderReconcileScreen(session, books);
+    case 'period-close':
+      return renderPeriodCloseScreen(session, books, periodThrough);
     case 'arap':
       return renderArapScreen(session);
     case 'reports':
@@ -188,7 +197,11 @@ function renderSystemRouteHtml(session: UiWorkspaceSession, route: UiRouteId): s
   return renderer === undefined ? null : renderer(session);
 }
 
-function renderDefaultMainHtml(session: UiWorkspaceSession, route: UiRouteId): { readonly mainHtml: string; readonly openProposals: number } {
+function renderDefaultMainHtml(
+  session: UiWorkspaceSession,
+  route: UiRouteId,
+  periodThrough?: string,
+): { readonly mainHtml: string; readonly openProposals: number } {
   const sysHtml = renderSystemRouteHtml(session, route);
   if (sysHtml !== null) return { mainHtml: sysHtml, openProposals: 0 };
   if (route === 'setup' || session.activeBooksPath === null) {
@@ -197,7 +210,7 @@ function renderDefaultMainHtml(session: UiWorkspaceSession, route: UiRouteId): {
   const books = Books.open(session.activeBooksPath);
   try {
     return {
-      mainHtml: renderScreenForRoute(session, route, books),
+      mainHtml: renderScreenForRoute(session, route, books, periodThrough),
       openProposals: books.status().openProposals,
     };
   } finally {
@@ -222,12 +235,12 @@ export function renderWorkspaceShellPage(
   session: UiWorkspaceSession,
   route: UiRouteId,
   csrfToken: string,
-  options: { readonly customMainHtml?: string; readonly debugEnabled?: boolean; readonly popout?: PopoutRouteParams } = {},
+  options: { readonly customMainHtml?: string; readonly debugEnabled?: boolean; readonly popout?: PopoutRouteParams; readonly periodThrough?: string } = {},
 ): string {
   const clients = listWorkspaceClients(session.rootDir);
   const rendered =
     options.customMainHtml === undefined
-      ? renderDefaultMainHtml(session, route)
+      ? renderDefaultMainHtml(session, route, options.periodThrough)
       : { mainHtml: options.customMainHtml, openProposals: 0 };
   const topCtx = buildTopBarContextSlots(session, clients);
   const rightButtons = [
