@@ -67,7 +67,7 @@ export const JS_PART_PLATFORM = [
   "      postJson('/api/ingestion/run', { sourceDir: valById('sov-ingestion-source') }).then(function (r) {",
   "        if (r.ok && r.data.summary) {",
   "          var s = r.data.summary;",
-  "          setTextById('sov-ingestion-summary', 'Ingested ' + s.newlyIngested + ' docs (' + s.archivesExtracted + ' zips, ' + s.deduplicatedBlobs + ' deduped, skipped: ' + (s.skippedMedia || 0) + ', years: ' + (s.yearsFound || []).join(', ') + ')');",
+  "          setTextById('sov-ingestion-summary', 'Scan complete (' + s.newlyIngested + ' new on last scan, ' + (s.skippedMedia || 0) + ' skipped). Refreshing index…');",
   "          window.location.reload();",
   "        } else setTextById('sov-ingestion-summary', r.data.error || 'Ingestion failed');",
   "      });",

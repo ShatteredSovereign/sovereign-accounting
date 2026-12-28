@@ -254,9 +254,11 @@ export function renderWorkspaceShellPage(
       rightSlotHtml: rightButtons,
     }),
     leftNavHtml: options.popout?.popout === true ? '' : renderLeftNav(buildNavItems(route, session.activeTier, session.viewDensity, rendered.openProposals)),
+    sidebarFooterHtml: options.popout?.popout === true ? '' : `<div class="sov-sidebar-footer">${renderAppSupportInfoPanel('n/a')}</div>`,
     mainHtml: `${renderTermsModalHtml(session)}${options.popout ? renderPopoutBanner(options.popout) : ''}${rendered.mainHtml}`,
-    drawerHtml: `${renderAppSupportInfoPanel('n/a')}${renderEnhancedCommandPaletteDrawer()}${renderGlobalIntakeTrayDrawer(session)}${renderOwnerAclDrawer(session)}${renderAiChatDrawerHtml(session)}${renderTutorialOverlayHtml()}`,
+    drawerHtml: `${renderEnhancedCommandPaletteDrawer()}${renderGlobalIntakeTrayDrawer(session)}${renderOwnerAclDrawer(session)}${renderAiChatDrawerHtml(session)}${renderTutorialOverlayHtml()}`,
     shortcutBarHtml: session.viewDensity === 'cpa' ? renderShortcutBar(SOVEREIGN_SHORTCUTS) : '',
+    disclaimerBarHtml: '<footer class="sov-disclaimer-bar" data-testid="app-disclaimer">Local-only workspace · zero background telemetry · perpetual offline use</footer>',
   });
   return options.debugEnabled === true ? doc.replace('</head>', '<meta name="sov-debug" content="1"/></head>') : doc;
 }
