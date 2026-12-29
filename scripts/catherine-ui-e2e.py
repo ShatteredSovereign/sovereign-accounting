@@ -297,9 +297,26 @@ def scroll_into_view(ctrl):
         sp = ctrl.GetScrollItemPattern()
         if sp:
             sp.ScrollIntoView()
-            time.sleep(0.15)
+            time.sleep(0.2)
     except Exception:
         pass
+    for _ in range(10):
+        try:
+            r = ctrl.BoundingRectangle
+            if r.width() <= 0 or r.height() <= 0:
+                return
+            cy = (r.top + r.bottom) // 2
+            if 100 <= cy <= 685:
+                return
+            # Wheel-scroll inside the module workspace pane
+            auto.MoveTo(620, 420)
+            if cy > 685:
+                auto.WheelDown(4)
+            else:
+                auto.WheelUp(4)
+            time.sleep(0.25)
+        except Exception:
+            return
 
 
 def is_visible_in_desktop(ctrl) -> bool:
