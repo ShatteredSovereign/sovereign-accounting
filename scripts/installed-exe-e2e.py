@@ -3,12 +3,13 @@
 Real installed Sovereign Suite v0.2.5 Windows desktop (.exe) full-coverage click-through E2E.
 - Verifies dark navy native Windows title bar via pixel sampling + screenshots
 - Walks fresh onboarding, license rejection, evaluation mode, partner 2FA TOTP, Assistant & BYOK
-- Performs REAL Windows Explorer OLE drag-and-drop for all 10 supported file types + .exe rejection
+- Performs REAL Windows Explorer OLE drag-and-drop (side-by-side non-overlapping windows) for all 10 supported file types + .exe rejection
 - Also verifies path-based ingestion
-- Opens and walks every screen/tab/primary button inside ALL 11 module workspaces
+- Opens and walks every screen/tab/primary button inside ALL 11 module workspaces with module-specific content assertions
 - Records 4 workflow videos and screenshots of every module + shell screen
 """
 import ctypes
+from ctypes import wintypes
 import json
 import os
 import re
@@ -21,9 +22,29 @@ from PIL import ImageGrab
 import uiautomation as auto
 
 user32 = ctypes.windll.user32
+user32.SetWindowPos.argtypes = [
+    wintypes.HWND, wintypes.HWND,
+    ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+    wintypes.UINT,
+]
+user32.SetWindowPos.restype = wintypes.BOOL
+user32.MoveWindow.argtypes = [
+    wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.BOOL
+]
+user32.MoveWindow.restype = wintypes.BOOL
+user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.ShowWindow.restype = wintypes.BOOL
+user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+user32.SetForegroundWindow.restype = wintypes.BOOL
+user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+user32.GetSystemMetrics.restype = ctypes.c_int
+
+SW_RESTORE = 9
+SW_MAXIMIZE = 3
 SWP_SHOWWINDOW = 0x0040
-HWND_TOPMOST = -1
-HWND_NOTOPMOST = -2
+HWND_TOP = wintypes.HWND(0)
+HWND_TOPMOST = wintypes.HWND(-1)
+HWND_NOTOPMOST = wintypes.HWND(-2)
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
 
@@ -81,6 +102,19 @@ def shot(name: str):
     p = SHOTS_DIR / name
     ImageGrab.grab().save(p)
     summary["screenshots"].append(name)
+
+def kill_stray_browsers():
+    for proc_name in ("msedge.exe", "chrome.exe"):
+        subprocess.run(["taskkill", "/F", "/IM", proc_name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def ensure_app_foreground(win):
+    kill_stray_browsers()
+    try:
+        hwnd = wintypes.HWND(win.NativeWindowHandle)
+        user32.SetForegroundWindow(hwnd)
+        win.SetActive()
+    except Exception:
+        pass
 
 class Recorder:
     def __init__(self, filename: str):
@@ -177,6 +211,10 @@ def find_all_controls(root, control_types, max_depth=18):
     walk(root, 0)
     return hits
 
+def get_shell_doc(win):
+    docs = find_all_controls(win, {"DocumentControl"}, max_depth=8)
+    return docs[0] if docs else win
+
 def click_btn(root, label, exact=False, timeout=10):
     ctrl = find_control(
         root,
@@ -198,19 +236,6 @@ def set_edit_value(edit_ctrl, text):
     except Exception:
         auto.SendKeys("{Ctrl}a{Del}")
         auto.SendKeys(text, waitTime=0.02)
-
-def find_edit_near_label(root, label_sub, timeout=8):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        edits = find_all_controls(root, {"EditControl"})
-        for e in edits:
-            nm = (e.Name or "").lower()
-            if label_sub.lower() in nm:
-                return e
-        if edits:
-            return edits[0]
-        time.sleep(0.25)
-    raise RuntimeError(f"Edit control not found near: {label_sub}")
 
 def sample_titlebar_rgb(win):
     rect = win.BoundingRectangle
@@ -234,27 +259,28 @@ def sample_titlebar_rgb(win):
 
 def real_os_drag_drop(sx: int, sy: int, tx: int, ty: int):
     user32.SetCursorPos(sx, sy)
-    time.sleep(0.12)
+    time.sleep(0.15)
     user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
-    time.sleep(0.18)
-    steps = 16
+    time.sleep(0.22)
+    steps = 18
     for i in range(1, steps + 1):
         nx = int(sx + (tx - sx) * (i / steps))
         ny = int(sy + (ty - sy) * (i / steps))
         user32.SetCursorPos(nx, ny)
-        time.sleep(0.028)
-    time.sleep(0.18)
+        time.sleep(0.025)
+    time.sleep(0.22)
     user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
-    time.sleep(0.45)
+    time.sleep(0.5)
 
 def find_dropzone_center(win):
-    dz = find_control(win, name_sub="PDF, CSV, XLSX", timeout=6)
+    shell_doc = get_shell_doc(win)
+    dz = find_control(shell_doc, name_sub="PDF, CSV, XLSX", timeout=5)
     if dz is not None:
         r = dz.BoundingRectangle
         if r.width() > 40 and r.height() > 20:
             return ((r.left + r.right) // 2, (r.top + r.bottom) // 2)
     wr = win.BoundingRectangle
-    return (wr.left + int(wr.width() * 0.56), wr.top + 255)
+    return (wr.left + int(wr.width() * 0.65), wr.top + 225)
 
 def find_explorer_window(timeout=12):
     deadline = time.time() + timeout
@@ -278,6 +304,21 @@ def find_module_iframe_doc(win, timeout=14):
         time.sleep(0.4)
     return None
 
+# Expected domain keywords per module so we NEVER pass on a stale/wrong iframe
+MODULE_KEYWORDS = {
+    "sovereign-accounting": ("ledger", "transactions", "reconcile", "books", "journal", "accounting"),
+    "sovereign-tax-prep": ("1040", "tax prep", "filing status", "schedule", "tax return", "government form"),
+    "sovereign-workpapers": ("workpaper", "binder", "trial balance", "engagement", "tick"),
+    "sovereign-fixed-assets": ("fixed asset", "macrs", "depreciation", "section 179", "asset"),
+    "sovereign-payroll": ("payroll", "employee", "pay run", "w-2", "withholding", "paycheck"),
+    "sovereign-sales-tax": ("sales tax", "nexus", "jurisdiction", "parish", "exemption", "return"),
+    "sovereign-time-billing": ("time", "billing", "invoice", "retainer", "client", "wip"),
+    "sovereign-eforms": ("eform", "1099", "w-2", "iris", "fire", "filing"),
+    "sovereign-tax-research": ("tax research", "authority", "irc", "citation", "memo", "rulings"),
+    "sovereign-tax-export": ("tax export", "txf", "ultratax", "cch", "mapping", "export"),
+    "sovereign-rag": ("rag", "search", "index", "document", "corpus", "chunk", "query"),
+}
+
 SKIP_BUTTON_WORDS = (
     "shut down", "clear activation", "remove key", "print", "open calibrated copy",
     "replay tutorial", "download", "send to support", "copy support info",
@@ -285,6 +326,9 @@ SKIP_BUTTON_WORDS = (
     "paper-light", "toggle obsidian", "activate offline", "activate license",
     "choose files", "ingest from path", "open module workspace", "check for updates",
     "bug report", "feature request", "assistant & byok",
+    "license & checkout", "checkout", "pricing", "upgrade", "github", "infinitesystems",
+    "support", "terms of use", "privacy", "sibling ui hub", "open in browser", "external",
+    "documentation", "website", "buy ", "purchase",
 )
 
 def should_click_in_module(label: str) -> bool:
@@ -327,36 +371,55 @@ def dismiss_module_overlays(iframe_doc):
 
 def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, special_tax_prep: bool = False):
     print(f"\n--- Walking module: {mod_name} ({mod_id}) ---", flush=True)
-    btn = find_control(win, control_type="ButtonControl", name_sub=mod_name, timeout=8)
+    ensure_app_foreground(win)
+    shell_doc = get_shell_doc(win)
+
+    btn = find_control(shell_doc, control_type="ButtonControl", exact_name=mod_name, timeout=8) or \
+          find_control(shell_doc, control_type="ButtonControl", name_sub=mod_name, timeout=4)
     if btn is None:
         check(f"mod_{mod_id}_open", False, f"Sidebar button not found: {mod_name}")
         return
     btn.Click(simulateMove=True)
-    time.sleep(0.4)
+    time.sleep(0.5)
 
-    open_btn = find_control(win, control_type="ButtonControl", name_sub="Open module workspace", timeout=6)
+    open_btn = find_control(shell_doc, control_type="ButtonControl", name_sub="Open module workspace", timeout=6)
     if open_btn is not None:
         open_btn.Click(simulateMove=True)
-        time.sleep(1.5)
+        time.sleep(1.8)
 
-    iframe_doc = find_module_iframe_doc(win, timeout=14)
+    # Wait for module iframe and verify it contains target module keywords
+    keywords = MODULE_KEYWORDS.get(mod_id, (mod_name.lower(),))
+    iframe_doc = None
+    initial_text = ""
+    matched_kw = None
+    deadline = time.time() + 18
+    while time.time() < deadline:
+        ensure_app_foreground(win)
+        iframe_doc = find_module_iframe_doc(win, timeout=3)
+        if iframe_doc is not None:
+            dismiss_module_overlays(iframe_doc)
+            initial_text = collect_all_text(iframe_doc, max_depth=14)
+            low = initial_text.lower()
+            for kw in keywords:
+                if kw in low:
+                    matched_kw = kw
+                    break
+            if matched_kw and len(initial_text.strip()) >= 25:
+                break
+        time.sleep(0.6)
+
     if iframe_doc is None:
         shot(f"{shot_prefix}-missing.png")
         check(f"mod_{mod_id}_iframe", False, "Module iframe DocumentControl did not load")
         return
 
-    time.sleep(1.2)
-    dismiss_module_overlays(iframe_doc)
-    time.sleep(0.6)
-
-    initial_text = collect_all_text(iframe_doc, max_depth=14)
     blocked = ("refused to connect" in initial_text.lower()) or ("blocked" in initial_text.lower() and len(initial_text) < 200)
     non_empty = len(initial_text.strip()) >= 25
     shot(f"{shot_prefix}.png")
     check(
         f"mod_{mod_id}_loaded",
-        non_empty and not blocked,
-        f"Loaded {mod_name} workspace ({len(initial_text)} chars)",
+        non_empty and not blocked and (matched_kw is not None),
+        f"Loaded {mod_name} workspace ({len(initial_text)} chars, matched='{matched_kw}')",
     )
 
     clicked_labels = []
@@ -367,6 +430,7 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
             try:
                 gov_btn.Click(simulateMove=True)
                 time.sleep(1.0)
+                ensure_app_foreground(win)
                 clicked_labels.append((gov_btn.Name or "Government Form").strip())
                 gov_text = collect_all_text(iframe_doc, max_depth=14)
                 shot(f"{shot_prefix}-1040.png")
@@ -379,13 +443,14 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
             try:
                 ws_btn.Click(simulateMove=True)
                 time.sleep(0.8)
+                ensure_app_foreground(win)
                 clicked_labels.append((ws_btn.Name or "Worksheets").strip())
                 shot(f"{shot_prefix}-worksheets.png")
             except Exception:
                 pass
 
-    # Enumerate all visible navigation tabs, links, and primary buttons inside the iframe
-    candidates = find_all_controls(iframe_doc, {"TabItemControl", "HyperlinkControl", "ButtonControl"}, max_depth=14)
+    # Enumerate visible navigation tabs and primary buttons inside the iframe (skip HyperlinkControl to avoid external browser launches)
+    candidates = find_all_controls(iframe_doc, {"TabItemControl", "ButtonControl"}, max_depth=14)
     seen = set(l.lower() for l in clicked_labels)
     ordered_labels = []
     for c in candidates:
@@ -415,6 +480,7 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
                 continue
             ctrl.Click(simulateMove=True)
             time.sleep(0.45)
+            ensure_app_foreground(win)
             txt = collect_all_text(iframe_doc, max_depth=12)
             if len(txt.strip()) >= 20 and "refused to connect" not in txt.lower():
                 screens_ok += 1
@@ -425,13 +491,14 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
     shot(f"{shot_prefix}-after-walk.png")
     summary["moduleCoverage"][mod_id] = {
         "name": mod_name,
-        "loaded": non_empty and not blocked,
+        "loaded": non_empty and not blocked and (matched_kw is not None),
+        "matchedKeyword": matched_kw,
         "textChars": len(initial_text),
         "controlsClicked": clicked_labels,
         "screensVerified": max(1, screens_ok),
         "screenshot": f"{shot_prefix}.png",
     }
-    print(f"[COVERAGE] {mod_id}: {len(clicked_labels)} controls walked -> {clicked_labels}", flush=True)
+    print(f"[COVERAGE] {mod_id}: kw={matched_kw}, {len(clicked_labels)} controls walked -> {clicked_labels}", flush=True)
 
 app_proc = subprocess.Popen([EXE_PATH])
 explorer_proc = None
@@ -445,11 +512,9 @@ try:
     if not win or not win.Exists(1):
         raise RuntimeError("Sovereign Suite window did not appear")
 
+    app_hwnd = wintypes.HWND(win.NativeWindowHandle)
     win.SetActive()
-    try:
-        win.Maximize()
-    except Exception:
-        pass
+    user32.ShowWindow(app_hwnd, SW_MAXIMIZE)
     time.sleep(2.0)
 
     # =========================================================================
@@ -529,34 +594,58 @@ try:
     rec2 = Recorder("02-installed-assistant-byok-explorer-dragdrop.mp4")
     time.sleep(0.5)
 
-    click_btn(win, "Assistant & BYOK")
+    shell_doc = get_shell_doc(win)
+    click_btn(shell_doc, "Assistant & BYOK")
     time.sleep(0.8)
-    asst_txt = collect_all_text(win)
+    asst_txt = collect_all_text(shell_doc)
     has_providers = all(p in asst_txt for p in ("OpenAI", "Anthropic", "xAI", "Google"))
     check("wf2_assistant_byok_guides", has_providers and ("Built-in" in asst_txt or "deterministic" in asst_txt.lower()), "Assistant deterministic badge + all 4 BYOK provider guides visible")
 
-    chip = find_control(win, control_type="ButtonControl", name_sub="Data Folder", timeout=4)
+    chip = find_control(shell_doc, control_type="ButtonControl", name_sub="Data Folder", timeout=4)
     if chip:
         chip.Click(simulateMove=True)
         time.sleep(0.5)
-    q_edit = find_control(win, control_type="EditControl", name_sub="question", timeout=4)
+    q_edit = find_control(shell_doc, control_type="EditControl", name_sub="question", timeout=4)
     if q_edit:
         set_edit_value(q_edit, "How do I open Form 1040?")
-        click_btn(win, "Ask", exact=True)
+        click_btn(shell_doc, "Ask", exact=True)
         time.sleep(0.6)
-    chat_txt = collect_all_text(win)
+    chat_txt = collect_all_text(shell_doc)
     check("wf2_assistant_chat_answered", "Tax Prep" in chat_txt or "1040" in chat_txt, "Assistant answered deterministic chat query")
     shot("06-assistant-chat.png")
 
-    api_edit = find_control(win, control_type="EditControl", name_sub="API key", timeout=4)
+    api_edit = find_control(shell_doc, control_type="EditControl", name_sub="API key", timeout=4)
     if api_edit:
         set_edit_value(api_edit, "sk-e2e-synthetic-test-key-000000")
-        click_btn(win, "Save", exact=True)
+        click_btn(shell_doc, "Save", exact=True)
         time.sleep(0.6)
         check("wf2_byok_saved", True, "Saved synthetic BYOK key in Assistant drawer")
         shot("07-byok-saved.png")
-    click_btn(win, "Close", exact=True)
-    time.sleep(0.5)
+
+    # Close Assistant drawer using its aria-label="Close Assistant" button (visible at top-right of drawer)
+    close_asst = find_control(shell_doc, control_type="ButtonControl", name_sub="Close Assistant", timeout=6)
+    if close_asst is not None:
+        close_asst.Click(simulateMove=True)
+    else:
+        click_btn(shell_doc, "Assistant & BYOK")
+    time.sleep(0.6)
+    after_close_txt = collect_all_text(shell_doc)
+    check("wf2_assistant_drawer_closed", "Bring Your Own AI Key" not in after_close_txt, "Assistant drawer closed cleanly before drag-and-drop")
+
+    # Arrange Sovereign Suite (LEFT 58%) and Windows Explorer (RIGHT 42%) side-by-side with ZERO overlap!
+    scr_w = user32.GetSystemMetrics(0) or 1024
+    scr_h = (user32.GetSystemMetrics(1) or 768) - 48
+    left_w = int(scr_w * 0.58)
+    right_w = scr_w - left_w
+
+    user32.ShowWindow(app_hwnd, SW_RESTORE)
+    time.sleep(0.3)
+    user32.MoveWindow(app_hwnd, 0, 0, left_w, scr_h, True)
+    time.sleep(0.4)
+
+    # Open Sovereign Accounting first so dropzone is visible on the left
+    click_btn(shell_doc, "Sovereign Accounting")
+    time.sleep(0.4)
 
     # REAL Windows Explorer OLE Drag-and-Drop of ALL 10 supported types + .exe rejection
     explorer_proc = subprocess.Popen(["explorer.exe", str(FIXTURES_DIR)])
@@ -564,13 +653,14 @@ try:
     if exp_win is None:
         check("wf2_explorer_opened", False, "Windows Explorer did not open for drag-and-drop")
     else:
-        exp_hwnd = exp_win.NativeWindowHandle
-        # Position Explorer at bottom-right so Sovereign Suite's #dropzone (top-center/right) is 100% uncovered
-        user32.SetWindowPos(exp_hwnd, HWND_TOPMOST, 505, 385, 510, 335, SWP_SHOWWINDOW)
-        time.sleep(0.8)
+        exp_hwnd = wintypes.HWND(exp_win.NativeWindowHandle)
+        user32.ShowWindow(exp_hwnd, SW_RESTORE)
+        time.sleep(0.2)
+        user32.MoveWindow(exp_hwnd, left_w, 0, right_w, scr_h, True)
+        time.sleep(0.6)
         exp_win.SetActive()
         time.sleep(0.3)
-        # Switch Explorer to Details view so filenames are clean list rows
+        # Switch Explorer to List view (Ctrl+Shift+5) or Details (Ctrl+Shift+6) so every file row is visible
         auto.SendKeys("{Ctrl}{Shift}6")
         time.sleep(0.6)
         shot("08-explorer-positioned-for-dragdrop.png")
@@ -592,21 +682,25 @@ try:
         accepted_count = 0
         rejected_exe = False
         for mod_label, fname, expect_ok in drag_matrix:
-            mod_btn = find_control(win, control_type="ButtonControl", name_sub=mod_label, timeout=5)
+            mod_btn = find_control(shell_doc, control_type="ButtonControl", exact_name=mod_label, timeout=5) or \
+                      find_control(shell_doc, control_type="ButtonControl", name_sub=mod_label, timeout=3)
             if mod_btn:
                 mod_btn.Click(simulateMove=True)
                 time.sleep(0.35)
             tx, ty = find_dropzone_center(win)
+            # Clamp target strictly inside left window
+            tx = max(210, min(left_w - 40, tx))
 
             exp_win.SetActive()
             time.sleep(0.2)
-            # Explorer may hide extensions depending on Windows setting; match stem or full filename
             stem = Path(fname).stem
             item = find_control(exp_win, control_type="ListItemControl", exact_name=fname, timeout=3) or \
                    find_control(exp_win, control_type="ListItemControl", name_sub=fname, timeout=2) or \
+                   find_control(exp_win, control_type="ListItemControl", exact_name=stem, timeout=2) or \
                    find_control(exp_win, control_type="ListItemControl", name_sub=stem, timeout=2)
             if item is None:
                 summary["dragDropResults"][fname] = {"ok": False, "method": "explorer-ole", "detail": "File item not found in Explorer"}
+                print(f"[DRAG-DROP] {fname}: NOT FOUND IN EXPLORER", flush=True)
                 continue
             try:
                 item.GetScrollItemPattern().ScrollIntoView()
@@ -614,23 +708,24 @@ try:
             except Exception:
                 pass
             ir = item.BoundingRectangle
-            sx = (ir.left + ir.right) // 2
+            # Grab on the Name column (left side of the row) so we drag the file icon/name
+            sx = min(ir.left + 75, (ir.left + ir.right) // 2)
             sy = (ir.top + ir.bottom) // 2
             real_os_drag_drop(sx, sy, tx, ty)
-            time.sleep(0.4)
+            time.sleep(0.45)
 
-            after_txt = collect_all_text(win)
+            after_txt = collect_all_text(shell_doc)
             if expect_ok:
                 ok = fname in after_txt
                 if ok:
                     accepted_count += 1
-                summary["dragDropResults"][fname] = {"ok": ok, "method": "explorer-ole", "module": mod_label}
-                print(f"[DRAG-DROP] {fname} -> {mod_label}: {'OK' if ok else 'MISS'}", flush=True)
+                summary["dragDropResults"][fname] = {"ok": ok, "method": "explorer-ole", "module": mod_label, "from": [sx, sy], "to": [tx, ty]}
+                print(f"[DRAG-DROP] {fname} ({sx},{sy}) -> {mod_label} ({tx},{ty}): {'OK' if ok else 'MISS'}", flush=True)
             else:
                 rejected = ("not a supported drop type" in after_txt.lower()) and (f"\n{fname}\n" not in f"\n{after_txt}\n")
                 rejected_exe = rejected
-                summary["dragDropResults"][fname] = {"ok": rejected, "method": "explorer-ole", "module": mod_label, "expected": "rejected"}
-                print(f"[DRAG-DROP] {fname} -> {mod_label}: {'REJECTED_OK' if rejected else 'NOT_REJECTED'}", flush=True)
+                summary["dragDropResults"][fname] = {"ok": rejected, "method": "explorer-ole", "module": mod_label, "expected": "rejected", "from": [sx, sy], "to": [tx, ty]}
+                print(f"[DRAG-DROP] {fname} ({sx},{sy}) -> {mod_label} ({tx},{ty}): {'REJECTED_OK' if rejected else 'NOT_REJECTED'}", flush=True)
 
         shot("09-after-explorer-dragdrop-and-exe-reject.png")
         check("wf2_explorer_dragdrop_all_10_types", accepted_count == 10, f"Real Explorer OLE drag-and-drop accepted {accepted_count}/10 supported file types")
@@ -638,7 +733,6 @@ try:
 
         # Close Explorer window cleanly
         try:
-            user32.SetWindowPos(exp_hwnd, HWND_NOTOPMOST, 505, 385, 510, 335, SWP_SHOWWINDOW)
             exp_win.SetActive()
             time.sleep(0.2)
             auto.SendKeys("{Alt}{F4}")
@@ -646,17 +740,19 @@ try:
         except Exception:
             pass
 
-    # Also verify path-based ingestion
-    win.SetActive()
+    # Re-maximize Sovereign Suite for path-based ingestion and all 11 module deep walkthroughs
+    user32.ShowWindow(app_hwnd, SW_MAXIMIZE)
+    time.sleep(0.5)
+    ensure_app_foreground(win)
+
+    click_btn(shell_doc, "Sovereign Accounting")
     time.sleep(0.3)
-    click_btn(win, "Sovereign Accounting")
-    time.sleep(0.3)
-    path_edit = find_control(win, control_type="EditControl", name_sub="path", timeout=5)
+    path_edit = find_control(shell_doc, control_type="EditControl", name_sub="path", timeout=5)
     if path_edit:
         set_edit_value(path_edit, str(FIXTURES_DIR / "bank-chase.csv"))
-        click_btn(win, "Ingest from path")
+        click_btn(shell_doc, "Ingest from path")
         time.sleep(0.5)
-        ptxt = collect_all_text(win)
+        ptxt = collect_all_text(shell_doc)
         check("wf2_path_ingest_verified", "bank-chase.csv" in ptxt, "Ingest from local file path succeeded")
     rec2.stop()
 
@@ -691,9 +787,10 @@ try:
         walk_module_workspace(win, mid, mname, sprefix)
 
     # Check for Updates (live manifest -> 0.2.5)
-    click_btn(win, "Check for Updates")
+    ensure_app_foreground(win)
+    click_btn(shell_doc, "Check for Updates")
     time.sleep(2.5)
-    upd_txt = collect_all_text(win)
+    upd_txt = collect_all_text(shell_doc)
     check(
         "wf4_check_for_updates_live_025",
         ("0.2.5" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
@@ -701,26 +798,27 @@ try:
     )
     shot("12-check-for-updates-025.png")
 
-    click_btn(win, "Bug Report")
+    click_btn(shell_doc, "Bug Report")
     time.sleep(0.6)
     shot("13-bug-report-drawer.png")
-    click_btn(win, "Close", exact=True)
+    click_btn(shell_doc, "Close", exact=True)
     time.sleep(0.4)
 
-    click_btn(win, "Feature Request")
+    click_btn(shell_doc, "Feature Request")
     time.sleep(0.6)
     shot("14-feature-request-drawer.png")
-    click_btn(win, "Close", exact=True)
+    click_btn(shell_doc, "Close", exact=True)
     time.sleep(0.4)
 
     loaded_mods = sum(1 for v in summary["moduleCoverage"].values() if v.get("loaded"))
     total_controls = sum(len(v.get("controlsClicked", [])) for v in summary["moduleCoverage"].values())
-    check("wf4_all_11_modules_deep_walked", loaded_mods == 11, f"{loaded_mods}/11 module workspaces loaded live, {total_controls} inner controls/tabs walked")
+    check("wf4_all_11_modules_deep_walked", loaded_mods == 11, f"{loaded_mods}/11 module workspaces loaded live with verified module-specific content, {total_controls} inner controls/tabs walked")
     data_entries = [p.name for p in DATA_DIR.iterdir()]
     check("wf4_data_folder_populated", len(data_entries) > 0, f"Data Folder entries: {', '.join(data_entries)}")
     rec4.stop()
 
 finally:
+    kill_stray_browsers()
     try:
         app_proc.terminate()
     except Exception:
