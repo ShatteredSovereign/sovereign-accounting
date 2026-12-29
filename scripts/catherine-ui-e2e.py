@@ -515,6 +515,27 @@ def collect_visible_text(root, max_chars=8000) -> str:
 
 
 
+
+
+def scroll_pane_top():
+    auto.MoveTo(620, 420)
+    for _ in range(8):
+        auto.WheelUp(6)
+        time.sleep(0.1)
+    time.sleep(0.4)
+
+def scroll_to_trial_balance(win):
+    try:
+        tb_hdr = find_ctrl(win, control_types=("TextControl", "HeaderControl", "HeadingControl", "CustomControl"), name_sub="Trial Balance", timeout=8)
+        scroll_into_view(tb_hdr)
+        auto.MoveTo(620, 420)
+        auto.WheelDown(5)
+        time.sleep(0.6)
+    except Exception:
+        auto.MoveTo(620, 420)
+        auto.WheelDown(10)
+        time.sleep(0.6)
+
 def open_module(win, mod_name: str):
     click_btn(win, mod_name, exact=False, timeout=15)
     time.sleep(1.5)
@@ -860,6 +881,7 @@ def main():
         rep_txt = collect_visible_text(sa, 6000)
         summary["before"]["reportsText"] = rep_txt[:2000]
         record("sa_reports_tb_ui", "Trial Balance" in rep_txt and "1000" in rep_txt, "Trial Balance rendered on screen")
+        scroll_to_trial_balance(win)
         shot("05-v029-acct-trial-balance.png")
 
         # Click 1000 drill-down button for General Ledger
@@ -954,6 +976,7 @@ def main():
         summary["before"]["payrollText"] = sp_after_jan[:2000]
         record("sp_jan_posted_ui", "2026-01" in sp_after_jan, "Previewed & posted January 2026 payroll in UI")
         summary["uiDrivenSteps"].append("Previewed and posted January 2026 payroll via Payroll UI")
+        scroll_pane_top()
         shot("08-v029-payroll-register.png")
 
         # Click W-2 / W-3 link on screen
@@ -1022,6 +1045,7 @@ def main():
         sa = find_module_doc(win, "Trial Balance", timeout=20)
         tb_after = collect_visible_text(sa, 6000)
         summary["after"]["reportsText"] = tb_after[:2000]
+        scroll_to_trial_balance(win)
         p_tb_after = shot("12-v0210-acct-tb-after-upgrade.png")
         record("v0210_acct_preserved_on_screen", "1000" in tb_after and "Trial Balance" in tb_after, "Trial Balance preserved on screen in 0.2.10")
 
@@ -1031,6 +1055,7 @@ def main():
         time.sleep(1.2)
         sp_after = collect_visible_text(sp, 6000)
         summary["after"]["payrollText"] = sp_after[:2000]
+        scroll_pane_top()
         p_sp_after = shot("13-v0210-payroll-after-upgrade.png")
         record("v0210_payroll_preserved_on_screen", "Catherine Dupuis" in sp_after and "2026-01" in sp_after, "3 employees & Jan payroll preserved on screen in 0.2.10")
 
@@ -1063,6 +1088,7 @@ def main():
         sa = find_module_doc(win, "Trial Balance", timeout=20)
         tb_post_feb = collect_visible_text(sa, 6000)
         summary["postFeb"]["reportsText"] = tb_post_feb[:2000]
+        scroll_to_trial_balance(win)
         p_tb_feb = shot("14-v0210-acct-tb-post-feb-entry.png")
         tb_changed = sha256_file(p_tb_after) != sha256_file(p_tb_feb) and tb_post_feb != tb_after
         record("v0210_feb_je_and_screen_changed", tb_changed, f"TB screenshot & text changed after Feb JE (changed={tb_changed})")
@@ -1070,6 +1096,12 @@ def main():
         # POST SECOND FEBRUARY PAYROLL RUN IN 0.2.10 PAYROLL UI!
         click_btn(win, "Sovereign Payroll", exact=False, timeout=15)
         sp = find_module_doc(win, "Run Payroll", timeout=40)
+        try:
+            skip_tut = find_ctrl(win, control_types=("ButtonControl",), exact_name="Skip", timeout=3)
+            click_ctrl(skip_tut)
+            time.sleep(0.5)
+        except Exception:
+            pass
         run_sec = find_ctrl(sp, automation_id="run-payroll", timeout=10)
         r_edits = [c for c in iter_controls(run_sec, max_depth=12) if c.ControlTypeName == "EditControl"]
         set_edit(r_edits[0], "2026-02", use_keys=True)
@@ -1086,6 +1118,7 @@ def main():
         sp = find_module_doc(win, "2026-02", timeout=15)
         sp_post_feb = collect_visible_text(sp, 6000)
         summary["postFeb"]["payrollText"] = sp_post_feb[:2000]
+        scroll_pane_top()
         p_sp_feb = shot("15-v0210-payroll-post-feb-run.png")
         sp_changed = sha256_file(p_sp_after) != sha256_file(p_sp_feb) and "2026-02" in sp_post_feb
         record("v0210_feb_payroll_and_screen_changed", sp_changed, f"Feb payroll posted & screen updated (changed={sp_changed})")
