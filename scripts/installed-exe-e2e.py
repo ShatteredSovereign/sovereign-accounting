@@ -215,6 +215,28 @@ def get_shell_doc(win):
     docs = find_all_controls(win, {"DocumentControl"}, max_depth=8)
     return docs[0] if docs else win
 
+def safe_click(ctrl, min_y=36, max_y=712):
+    """Scroll ctrl into view if needed; only mouse-click if strictly inside visible window (never click Windows taskbar!)."""
+    try:
+        ctrl.GetScrollItemPattern().ScrollIntoView()
+        time.sleep(0.15)
+    except Exception:
+        pass
+    try:
+        r = ctrl.BoundingRectangle
+        cy = (r.top + r.bottom) // 2
+        if r.width() >= 6 and r.height() >= 6 and min_y <= cy <= max_y:
+            ctrl.Click(simulateMove=True)
+            return True
+    except Exception:
+        pass
+    # Fallback to UIA InvokePattern so off-screen buttons never click the taskbar
+    try:
+        ctrl.GetInvokePattern().Invoke()
+        return True
+    except Exception:
+        return False
+
 def click_btn(root, label, exact=False, timeout=10):
     ctrl = find_control(
         root,
@@ -225,7 +247,7 @@ def click_btn(root, label, exact=False, timeout=10):
     )
     if ctrl is None:
         raise RuntimeError(f"Button not found: {label}")
-    ctrl.Click(simulateMove=True)
+    safe_click(ctrl)
     return ctrl
 
 def set_edit_value(edit_ctrl, text):
@@ -354,8 +376,12 @@ def dismiss_module_overlays(iframe_doc):
             except Exception:
                 pass
         try:
-            accept.Click(simulateMove=True)
-            time.sleep(0.8)
+            # Prefer InvokePattern on Accept Terms modal button so we never click near the Windows taskbar
+            try:
+                accept.GetInvokePattern().Invoke()
+            except Exception:
+                safe_click(accept)
+            time.sleep(0.9)
         except Exception:
             pass
     for dismiss_label in ("Skip", "Got it", "Hide this guide", "Dismiss"):
@@ -379,13 +405,13 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
     if btn is None:
         check(f"mod_{mod_id}_open", False, f"Sidebar button not found: {mod_name}")
         return
-    btn.Click(simulateMove=True)
-    time.sleep(0.5)
+    safe_click(btn)
+    time.sleep(0.6)
 
     open_btn = find_control(win, control_type="ButtonControl", name_sub="Open module workspace", timeout=6)
     if open_btn is not None:
-        open_btn.Click(simulateMove=True)
-        time.sleep(1.8)
+        safe_click(open_btn)
+        time.sleep(2.0)
 
     # Wait for module iframe and verify it contains target module keywords
     keywords = MODULE_KEYWORDS.get(mod_id, (mod_name.lower(),))
@@ -478,7 +504,8 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
             r = ctrl.BoundingRectangle
             if r.width() < 8 or r.height() < 8:
                 continue
-            ctrl.Click(simulateMove=True)
+            if not safe_click(ctrl):
+                continue
             time.sleep(0.45)
             ensure_app_foreground(win)
             txt = collect_all_text(iframe_doc, max_depth=12)
@@ -657,8 +684,8 @@ try:
         time.sleep(0.6)
         exp_win.SetActive()
         time.sleep(0.3)
-        # Switch Explorer to List view (Ctrl+Shift+5) or Details (Ctrl+Shift+6) so every file row is visible
-        auto.SendKeys("{Ctrl}{Shift}6")
+        # Switch Explorer to List view (Ctrl+Shift+5) so all 11 files fit in columns without scrolling
+        auto.SendKeys("{Ctrl}{Shift}5")
         time.sleep(0.6)
         shot("08-explorer-positioned-for-dragdrop.png")
 
@@ -691,10 +718,23 @@ try:
             exp_win.SetActive()
             time.sleep(0.2)
             stem = Path(fname).stem
-            item = find_control(exp_win, control_type="ListItemControl", exact_name=fname, timeout=3) or \
-                   find_control(exp_win, control_type="ListItemControl", name_sub=fname, timeout=2) or \
-                   find_control(exp_win, control_type="ListItemControl", exact_name=stem, timeout=2) or \
-                   find_control(exp_win, control_type="ListItemControl", name_sub=stem, timeout=2)
+            def _find_exp_item():
+                return (
+                    find_control(exp_win, control_type="ListItemControl", exact_name=fname, timeout=1.5) or
+                    find_control(exp_win, control_type="ListItemControl", name_sub=fname, timeout=1.0) or
+                    find_control(exp_win, control_type="ListItemControl", exact_name=stem, timeout=1.0) or
+                    find_control(exp_win, control_type="ListItemControl", name_sub=stem, timeout=1.0)
+                )
+            item = _find_exp_item()
+            if item is None:
+                # Scroll Explorer list down/right and retry
+                auto.SendKeys("{PgDn}")
+                time.sleep(0.35)
+                item = _find_exp_item()
+            if item is None:
+                auto.SendKeys("{Home}")
+                time.sleep(0.35)
+                item = _find_exp_item()
             if item is None:
                 summary["dragDropResults"][fname] = {"ok": False, "method": "explorer-ole", "detail": "File item not found in Explorer"}
                 print(f"[DRAG-DROP] {fname}: NOT FOUND IN EXPLORER", flush=True)
