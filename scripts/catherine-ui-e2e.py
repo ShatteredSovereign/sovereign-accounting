@@ -381,16 +381,23 @@ def set_edit(ctrl, value: str, use_keys: bool = False):
         except Exception:
             pass
     time.sleep(0.15)
-    if not use_keys:
-        try:
-            vp = ctrl.GetValuePattern()
-            if vp:
-                vp.SetValue(value)
-                time.sleep(0.1)
-                auto.SendKeys("{End}", waitTime=0.05)
+    # Try ValuePattern first (reliable even in cross-origin WebView2 iframes)
+    try:
+        vp = ctrl.GetValuePattern()
+        if vp:
+            vp.SetValue(value)
+            time.sleep(0.15)
+            if (vp.Value or "") == value:
                 return
-        except Exception:
-            pass
+    except Exception:
+        pass
+    # Fallback: clipboard paste (immune to dropped keys or app hotkeys)
+    try:
+        auto.SetClipboardText(value)
+        auto.SendKeys("{Ctrl}a{Ctrl}v", waitTime=0.15)
+        return
+    except Exception:
+        pass
     auto.SendKeys("{Ctrl}a{Delete}", waitTime=0.1)
     auto.SendKeys(value, interval=0.02, waitTime=0.1)
 
