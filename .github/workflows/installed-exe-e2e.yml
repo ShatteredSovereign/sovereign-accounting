@@ -13,41 +13,41 @@ permissions:
 jobs:
   windows-installed-exe-e2e:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download and verify v0.2.3 and v0.2.4 installers
+      - name: Download and verify v0.2.5 and v0.2.6 installers
         shell: pwsh
         run: |
-          $url023 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.3/Sovereign-Suite-Setup-0.2.3.exe"
-          $out023 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.3.exe"
-          Invoke-WebRequest -Uri $url023 -OutFile $out023 -UseBasicParsing
-          $hash023 = (Get-FileHash -Algorithm SHA256 -Path $out023).Hash.ToLowerInvariant()
-          Write-Host "v0.2.3 SHA-256: $hash023"
-          if ($hash023 -ne "2ae170401635f1ef3cdae06f65ec03d34ba6b534415793fcbb9a9834ee6ca4ab") {
-            throw "v0.2.3 SHA-256 mismatch: $hash023"
+          $url025 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.5/Sovereign-Suite-Setup-0.2.5.exe"
+          $out025 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.5.exe"
+          Invoke-WebRequest -Uri $url025 -OutFile $out025 -UseBasicParsing
+          $hash025 = (Get-FileHash -Algorithm SHA256 -Path $out025).Hash.ToLowerInvariant()
+          Write-Host "v0.2.5 SHA-256: $hash025"
+          if ($hash025 -ne "66a783c424697fb53239f6f7c3ef6ee3398187b6f645962bbd591e2f2ded7b49") {
+            throw "v0.2.5 SHA-256 mismatch: $hash025"
           }
 
-          $url024 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.4/Sovereign-Suite-Setup-0.2.4.exe"
-          $out024 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.4.exe"
-          Invoke-WebRequest -Uri $url024 -OutFile $out024 -UseBasicParsing
-          $hash024 = (Get-FileHash -Algorithm SHA256 -Path $out024).Hash.ToLowerInvariant()
-          Write-Host "v0.2.4 SHA-256: $hash024"
-          if ($hash024 -ne "3a10062c3ad164e51d54c5a85ee88c5537efc59103d237a72f4d688fdbbe5112") {
-            throw "v0.2.4 SHA-256 mismatch: $hash024"
+          $url026 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.6/Sovereign-Suite-Setup-0.2.6.exe"
+          $out026 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.6.exe"
+          Invoke-WebRequest -Uri $url026 -OutFile $out026 -UseBasicParsing
+          $hash026 = (Get-FileHash -Algorithm SHA256 -Path $out026).Hash.ToLowerInvariant()
+          Write-Host "v0.2.6 SHA-256: $hash026"
+          if ($hash026 -ne "c5929ed2e786f7c98831e9e52af9824d9c39af758a6336f312464111850ee3fd") {
+            throw "v0.2.6 SHA-256 mismatch: $hash026"
           }
 
-      - name: Verify in-place upgrade 0.2.3 -> 0.2.4 preserves Data Folder byte-for-byte
+      - name: Verify in-place upgrade 0.2.5 -> 0.2.6 preserves Data Folder byte-for-byte
         shell: pwsh
         run: |
-          $inst023 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.3.exe"
-          $p1 = Start-Process -FilePath $inst023 -ArgumentList "/S" -Wait -PassThru
-          if ($p1.ExitCode -ne 0) { throw "v0.2.3 installer exited with code $($p1.ExitCode)" }
+          $inst025 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.5.exe"
+          $p1 = Start-Process -FilePath $inst025 -ArgumentList "/S" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "v0.2.5 installer exited with code $($p1.ExitCode)" }
 
           $sentinelDir = Join-Path $env:USERPROFILE "SovereignSuiteUpgradeSentinel"
           New-Item -ItemType Directory -Force -Path (Join-Path $sentinelDir "books") | Out-Null
-          Set-Content -Path (Join-Path $sentinelDir "firm.json") -Value '{"firm":"Dupuis CPA","version":"0.2.3"}' -Encoding utf8
+          Set-Content -Path (Join-Path $sentinelDir "firm.json") -Value '{"firm":"Dupuis CPA","version":"0.2.5"}' -Encoding utf8
           Set-Content -Path (Join-Path $sentinelDir "license.key") -Value 'SOV1.SENTINEL.KEY' -Encoding utf8
           Set-Content -Path (Join-Path $sentinelDir "books\general-ledger.json") -Value '{"entries":[{"id":1,"debit":10000,"credit":10000}]}' -Encoding utf8
 
@@ -56,9 +56,30 @@ jobs:
             $before[$rel] = (Get-FileHash -Algorithm SHA256 -Path (Join-Path $sentinelDir $rel)).Hash.ToLowerInvariant()
           }
 
-          $inst024 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.4.exe"
-          $p2 = Start-Process -FilePath $inst024 -ArgumentList "/S" -Wait -PassThru
-          if ($p2.ExitCode -ne 0) { throw "v0.2.4 upgrade installer exited with code $($p2.ExitCode)" }
+          $inst026 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.6.exe"
+          $p2 = Start-Process -FilePath $inst026 -ArgumentList "/S" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "v0.2.6 upgrade installer exited with code $($p2.ExitCode)" }
+
+          $installed = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter "sovereign-suite-desktop.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $installed) { throw "sovereign-suite-desktop.exe not found after upgrade" }
+          $deadline = (Get-Date).AddSeconds(45)
+          do {
+            $bytes = [System.IO.File]::ReadAllBytes($installed.FullName)
+            $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+            $has026 = $text.Contains("0.2.6")
+            if ($has026) { break }
+            Start-Sleep -Seconds 2
+          } while ((Get-Date) -lt $deadline)
+          if (-not $has026) {
+            Write-Host "Installed EXE did not contain 0.2.6; rerunning the 0.2.6 installer"
+            $p3 = Start-Process -FilePath $inst026 -ArgumentList "/S" -Wait -PassThru
+            if ($p3.ExitCode -ne 0) { throw "v0.2.6 reinstall exited with code $($p3.ExitCode)" }
+            $bytes = [System.IO.File]::ReadAllBytes($installed.FullName)
+            $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+            $has026 = $text.Contains("0.2.6")
+          }
+          if (-not $has026) { throw "Installed sovereign-suite-desktop.exe is not version 0.2.6" }
+          Write-Host "Installed EXE contains version 0.2.6"
 
           $after = @{}
           foreach ($rel in @("firm.json", "license.key", "books\general-ledger.json")) {
@@ -76,7 +97,7 @@ jobs:
 
           $outDir = Join-Path $env:GITHUB_WORKSPACE "installed-exe-e2e-out"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          @{ ok = $true; from = "0.2.3"; to = "0.2.4"; sentinelDir = $sentinelDir; before = $before; after = $after } |
+          @{ ok = $true; from = "0.2.5"; to = "0.2.6"; sentinelDir = $sentinelDir; before = $before; after = $after } |
             ConvertTo-Json -Depth 4 |
             Set-Content -Path (Join-Path $outDir "upgrade-preservation.json") -Encoding utf8
 
@@ -89,7 +110,7 @@ jobs:
           ffmpeg -version | Select-Object -First 2
           python -m pip install --quiet uiautomation pillow
 
-      - name: Run real installed EXE UIA click-through + screen video recording
+      - name: Run real installed EXE UIA click-through + Explorer drag-drop + video recording
         shell: pwsh
         env:
           E2E_OUT_DIR: ${{ github.workspace }}\installed-exe-e2e-out
@@ -100,6 +121,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: installed-exe-e2e-v024
+          name: installed-exe-e2e-v026
           path: installed-exe-e2e-out
           retention-days: 7
