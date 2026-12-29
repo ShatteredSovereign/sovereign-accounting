@@ -1,0 +1,65 @@
+name: Installed EXE Click-Through E2E (Windows)
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/installed-exe-e2e.yml"
+      - "scripts/installed-exe-e2e.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installed-exe-e2e:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download and verify Sovereign-Suite-Setup-0.2.4.exe
+        shell: pwsh
+        run: |
+          $url = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.4/Sovereign-Suite-Setup-0.2.4.exe"
+          $out = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.4.exe"
+          Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $out).Hash.ToLowerInvariant()
+          Write-Host "Downloaded SHA-256: $hash"
+          if ($hash -ne "3a10062c3ad164e51d54c5a85ee88c5537efc59103d237a72f4d688fdbbe5112") {
+            throw "SHA-256 mismatch: $hash"
+          }
+
+      - name: Install Sovereign Suite v0.2.4 silently like a customer
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.4.exe"
+          $p = Start-Process -FilePath $installer -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exited with code $($p.ExitCode)" }
+          $hit = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter "sovereign-suite-desktop.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $hit) { throw "sovereign-suite-desktop.exe not found after install" }
+          Write-Host "Installed EXE: $($hit.FullName)"
+          "SOVEREIGN_EXE_PATH=$($hit.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Ensure ffmpeg and Python UIA are ready
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress
+          }
+          ffmpeg -version | Select-Object -First 2
+          python -m pip install --quiet uiautomation pillow
+
+      - name: Run real installed EXE UIA click-through + screen video recording
+        shell: pwsh
+        env:
+          E2E_OUT_DIR: ${{ github.workspace }}\installed-exe-e2e-out
+        run: |
+          python scripts/installed-exe-e2e.py
+
+      - name: Upload videos, screenshots, and summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installed-exe-e2e-v024
+          path: installed-exe-e2e-out
+          retention-days: 7
