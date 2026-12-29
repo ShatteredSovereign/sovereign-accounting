@@ -34,7 +34,7 @@ function readText(path: string): string {
 const EXPECTED_PINS: Readonly<Record<string, string>> = {
   'sovereign-accounting': '4bc5f77',
   'sovereign-fixed-assets': '0d07536',
-  'sovereign-payroll': 'e65f1e2',
+  'sovereign-payroll': '80d5b1e',
   'sovereign-sales-tax': 'b80bd64',
   'sovereign-tax-prep': 'c134ca1',
   'sovereign-workpapers': 'f7f5f52',
