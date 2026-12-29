@@ -60,6 +60,27 @@ jobs:
           $p2 = Start-Process -FilePath $inst026 -ArgumentList "/S" -Wait -PassThru
           if ($p2.ExitCode -ne 0) { throw "v0.2.6 upgrade installer exited with code $($p2.ExitCode)" }
 
+          $installed = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter "sovereign-suite-desktop.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $installed) { throw "sovereign-suite-desktop.exe not found after upgrade" }
+          $deadline = (Get-Date).AddSeconds(45)
+          do {
+            $bytes = [System.IO.File]::ReadAllBytes($installed.FullName)
+            $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+            $has026 = $text.Contains("0.2.6")
+            if ($has026) { break }
+            Start-Sleep -Seconds 2
+          } while ((Get-Date) -lt $deadline)
+          if (-not $has026) {
+            Write-Host "Installed EXE did not contain 0.2.6; rerunning the 0.2.6 installer"
+            $p3 = Start-Process -FilePath $inst026 -ArgumentList "/S" -Wait -PassThru
+            if ($p3.ExitCode -ne 0) { throw "v0.2.6 reinstall exited with code $($p3.ExitCode)" }
+            $bytes = [System.IO.File]::ReadAllBytes($installed.FullName)
+            $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+            $has026 = $text.Contains("0.2.6")
+          }
+          if (-not $has026) { throw "Installed sovereign-suite-desktop.exe is not version 0.2.6" }
+          Write-Host "Installed EXE contains version 0.2.6"
+
           $after = @{}
           foreach ($rel in @("firm.json", "license.key", "books\general-ledger.json")) {
             $fp = Join-Path $sentinelDir $rel
