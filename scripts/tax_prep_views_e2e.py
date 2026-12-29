@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import sys
 import time
 
 GOV_TAB = "Government Form Workstation"
@@ -177,6 +178,20 @@ def _wheel(x, y, notches):
     time.sleep(0.3)
 
 
+def _settled_offset(pane, target):
+    """Wait for smooth wheel scrolling to finish before measuring the next step."""
+    previous = target.BoundingRectangle.top - pane.BoundingRectangle.top
+    stable = 0
+    for _ in range(10):
+        time.sleep(0.15)
+        current = target.BoundingRectangle.top - pane.BoundingRectangle.top
+        stable = stable + 1 if abs(current - previous) < 2 else 0
+        previous = current
+        if stable >= 2:
+            break
+    return previous
+
+
 def _scroll_form(pane, target, doc, outer, top, start_of_form):
     if outer is not None:
         _align(outer, pane, top)
@@ -208,8 +223,14 @@ def _scroll_form(pane, target, doc, outer, top, start_of_form):
         lower = min(p.bottom, d.bottom - 18)
         x = (max(p.left, d.left) + min(p.right, d.right)) // 2
         y = (upper + lower) // 2
+        if sys.platform == "win32":
+            import ctypes
+            user32 = ctypes.windll.user32
+            screen_h = user32.GetSystemMetrics(1)
+            if y >= screen_h - 50:
+                y = max(upper + 4, (upper + screen_h - 50) // 2)
         _wheel(x, y, sign * count)
-        after = target.BoundingRectangle.top - pane.BoundingRectangle.top
+        after = _settled_offset(pane, target)
         moved = before - after
         if abs(moved) < 2:
             break

@@ -185,7 +185,8 @@ class TaxPrepWindowSizesTest(unittest.TestCase):
 
         state = {"doc": None, "client": (1024, 768)}
         doc = Node(kind="DocumentControl", x=320, y=170, width=646, height=485)
-        win = SimpleNamespace(NativeWindowHandle=1)
+        window_rect = SimpleNamespace(left=0, top=0, right=1416, bottom=939)
+        win = SimpleNamespace(NativeWindowHandle=1, BoundingRectangle=window_rect)
 
         def click(root, label):
             self.assertEqual(label, "Sovereign Tax Prep")
@@ -290,6 +291,49 @@ class FormColumnAlignmentTest(unittest.TestCase):
             self.check(overlap=True)
         with self.assertRaisesRegex(RuntimeError, "masthead"):
             sizes.check_form_columns(Node(kind="DocumentControl"))
+
+
+    def test_scrolls_desktop_shell_until_entire_module_is_visible(self):
+        import tax_prep_sizes_e2e as sizes
+
+        shell = Node(kind="GroupControl", x=280, y=70, width=1100, height=850, content=1200)
+        win = SimpleNamespace(BoundingRectangle=SimpleNamespace(top=0, bottom=939))
+        doc = Node(kind="DocumentControl", parent=shell, x=330, y=340, width=1000, height=690)
+        positions = []
+
+        def scroll(horizontal, vertical):
+            positions.append(vertical)
+            shell.offset = 230 * vertical / 100
+
+        shell.SetScrollPercent = scroll
+        sizes._reveal_module(win, doc)
+        self.assertEqual(positions, [100])
+        self.assertEqual(doc.BoundingRectangle.bottom, 870)
+        sizes._reveal_module(win, doc)
+        self.assertEqual(positions, [100])
+
+    def test_uses_shell_margin_wheel_and_fails_if_module_remains_clipped(self):
+        import tax_prep_sizes_e2e as sizes
+
+        win = SimpleNamespace(ControlTypeName="WindowControl", BoundingRectangle=SimpleNamespace(left=0, top=0, right=1116, bottom=759),
+                              GetParentControl=lambda: None, GetRuntimeId=lambda: [-1])
+        doc = Node(kind="DocumentControl", x=330, y=415, width=730, height=510)
+        doc.GetParentControl = lambda: win
+        api = SimpleNamespace(GetSystemMetrics=lambda i: (1680, 1050)[i])
+
+        def wheel(x, y, notches):
+            self.assertLess(x, doc.x)
+            self.assertLess(y, win.BoundingRectangle.bottom)
+            doc.y = max(140, doc.y - 120 * notches)
+
+        with patch.object(sizes, "_api", return_value=api), patch.object(sizes.time, "sleep"):
+            with patch.object(views, "_wheel", side_effect=wheel):
+                sizes._reveal_module(win, doc)
+            self.assertLessEqual(doc.BoundingRectangle.bottom, win.BoundingRectangle.bottom)
+            doc.y = 415
+            with patch.object(views, "_wheel"):
+                with self.assertRaisesRegex(RuntimeError, "entire Tax Prep module"):
+                    sizes._reveal_module(win, doc)
 
 
 if __name__ == "__main__":

@@ -284,6 +284,84 @@ def _open_tax_prep(win, click_btn, find_control, safe_click, find_doc):
     return doc
 
 
+def _module_outside(win, doc):
+    w, d = win.BoundingRectangle, doc.BoundingRectangle
+    return d.bottom > w.bottom - 4 or d.top < w.top
+
+
+def _reveal_module(win, doc):
+    """Scroll the desktop shell beneath the module's import controls into view."""
+    if not _module_outside(win, doc):
+        return
+    ctrl = doc
+    for _ in range(30):
+        try:
+            ctrl = ctrl.GetParentControl()
+        except Exception:
+            break
+        if ctrl is None:
+            break
+        try:
+            pat = views._pattern(ctrl, "GetScrollPattern")
+            if pat is not None and pat.VerticallyScrollable:
+                pat.SetScrollPercent(-1, 100)
+                time.sleep(0.5)
+                print(f"[TAX PREP] Scrolled shell container {ctrl.ControlTypeName}", flush=True)
+                if not _module_outside(win, doc):
+                    return
+        except Exception as exc:
+            print(f"[TAX PREP] Shell scroll pattern failed: {exc}", flush=True)
+        if ctrl.ControlTypeName == "WindowControl" or views._same(ctrl, win):
+            break
+
+    # The margin between the sidebar and the module belongs to the outer .content panel.
+    u = _api()
+    for _ in range(12):
+        if not _module_outside(win, doc):
+            return
+        w, d = win.BoundingRectangle, doc.BoundingRectangle
+        x = d.left - 10
+        y = min(u.GetSystemMetrics(1) - 60, w.bottom - 80)
+        before = d.top
+        views._wheel(x, y, 1)
+        time.sleep(0.2)
+        if abs(doc.BoundingRectangle.top - before) < 2:
+            time.sleep(0.4)
+            if abs(doc.BoundingRectangle.top - before) < 2:
+                break
+    if _module_outside(win, doc):
+        item = views._pattern(doc, "GetScrollItemPattern")
+        if item is not None:
+            item.ScrollIntoView()
+            time.sleep(0.4)
+    w, d = win.BoundingRectangle, doc.BoundingRectangle
+    print(f"[TAX PREP] Module bounds {[d.left, d.top, d.right, d.bottom]}, window {[w.left, w.top, w.right, w.bottom]}", flush=True)
+    if _module_outside(win, doc):
+        raise RuntimeError("Could not scroll the desktop shell to show the entire Tax Prep module")
+
+
+def _ancestors(doc, target):
+    rows = []
+    for start in (target,):
+        ctrl = start
+        for _ in range(45):
+            if ctrl is None:
+                break
+            try:
+                r = ctrl.BoundingRectangle
+                pat = views._pattern(ctrl, "GetScrollPattern")
+                rows.append({
+                    "type": ctrl.ControlTypeName,
+                    "name": (ctrl.Name or "")[:100],
+                    "rect": [r.left, r.top, r.right, r.bottom],
+                    "scrollable": bool(pat is not None and pat.VerticallyScrollable),
+                })
+                ctrl = ctrl.GetParentControl()
+            except Exception:
+                break
+    return rows
+
+
 def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, shots_dir, summary,
                           find_control, safe_click):
     u = _api()
@@ -323,25 +401,40 @@ def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, sho
                     info["screenshots"].append(name)
                     info["capture"] = method
 
+                def visibility(target, label):
+                    top = views._content_top(doc, views._nodes(doc))
+                    d = doc.BoundingRectangle
+                    w = win.BoundingRectangle
+                    r = target.BoundingRectangle
+                    upper = max(top - 12, w.top)
+                    lower = min(d.bottom, w.bottom) + 2
+                    if label != views.WS_HEADING:
+                        pane = views._form_pane(target, doc)
+                        if pane is not None:
+                            p = pane.BoundingRectangle
+                            upper = max(upper, p.top - 2)
+                            lower = min(lower, p.bottom + 2)
+                    return r.width() > 0 and r.height() > 0 and r.top >= upper and r.bottom <= lower
+
                 def capture(label, name, first=False):
                     try:
+                        foreground(win)
+                        _reveal_module(win, doc)
                         target = views._show(doc, label, auto, start_of_form=first)
+                        _reveal_module(win, doc)
+                        if not visibility(target, label):
+                            time.sleep(0.6)
+                            target = views._show(doc, label, auto, start_of_form=first)
+                            _reveal_module(win, doc)
                         save(name)
-                        top = views._content_top(doc, views._nodes(doc))
-                        d = doc.BoundingRectangle
                         r = target.BoundingRectangle
-                        # The window itself may extend beyond the physical test display,
-                        # so compare against the module viewport captured in tiles.
-                        visible = r.width() > 0 and r.height() > 0 and r.top >= top - 12 and r.bottom <= d.bottom + 2
-                        if label != views.WS_HEADING:
-                            pane = views._form_pane(target, doc)
-                            if pane is not None:
-                                p = pane.BoundingRectangle
-                                visible = visible and r.top >= p.top - 2 and r.bottom <= p.bottom + 2
-                        if not visible:
+                        if not visibility(target, label):
+                            info.setdefault("visibilityFailures", {})[name] = _ancestors(doc, target)
                             failures.append(f"{name}: {label!r} not fully visible at {[r.left, r.top, r.right, r.bottom]}")
                     except Exception as exc:
                         failures.append(f"{name}: {exc}")
+
+                _reveal_module(win, doc)
 
                 views._open(doc, views.GOV_TAB, views.GOV_REQUIRED, {
                     "foreground": foreground, "win": win, "clicked": [],
