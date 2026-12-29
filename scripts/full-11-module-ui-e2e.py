@@ -1234,15 +1234,9 @@ def main():
                 detail = m_ref.group(0) if m_ref else fb_txt[-220:]
                 record(kind_key, delivered, f"{btn_label} response: {detail}")
                 summary["uiDrivenSteps"].append(f"Submitted live {btn_label} from Desktop 0.2.11 UI ({tag_title})")
-                for close_lbl in ("Done", "Close", "×"):
-                    try:
-                        click_btn(win, close_lbl, exact=False, timeout=2)
-                        time.sleep(0.5)
-                        break
-                    except Exception:
-                        pass
-                auto.SendKeys("{Esc}", waitTime=0.6)
-                time.sleep(0.6)
+                # The feedback drawer closes itself after a successful send (banner shows the ticket).
+                # Do NOT click "Close": that matches the window title-bar Close and quits the app.
+                time.sleep(0.8)
             except Exception as e:
                 shot(shot_name)
                 record(kind_key, False, f"{btn_label}: {e}")
