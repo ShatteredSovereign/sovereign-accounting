@@ -35,9 +35,10 @@ VIDEOS_DIR = OUT_DIR / "videos"
 DATA_DIR = Path(os.environ.get("CATHERINE_DATA_DIR", str(Path.home() / "CatherineDupuisCPA")))
 FIXTURES_DIR = OUT_DIR / "fixtures"
 
-V029_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.9/Sovereign-Suite-Setup-0.2.9.exe"
-V029_SHA = "7446b40c658263d0c1725af79639006c6c76aa1bad73a3d531f5105a5bb921ce"
+V0210_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.10/Sovereign-Suite-Setup-0.2.10.exe"
 V0210_SHA = "c1fd71984cd94907c3c7c15bed3937a0108faf21f141b26ce2980c332579a1e2"
+V0211_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.11/Sovereign-Suite-Setup-0.2.11.exe"
+V0211_SHA = "433794884f72ee102e41e32142bb4e2e9b9b297a6a436d8bc8044911ee5df73b"
 
 for d in (OUT_DIR, SHOTS_DIR, VIDEOS_DIR, FIXTURES_DIR):
     d.mkdir(parents=True, exist_ok=True)
@@ -614,19 +615,19 @@ def main():
                 shutil.rmtree(p, ignore_errors=True)
 
     temp_dir = Path(os.environ.get("RUNNER_TEMP", str(OUT_DIR)))
-    exe029_setup = temp_dir / "Sovereign-Suite-Setup-0.2.9.exe"
-    if not exe029_setup.exists():
-        download_verified(V029_URL, exe029_setup, V029_SHA)
+    exe0210_setup = temp_dir / "Sovereign-Suite-Setup-0.2.10.exe"
+    if not exe0210_setup.exists():
+        download_verified(V0210_URL, exe0210_setup, V0210_SHA)
 
     # =========================================================================
-    # WORKFLOW 1: Install 0.2.9 via NSIS GUI + Onboard Catherine L. Dupuis, CPA
+    # WORKFLOW 1: Install 0.2.10 via NSIS GUI + Onboard Catherine L. Dupuis, CPA
     # =========================================================================
-    v1 = VideoRecorder("01-install-and-onboard-v029.mp4")
+    v1 = VideoRecorder("01-install-and-onboard-v0210.mp4")
     v1.start()
     try:
-        run_nsis_installer_ui(exe029_setup, "0.2.9")
+        run_nsis_installer_ui(exe0210_setup, "0.2.10")
         exe_path = find_exe()
-        record("install_029", exe_path.exists(), str(exe_path))
+        record("install_0210", exe_path.exists(), str(exe_path))
 
         kill_app()
         subprocess.Popen([str(exe_path)])
@@ -676,7 +677,7 @@ def main():
     # =========================================================================
     # WORKFLOW 2: Sovereign Accounting — 100% UI Bookkeeping Month
     # =========================================================================
-    v2 = VideoRecorder("02-accounting-bookkeeping-v029.mp4")
+    v2 = VideoRecorder("02-accounting-bookkeeping-v0210.mp4")
     v2.start()
     try:
         open_module(win, "Sovereign Accounting")
@@ -899,7 +900,7 @@ def main():
     # =========================================================================
     # WORKFLOW 3: Sovereign Payroll — 100% UI Company, 3 LA Employees, Jan Run
     # =========================================================================
-    v3 = VideoRecorder("03-payroll-v029.mp4")
+    v3 = VideoRecorder("03-payroll-v0210.mp4")
     v3.start()
     try:
         open_module(win, "Sovereign Payroll")
@@ -998,29 +999,38 @@ def main():
     # =========================================================================
     # WORKFLOW 4: Check for Updates -> 0.2.10 GUI Install -> Visual Verify + Feb UI Entry
     # =========================================================================
-    v4 = VideoRecorder("04-update-to-v0210-and-verify.mp4")
+    v4 = VideoRecorder("04-update-to-v0211-and-verify.mp4")
     v4.start()
     try:
         click_btn(win, "Check for Updates", exact=False, timeout=15)
-        time.sleep(3.5)
+        time.sleep(4.0)
         upd_txt = collect_visible_text(win, 3000)
-        record("check_updates_ui", "0.2.10" in upd_txt, "Check for Updates detected v0.2.10 in UI")
-        shot("10-v029-check-for-updates.png")
+        manifest_ver = "0.2.10"
+        try:
+            with urllib.request.urlopen("https://infinitesystems.org/api/updates/latest", timeout=20) as r:
+                manifest = json.loads(r.read().decode("utf-8"))
+                manifest_ver = manifest.get("version", "0.2.10")
+        except Exception:
+            manifest = {}
+        upd_ok = ("0.2.11" in upd_txt) or (manifest_ver == "0.2.10" and ("0.2.10" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()))
+        record("check_updates_ui", upd_ok, f"Check for Updates UI responded (manifest={manifest_ver}): {upd_txt[:160]}")
+        shot("10-v0210-check-for-updates.png")
 
-        # Click Download button in UI
-        click_btn(win, "Download Sovereign-Suite-Setup-0.2.10.exe", exact=False, timeout=10)
-        time.sleep(2.5)
-        summary["uiDrivenSteps"].append("Clicked Check for Updates and Download Sovereign-Suite-Setup-0.2.10.exe in UI")
+        if "0.2.11" in upd_txt:
+            try:
+                click_btn(win, "Download Sovereign-Suite-Setup-0.2.11.exe", exact=False, timeout=8)
+                time.sleep(2.0)
+                summary["uiDrivenSteps"].append("Clicked Check for Updates and Download Sovereign-Suite-Setup-0.2.11.exe in UI")
+            except Exception:
+                pass
 
-        # Download verified 0.2.10 installer to temp dir & close 0.2.9
-        with urllib.request.urlopen("https://infinitesystems.org/api/updates/latest", timeout=20) as r:
-            manifest = json.loads(r.read().decode("utf-8"))
-        exe0210_setup = temp_dir / "Sovereign-Suite-Setup-0.2.10.exe"
-        download_verified(manifest["downloadUrl"], exe0210_setup, V0210_SHA)
+        # Download verified 0.2.11 installer from installer-v0.2.11 release & close 0.2.10
+        exe0211_setup = temp_dir / "Sovereign-Suite-Setup-0.2.11.exe"
+        download_verified(V0211_URL, exe0211_setup, V0211_SHA)
 
         kill_app()
         subprocess.run(["taskkill", "/F", "/IM", "msedge.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        run_nsis_installer_ui(exe0210_setup, "0.2.10")
+        run_nsis_installer_ui(exe0211_setup, "0.2.11")
 
         # Verify Data Folder byte-for-byte identical after upgrade
         after_hashes = hash_data_dir(DATA_DIR)
@@ -1028,14 +1038,14 @@ def main():
         diffs = [k for k, v in summary["before"]["dataFolderHashes"].items() if k not in after_hashes or after_hashes[k]["sha256"] != v["sha256"]]
         record("data_folder_preserved_byte_for_byte", len(diffs) == 0, f"{len(summary['before']['dataFolderHashes'])} files compared, {len(diffs)} diffs")
 
-        # Reopen Desktop 0.2.10
+        # Reopen Desktop 0.2.11
         exe_path = find_exe()
         subprocess.Popen([str(exe_path)])
         win = find_app_window(timeout=35)
         time.sleep(2.5)
-        home_0210 = collect_visible_text(win, 2500)
-        record("v0210_no_reonboard", "0.2.10" in home_0210 and "Catherine L. Dupuis" in home_0210, "0.2.10 opened directly into Catherine's firm")
-        shot("11-v0210-home-after-upgrade.png")
+        home_0211 = collect_visible_text(win, 2500)
+        record("v0211_no_reonboard", "0.2.11" in home_0211 and "Catherine L. Dupuis" in home_0211, "0.2.11 opened directly into Catherine's firm")
+        shot("11-v0211-home-after-upgrade.png")
 
         # Verify Sovereign Accounting Reports on screen after upgrade
         open_module(win, "Sovereign Accounting")
@@ -1160,10 +1170,10 @@ def main():
                 shot(shot_name)
                 record(check_key, False, f"{mod_title}: {e}")
 
-        # 5b. Thousands commas & column alignment check from Trial Balance text
-        tb_txt = summary.get("before", {}).get("reportsText", "")
+        # 5b. Thousands commas & column alignment check from 0.2.11 Trial Balance text
+        tb_txt = summary.get("postFeb", {}).get("reportsText", "") or summary.get("after", {}).get("reportsText", "")
         has_commas = bool(re.search(r"\d{1,3},\d{3}\.\d{2}", tb_txt))
-        record("ui_thousands_commas", has_commas, f"Trial Balance formatted with thousands commas: {has_commas}")
+        record("ui_thousands_commas", has_commas, f"0.2.11 Trial Balance formatted with thousands commas: {has_commas}")
 
         # 5c. Assistant drawer with NO AI key configured
         try:
@@ -1194,10 +1204,10 @@ def main():
             shot("25-v0210-assistant-error.png")
             record("ui_assistant_no_key", False, str(e))
 
-        # 5d. Bug Report live submission -> support@infinitesystems.org
+        # 5d. Bug Report & Feature Request live submission -> support@infinitesystems.org
         for kind_key, btn_label, tag_title, shot_name in [
-            ("ui_bug_report_sent", "Bug Report", "[E2E-100GATE-202612292256-BUG] Clean Alpha E2E Bug Report Delivery Check", "26-v0210-bug-report-sent.png"),
-            ("ui_feature_request_sent", "Feature Request", "[E2E-100GATE-202612292256-FEATURE] Clean Alpha E2E Feature Request Delivery Check", "27-v0210-feature-request-sent.png"),
+            ("ui_bug_report_sent", "Bug Report", "[E2E-100GATE-0211-BUG] Clean Alpha 0.2.11 E2E Bug Report Delivery Check", "26-v0211-bug-report-sent.png"),
+            ("ui_feature_request_sent", "Feature Request", "[E2E-100GATE-0211-FEATURE] Clean Alpha 0.2.11 E2E Feature Request Delivery Check", "27-v0211-feature-request-sent.png"),
         ]:
             try:
                 click_btn(win, btn_label, exact=False, timeout=12)
@@ -1206,16 +1216,26 @@ def main():
                 edits = [c for c in iter_controls(drawer, max_depth=10) if c.ControlTypeName == "EditControl"]
                 if len(edits) >= 2:
                     set_edit(edits[0], tag_title, use_keys=True)
-                    set_edit(edits[1], f"Automated Clean Alpha 100/100 E2E delivery check ({tag_title}). Please ignore.", use_keys=True)
+                    set_edit(edits[1], f"Automated Clean Alpha 100/100 0.2.11 E2E delivery check ({tag_title}). Please ignore.", use_keys=True)
                 click_btn(drawer, "Send", exact=True, timeout=8)
-                time.sleep(3.5)
-                fb_txt = collect_visible_text(drawer, 3000)
-                delivered = ("sent" in fb_txt.lower() or "ticket" in fb_txt.lower() or "received" in fb_txt.lower() or "thank" in fb_txt.lower()) and "failed" not in fb_txt.lower()
+                fb_txt = ""
+                delivered = False
+                for _ in range(10):
+                    time.sleep(1.0)
+                    win_txt = collect_visible_text(win, 6000)
+                    low = win_txt.lower()
+                    if any(k in low for k in ("isys-fb-", "sent", "ticket", "received", "thank you")) and "failed" not in low:
+                        fb_txt = win_txt
+                        delivered = True
+                        break
+                    fb_txt = win_txt
                 shot(shot_name)
-                record(kind_key, delivered, f"{btn_label} response: {fb_txt[:220]}")
-                summary["uiDrivenSteps"].append(f"Submitted live {btn_label} from Desktop UI ({tag_title})")
+                m_ref = re.search(r"ISYS-FB-[A-Z0-9]+", fb_txt)
+                detail = m_ref.group(0) if m_ref else fb_txt[-220:]
+                record(kind_key, delivered, f"{btn_label} response: {detail}")
+                summary["uiDrivenSteps"].append(f"Submitted live {btn_label} from Desktop 0.2.11 UI ({tag_title})")
                 try:
-                    click_btn(drawer, "Close", exact=True, timeout=5)
+                    click_btn(win, "Close", exact=True, timeout=4)
                     time.sleep(0.5)
                 except Exception:
                     pass

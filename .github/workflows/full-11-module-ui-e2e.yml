@@ -1,4 +1,4 @@
-name: Full 11-Module Real-UI Video E2E (0.2.9 -> 0.2.10)
+name: Full 11-Module Real-UI Video E2E (0.2.10 -> 0.2.11)
 
 on:
   push:
@@ -36,6 +36,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: full-11-module-ui-e2e-v0210
+          name: full-11-module-ui-e2e-v0211
           path: full-ui-out
           retention-days: 7
