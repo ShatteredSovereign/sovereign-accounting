@@ -98,6 +98,33 @@ def check(name: str, ok: bool, detail: str):
     if not ok:
         summary["errors"].append(f"{name}: {detail}")
 
+def close_file_dialogs():
+    """Close native Open dialogs opened by file-input controls."""
+    for _ in range(3):
+        closed = False
+        try:
+            dlg = auto.WindowControl(searchDepth=1, Name="Open")
+            if dlg.Exists(0.2):
+                cancel = dlg.ButtonControl(Name="Cancel")
+                if cancel.Exists(0.2):
+                    cancel.Click(simulateMove=False)
+                else:
+                    dlg.SendKeys("{Esc}")
+                time.sleep(0.3)
+                closed = True
+        except Exception:
+            pass
+        try:
+            gallery = auto.WindowControl(searchDepth=2, SubName="File Explorer Gallery")
+            if gallery.Exists(0.15):
+                auto.SendKeys("{Esc}")
+                time.sleep(0.2)
+                closed = True
+        except Exception:
+            pass
+        if not closed:
+            break
+
 def dismiss_start_menu():
     """Close the Windows Start/Search overlay if a stray key opened it."""
     try:
@@ -113,6 +140,7 @@ def dismiss_start_menu():
         pass
 
 def shot(name: str):
+    close_file_dialogs()
     dismiss_start_menu()
     p = SHOTS_DIR / name
     ImageGrab.grab().save(p)
@@ -124,6 +152,7 @@ def kill_stray_browsers():
 
 def ensure_app_foreground(win):
     kill_stray_browsers()
+    close_file_dialogs()
     dismiss_start_menu()
     try:
         hwnd = wintypes.HWND(win.NativeWindowHandle)
@@ -362,7 +391,7 @@ SKIP_BUTTON_WORDS = (
     "replay tutorial", "download", "send to support", "copy support info",
     "close", "cancel", "skip", "back", "next", "got it", "dismiss", "hide this guide",
     "paper-light", "toggle obsidian", "activate offline", "activate license",
-    "choose files", "ingest from path", "open module workspace", "check for updates",
+    "choose files", "choose file", "no file chosen", "ingest from path", "open module workspace", "check for updates",
     "bug report", "feature request", "assistant & byok",
     "license & checkout", "checkout", "pricing", "upgrade", "github", "infinitesystems",
     "support", "terms of use", "privacy", "sibling ui hub", "open in browser", "external",
