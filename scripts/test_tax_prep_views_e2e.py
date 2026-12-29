@@ -323,5 +323,86 @@ class FormColumnAlignmentTest(unittest.TestCase):
             fit.check_worksheet_columns(doc)
 
 
+
+class FeedbackSubmissionTests(unittest.TestCase):
+    def run_flow(self, fail_kind=None, fallback=False):
+        import json
+        import feedback_e2e as feedback
+
+        shell = Node(kind="DocumentControl", x=0, y=0, width=1024, height=720)
+        win = Node(kind="WindowControl", x=0, y=0)
+        # Mark the first child as the shell document.
+        shell.parent = win
+        win.children.append(shell)
+        state = {"kind": None}
+        submitted = []
+        checks = {}
+        fields = {}
+
+        class Control(Node):
+            def __init__(self, name, kind, y, ident="", x=660):
+                super().__init__(name, kind, y=y, x=x, width=300, height=30)
+                self.AutomationId = "" if fallback else ident
+                self.value = ""
+
+            def GetValuePattern(self):
+                return SimpleNamespace(Value=self.value)
+
+        underlying = Control("Other module field", "EditControl", 80, "other", x=200)
+        open_kind = {"Bug Report": "bug", "Feature Request": "feature"}
+
+        def click(root, label, exact=False, timeout=10):
+            if label == "Close":
+                shell.children = [underlying]
+                return
+            state["kind"] = open_kind[label]
+            fields.clear()
+            fields["title"] = Control("Title" if not fallback else "", "EditControl", 120, "fb-title")
+            fields["body"] = Control("What happened?" if not fallback else "", "EditControl", 180, "fb-body")
+            fields["email"] = Control("Your email (optional)" if not fallback else "", "EditControl", 240, "fb-email")
+            shell.children = [underlying, *fields.values(), Control("Send", "ButtonControl", 300)]
+
+        def set_value(ctrl, value):
+            ctrl.value = value
+
+        def send(ctrl):
+            submitted.append((state["kind"], fields["title"].value, fields["body"].value))
+            if state["kind"] == fail_kind:
+                message = "Support did not accept the report (HTTP 503)."
+            else:
+                message = "Thank you. Ticket TICKET-" + state["kind"] + " was sent to support."
+            shell.children = [underlying, Node(message, x=660, y=80)]
+            return True
+
+        def collect(root, max_depth=16):
+            return "\n".join(c.Name for c in root.children)
+
+        summary = {"version": "0.2.8"}
+        with tempfile.TemporaryDirectory() as tmp:
+            feedback.submit_feedback_reports(
+                win, lambda name, ok, detail: checks.update({name: ok}), lambda name: None,
+                click, set_value, collect, send, Path(tmp), summary,
+            )
+            saved = json.loads((Path(tmp) / "feedback-submissions.json").read_text())
+        return submitted, checks, saved
+
+    def test_submits_one_bug_and_one_feature_and_records_tickets(self):
+        for fallback in (False, True):
+            with self.subTest(fallback=fallback):
+                submitted, checks, saved = self.run_flow(fallback=fallback)
+                self.assertEqual([x[0] for x in submitted], ["bug", "feature"])
+                self.assertNotEqual(submitted[0][1], submitted[1][1])
+                self.assertEqual(checks, {"wf4_bug_feedback_submitted": True, "wf4_feature_feedback_submitted": True})
+                self.assertEqual([x["ticketId"] for x in saved], ["TICKET-bug", "TICKET-feature"])
+
+    def test_records_delivery_failure_without_resending(self):
+        submitted, checks, saved = self.run_flow(fail_kind="bug")
+        self.assertEqual([x[0] for x in submitted], ["bug", "feature"])
+        self.assertFalse(checks["wf4_bug_feedback_submitted"])
+        self.assertTrue(checks["wf4_feature_feedback_submitted"])
+        self.assertIsNone(saved[0]["ticketId"])
+        self.assertIn("HTTP 503", saved[0]["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
