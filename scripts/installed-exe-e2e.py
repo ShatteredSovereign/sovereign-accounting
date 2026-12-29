@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 from PIL import ImageGrab
 import uiautomation as auto
+from tax_prep_views_e2e import verify_tax_prep_views
 
 user32 = ctypes.windll.user32
 user32.SetWindowPos.argtypes = [
@@ -509,31 +510,12 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
     )
 
     clicked_labels = []
-    # Special Tax Prep Government Form 1040 + drill-down verification
+    # Special Tax Prep Government Form 1040 + worksheets verification
     if special_tax_prep:
-        gov_btn = find_control(iframe_doc, name_sub="Government Form", timeout=4) or find_control(iframe_doc, name_sub="Form 1040", timeout=3)
-        if gov_btn is not None:
-            try:
-                gov_btn.Click(simulateMove=True)
-                time.sleep(1.0)
-                ensure_app_foreground(win)
-                clicked_labels.append((gov_btn.Name or "Government Form").strip())
-                gov_text = collect_all_text(iframe_doc, max_depth=14)
-                shot(f"{shot_prefix}-1040.png")
-                has_1040 = ("1040" in gov_text) and any(k in gov_text.lower() for k in ("filing status", "wages", "adjusted gross", "taxable income", "1a", "line"))
-                check("mod_tax_prep_gov_form_1040", has_1040, f"Government Form 1040 rendered ({len(gov_text)} chars)")
-            except Exception as e:
-                check("mod_tax_prep_gov_form_1040", False, f"Failed clicking Government Form: {e}")
-        ws_btn = find_control(iframe_doc, name_sub="Worksheet", timeout=3)
-        if ws_btn is not None:
-            try:
-                ws_btn.Click(simulateMove=True)
-                time.sleep(0.8)
-                ensure_app_foreground(win)
-                clicked_labels.append((ws_btn.Name or "Worksheets").strip())
-                shot(f"{shot_prefix}-worksheets.png")
-            except Exception:
-                pass
+        verify_tax_prep_views(
+            win, iframe_doc, shot_prefix, auto, shot, check, ensure_app_foreground,
+            clicked_labels, SHOTS_DIR, OUT_DIR, summary,
+        )
 
     # Enumerate visible navigation tabs and primary buttons inside the iframe (skip HyperlinkControl to avoid external browser launches)
     candidates = find_all_controls(iframe_doc, {"TabItemControl", "ButtonControl"}, max_depth=14)
