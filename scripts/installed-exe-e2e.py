@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Real installed Sovereign Suite v0.2.9 Windows desktop (.exe) full-coverage click-through E2E.
+Real installed Sovereign Suite v0.2.10 Windows desktop (.exe) full-coverage click-through E2E.
 - Verifies dark navy native Windows title bar via pixel sampling + screenshots
 - Walks fresh onboarding, license rejection, evaluation mode, partner 2FA TOTP, Assistant & BYOK
 - Performs REAL Windows Explorer OLE drag-and-drop (side-by-side non-overlapping windows) for all 10 supported file types + .exe rejection
@@ -91,7 +91,7 @@ if not EXE_PATH or not Path(EXE_PATH).exists():
 (FIXTURES_DIR / "blocked-script.exe").write_bytes(b"MZfake-exe")
 
 summary = {
-    "version": "0.2.9",
+    "version": "0.2.10",
     "exe": EXE_PATH,
     "dataDir": str(DATA_DIR),
     "titlebarRgb": None,
@@ -363,7 +363,9 @@ def real_os_drag_drop(sx: int, sy: int, tx: int, ty: int):
 
 def find_dropzone_center(win):
     shell_doc = get_shell_doc(win)
-    dz = find_control(win, name_sub="PDF, CSV, XLSX", timeout=5)
+    dz = find_control(win, name_sub="Drag and drop documents and spreadsheets here", timeout=5)
+    if dz is None:
+        dz = find_control(win, name_sub="PDF, CSV, XLSX", timeout=1)
     if dz is not None:
         r = dz.BoundingRectangle
         if r.width() > 40 and r.height() > 20:
@@ -412,9 +414,9 @@ SKIP_BUTTON_WORDS = (
     "shut down", "clear activation", "remove key", "print", "open calibrated copy",
     "replay tutorial", "download", "send to support", "copy support info",
     "close", "cancel", "skip", "back", "next", "got it", "dismiss", "hide this guide",
-    "paper-light", "toggle obsidian", "activate offline", "activate license",
-    "choose files", "choose file", "no file chosen", "ingest from path", "open module workspace", "check for updates",
-    "bug report", "feature request", "assistant & byok",
+    "paper-light", "toggle obsidian", "light theme", "switch dark / light theme", "activate offline", "activate license",
+    "choose files", "choose file", "no file chosen", "ingest from path", "import from this location", "open module workspace", "check for updates",
+    "bug report", "feature request", "assistant & byok", "assistant",
     "license & checkout", "checkout", "pricing", "upgrade", "github", "infinitesystems",
     "support", "terms of use", "privacy", "sibling ui hub", "open in browser", "external",
     "documentation", "website", "buy ", "purchase",
@@ -685,7 +687,7 @@ try:
     time.sleep(1.5)
 
     shell_txt = collect_all_text(win)
-    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.9" in shell_txt, "Main Suite shell loaded with v0.2.9, Partner, and 11 modules")
+    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.10" in shell_txt, "Main Suite shell loaded with v0.2.10, Partner, and 11 modules")
     shot("05-shell-home-dark-titlebar.png")
     rec1.stop()
 
@@ -696,7 +698,7 @@ try:
     time.sleep(0.5)
 
     shell_doc = get_shell_doc(win)
-    click_btn(win, "Assistant & BYOK")
+    click_btn(win, "Assistant", exact=True)
     time.sleep(0.8)
     asst_txt = collect_all_text(win)
     has_providers = all(p in asst_txt for p in ("OpenAI", "Anthropic", "xAI", "Google"))
@@ -728,7 +730,7 @@ try:
     if close_asst is not None:
         close_asst.Click(simulateMove=True)
     else:
-        click_btn(win, "Assistant & BYOK")
+        click_btn(win, "Assistant", exact=True)
     time.sleep(0.6)
     after_close_txt = collect_all_text(win)
     check("wf2_assistant_drawer_closed", "Bring Your Own AI Key" not in after_close_txt, "Assistant drawer closed cleanly before drag-and-drop")
@@ -772,8 +774,8 @@ try:
             ("Sovereign Workpapers", "workpaper-trial-balance.xlsx", True),
             ("Sovereign Workpapers", "engagement-memo.docx", True),
             ("Sovereign Tax Export", "tax-summary.json", True),
-            ("Sovereign RAG", "receipt-scan.png", True),
-            ("Sovereign RAG", "receipt-photo.jpg", True),
+            ("Sovereign Documents", "receipt-scan.png", True),
+            ("Sovereign Documents", "receipt-photo.jpg", True),
             ("Sovereign Tax Export", "blocked-script.exe", False),
         ]
 
@@ -859,13 +861,15 @@ try:
 
     click_btn(win, "Sovereign Accounting")
     time.sleep(0.3)
-    path_edit = find_control(win, control_type="EditControl", name_sub="path", timeout=5)
+    path_edit = find_control(win, control_type="EditControl", name_sub="File location", timeout=5)
     if path_edit:
         set_edit_value(path_edit, str(FIXTURES_DIR / "bank-chase.csv"))
-        click_btn(win, "Ingest from path")
+        click_btn(win, "Import from this location")
         time.sleep(0.5)
         ptxt = collect_all_text(win)
         check("wf2_path_ingest_verified", "bank-chase.csv" in ptxt, "Ingest from local file path succeeded")
+    else:
+        check("wf2_path_ingest_verified", False, "File location field not found")
     rec2.stop()
 
     # =========================================================================
@@ -893,20 +897,20 @@ try:
         ("sovereign-eforms", "Sovereign eForms", "mod-08-eforms"),
         ("sovereign-tax-research", "Sovereign Tax Research", "mod-09-tax-research"),
         ("sovereign-tax-export", "Sovereign Tax Export", "mod-10-tax-export"),
-        ("sovereign-rag", "Sovereign RAG", "mod-11-rag"),
+        ("sovereign-rag", "Sovereign Documents", "mod-11-rag"),
     ]
     for mid, mname, sprefix in remaining_modules:
         walk_module_workspace(win, mid, mname, sprefix)
 
-    # Check for Updates (live manifest -> 0.2.9)
+    # Check for Updates (live manifest -> 0.2.10)
     ensure_app_foreground(win)
     click_btn(win, "Check for Updates")
     time.sleep(2.5)
     upd_txt = collect_all_text(win)
     check(
-        "wf4_check_for_updates_live_029",
-        ("0.2.9" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
-        "Live native Check for Updates returned v0.2.9",
+        "wf4_check_for_updates_live_0210",
+        ("0.2.10" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
+        "Live native Check for Updates returned v0.2.10",
     )
     shot("12-check-for-updates-025.png")
 
@@ -950,4 +954,4 @@ finally:
 if summary["errors"]:
     print("E2E FAILURES:", summary["errors"], flush=True)
     sys.exit(1)
-print("ALL INSTALLED-EXE v0.2.9 FULL-COVERAGE UIA E2E WORKFLOWS PASSED!", flush=True)
+print("ALL INSTALLED-EXE v0.2.10 FULL-COVERAGE UIA E2E WORKFLOWS PASSED!", flush=True)

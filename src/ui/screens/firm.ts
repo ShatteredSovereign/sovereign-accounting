@@ -186,7 +186,7 @@ function renderTaxPrepCard(year: number): string {
       '<a class="sov-btn sov-btn-primary" href="/api/export/tax-handoff" data-testid="btn-tax-prep-handoff">Export Tax Handoff (.json)</a>',
       '<a class="sov-btn" href="/reports" data-testid="btn-tax-prep-reports">Open Reports &amp; Tax Packet</a>',
       '</div>',
-      '<p class="sov-metric-sub sov-mt-sm">Standalone CLI &amp; UI: <code>sovereign-tax-prep ui</code> (uses the same local-first storage root).</p>',
+      '<p class="sov-metric-sub sov-mt-sm">Sovereign Tax Prep can also be used on its own with the same saved data.</p>',
     ].join(''),
   })}</div>`;
 }
