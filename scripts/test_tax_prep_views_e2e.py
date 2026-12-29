@@ -178,5 +178,119 @@ class FormWheelScrollingTest(unittest.TestCase):
             self.assertGreater(mast.BoundingRectangle.top, pane.BoundingRectangle.top)
 
 
+class TaxPrepWindowSizesTest(unittest.TestCase):
+    def run_sizes(self, allow_open=True):
+        import tax_prep_sizes_e2e as sizes
+        from contextlib import ExitStack
+
+        state = {"doc": None, "client": (1024, 768)}
+        doc = Node(kind="DocumentControl", x=320, y=170, width=646, height=485)
+        win = SimpleNamespace(NativeWindowHandle=1)
+
+        def click(root, label):
+            self.assertEqual(label, "Sovereign Tax Prep")
+            state["doc"] = None  # The desktop shell unloads the module on every sidebar click.
+
+        def safe_click(ctrl):
+            if allow_open:
+                state["doc"] = doc
+            return allow_open
+
+        def resize(u, hwnd, width, height):
+            state["client"] = (width, height)
+            return width, height
+
+        def capture(u, hwnd):
+            from PIL import Image
+            image = Image.new("RGB", state["client"])
+            image.putpixel((0, 0), (1, 0, 0) if state.get("view") == "worksheets" else (0, 0, 0))
+            return image, "screen"
+
+        def open_view(document, tab, required, ctx):
+            self.assertIs(document, doc)
+            state["view"] = "worksheets" if tab == views.WS_TAB else "form"
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            summary = {"screenshots": [], "checks": {}}
+
+            def check(name, ok, detail):
+                summary["checks"][name] = (ok, detail)
+
+            api = SimpleNamespace(GetSystemMetrics=lambda i: (1680, 1050)[i], ShowWindow=lambda *args: None)
+            for obj, name, kwargs in [
+                (sizes, "_api", {"return_value": api}),
+                (sizes, "_expand_display", {"return_value": (False, [])}),
+                (sizes, "_resize", {"side_effect": resize}),
+                (sizes, "_client", {"side_effect": lambda *args: state["client"]}),
+                (sizes, "_capture_window", {"side_effect": capture}),
+                (sizes, "check_form_columns", {"return_value": {}}),
+                (views, "_open", {"side_effect": open_view}),
+                (views, "_show", {"return_value": Node(y=350)}),
+                (views, "os_move", {}),
+                (sizes.time, "sleep", {}),
+            ]:
+                stack.enter_context(patch.object(obj, name, **kwargs))
+            sizes.verify_tax_prep_sizes(
+                win, SimpleNamespace(), check, lambda w: None, click,
+                lambda w, timeout: state["doc"], root, summary,
+                lambda *args, **kwargs: object(), safe_click,
+            )
+            return summary
+
+    def test_captures_both_window_sizes_after_opening_workspace_once(self):
+        summary = self.run_sizes()
+        self.assertEqual(len(summary["checks"]), 2)
+        for name, (ok, detail) in summary["checks"].items():
+            self.assertTrue(ok, f"{name}: {detail}")
+        self.assertEqual(len(summary["screenshots"]), 8)
+        for size, expected in (("default", [1400, 900]), ("minimum", [1100, 720])):
+            self.assertEqual(summary["taxPrepWindowSizes"][size]["client"], expected)
+
+    def test_fails_both_window_sizes_when_workspace_cannot_open(self):
+        summary = self.run_sizes(allow_open=False)
+        self.assertEqual(len(summary["checks"]), 2)
+        for ok, detail in summary["checks"].values():
+            self.assertFalse(ok)
+            self.assertIn("Could not activate Open module workspace", detail)
+        self.assertEqual(summary["screenshots"], [])
+
+
+class FormColumnAlignmentTest(unittest.TestCase):
+    def check(self, shift=0, overlap=False):
+        import tax_prep_sizes_e2e as sizes
+
+        doc = Node(kind="DocumentControl", x=0, y=0, width=1200, height=700)
+        pane = Node(kind="GroupControl", parent=doc, x=0, y=0, width=1200, height=400)
+        content = Node(kind="GroupControl", parent=pane, x=0, y=0, width=1200, height=4000)
+        Node(views.MASTHEAD, parent=content, x=20, y=0)
+        lines = ["1a"] + [str(i) for i in range(2, 39)]
+        # Additional lettered lines make the minimum coverage threshold reachable.
+        lines[1:1] = [f"1{c}" for c in "bcdefghijklmnop"]
+        for i, line in enumerate(lines):
+            y = 30 + i * 30
+            offset = shift if line == "20" else 0
+            Node(line, parent=content, x=20, y=y, width=25)
+            Node("Description", parent=content, x=60, y=y, width=940 if overlap and line == "20" else 500)
+            Node("—", parent=content, x=990 + offset, y=y, width=10)
+            box = Node("", "GroupControl", parent=content, x=1010, y=y, width=105)
+            Node("$10.00", parent=box, x=1060, y=y, width=50)
+        return sizes.check_form_columns(doc)
+
+    def test_accepts_aligned_columns_in_flattened_accessibility_tree(self):
+        result = self.check()
+        self.assertGreaterEqual(result["rows"], 50)
+        self.assertEqual(result["tracks"]["main current-year"]["edges"], [1010, 1115])
+
+    def test_rejects_shifted_and_overlapping_fields(self):
+        import tax_prep_sizes_e2e as sizes
+        with self.assertRaisesRegex(RuntimeError, "prior-year text"):
+            self.check(shift=-12)
+        with self.assertRaisesRegex(RuntimeError, "overlap"):
+            self.check(overlap=True)
+        with self.assertRaisesRegex(RuntimeError, "masthead"):
+            sizes.check_form_columns(Node(kind="DocumentControl"))
+
+
 if __name__ == "__main__":
     unittest.main()

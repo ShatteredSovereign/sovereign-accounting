@@ -190,75 +190,102 @@ def _capture_window(u, hwnd):
     return canvas, "screen tiles"
 
 
+CURRENCY = re.compile(r"-?\$[0-9,]+\.[0-9]{2}")
+
+
+def _form_rows(nodes):
+    """Read rows from WebView2's accessibility tree, which flattens the row divs."""
+    rows = []
+    for i in range(len(nodes) - 3):
+        ctrl, number = nodes[i]
+        if ctrl.ControlTypeName != "TextControl" or not re.fullmatch(r"\d{1,2}[a-z]?", number):
+            continue
+        label, prior_name = nodes[i + 1], nodes[i + 2][1]
+        if label[0].ControlTypeName != "TextControl" or not label[1]:
+            continue
+        if prior_name != "—" and not CURRENCY.fullmatch(prior_name):
+            continue
+        current, current_name = nodes[i + 3]
+        current_value = current_name
+        if current.ControlTypeName == "GroupControl" and i + 4 < len(nodes):
+            current_value = nodes[i + 4][1] or current_name
+        if not CURRENCY.fullmatch(current_value):
+            continue
+        rows.append({
+            "line": number,
+            "number": ctrl.BoundingRectangle,
+            "label": label[0].BoundingRectangle,
+            "prior": nodes[i + 2][0].BoundingRectangle,
+            "current": current.BoundingRectangle,
+        })
+        if number == "38":
+            break
+    return rows
+
+
 def check_form_columns(doc):
-    """Verify every Form 1040 main-column prior-year and current-year box uses fixed tracks."""
+    """Verify Form 1040 prior-year and current-year amounts stay on fixed tracks."""
     nodes = views._nodes(doc)
     mast = views._find(nodes, views.MASTHEAD)
     if mast is None:
         raise RuntimeError("Form 1040 masthead not found")
     pane = views._form_pane(mast, doc) or doc
-    rows = []
-    for ctrl, _ in views._nodes(pane):
-        children = ctrl.GetChildren()
-        if len(children) != 4:
-            continue
-        number = (children[0].Name or "").strip()
-        if not re.fullmatch(r"\d{1,2}[a-z]?", number):
-            continue
-        label = (children[1].Name or "").strip()
-        if not label:
-            continue
-        values = []
-        for cell in children[2:]:
-            text = (cell.Name or "").strip()
-            if not text:
-                text = "".join((c.Name or "").strip() for c in cell.GetChildren())
-            values.append(text)
-        if not re.fullmatch(r"-?\$[0-9,]+\.[0-9]{2}", values[1]):
-            continue
-        rows.append((number, children, values[1]))
-        if number == "38":
-            break
+    rows = _form_rows(views._nodes(pane))
     if len(rows) < 50:
         raise RuntimeError(f"Found only {len(rows)} Form 1040 amount rows")
 
-    main = []
-    left = []
-    rightmost = max(ch[3].BoundingRectangle.right for _, ch, _ in rows)
-    for number, ch, value in rows:
-        current = ch[3].BoundingRectangle
-        # The left half of a paired row is a separate column, as on the IRS paper form.
-        (main if abs(current.right - rightmost) < current.width() else left).append((number, ch, value))
+    rightmost = max(row["current"].right for row in rows)
+    groups = {"main": [], "left paired": []}
+    for row in rows:
+        separated = row["line"] in ("2a", "3a", "4a", "5a", "6a") and row["current"].right < rightmost - 20
+        groups["left paired" if separated else "main"].append(row)
 
     errors = []
     tracks = {}
-    for column, name in ((2, "prior-year"), (3, "current-year")):
-        groups = {"main": main, "left paired": left}
-        for group_name, group in groups.items():
-            boxes = []
-            for number, ch, value in group:
-                cell = ch[column]
-                r = cell.BoundingRectangle
-                if r.width() > 0 and r.height() > 0:
-                    boxes.append((number, r.left, r.right))
-            if not boxes:
-                continue
-            _, first_left, first_right = boxes[0]
-            bad = [b for b in boxes if abs(b[1] - first_left) > 1 or abs(b[2] - first_right) > 1]
-            tracks[f"{group_name} {name}"] = {"left": first_left, "right": first_right, "rows": len(boxes)}
-            if bad:
-                errors.append(f"{group_name} {name}: expected {first_left}-{first_right}, mismatched {bad[:8]}")
-    for number, ch, _ in rows:
-        label = ch[1].BoundingRectangle
-        amount_cells = [c.BoundingRectangle for c in ch[2:] if c.BoundingRectangle.width() > 0]
-        if amount_cells and label.right > min(c.left for c in amount_cells) + 1:
-            errors.append(f"Line {number} description overlaps its amount fields")
+
+    def track(name, values):
+        if not values:
+            return
+        _, expected = values[0]
+        bad = [(line, value) for line, value in values
+               if any(abs(a - b) > 1 for a, b in zip(value, expected))]
+        tracks[name] = {"edges": list(expected), "rows": len(values)}
+        if bad:
+            errors.append(f"{name}: expected {list(expected)}, mismatched {bad[:8]}")
+
+    for group_name, group in groups.items():
+        track(f"{group_name} prior-year text", [(r["line"], (r["prior"].right,)) for r in group])
+        track(f"{group_name} current-year", [(r["line"], (r["current"].left, r["current"].right)) for r in group])
+
+    for row in rows:
+        line = row["line"]
+        number, label, prior, current = row["number"], row["label"], row["prior"], row["current"]
+        if any(r.width() <= 0 or r.height() <= 0 for r in (number, label, prior, current)):
+            errors.append(f"Line {line} has an unrendered field")
+        elif number.right > label.left + 1:
+            errors.append(f"Line {line} number overlaps its description")
+        elif label.right > prior.left + 1 or prior.right > current.left + 1:
+            errors.append(f"Line {line} description or amount fields overlap")
     if errors:
         raise RuntimeError("; ".join(errors))
     return {"rows": len(rows), "tracks": tracks}
 
 
-def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, shots_dir, summary):
+def _open_tax_prep(win, click_btn, find_control, safe_click, find_doc):
+    """Select Tax Prep once: every sidebar click closes the embedded workspace."""
+    click_btn(win, "Sovereign Tax Prep")
+    time.sleep(0.6)
+    opener = find_control(win, control_type="ButtonControl", name_sub="Open module workspace", timeout=6)
+    if opener is None or not safe_click(opener):
+        raise RuntimeError("Could not activate Open module workspace for Sovereign Tax Prep")
+    doc = find_doc(win, timeout=18)
+    if doc is None:
+        raise RuntimeError("Tax Prep module did not load")
+    return doc
+
+
+def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, shots_dir, summary,
+                          find_control, safe_click):
     u = _api()
     hwnd = win.NativeWindowHandle
     results = {}
@@ -266,8 +293,6 @@ def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, sho
     changed = False
     try:
         foreground(win)
-        click_btn(win, "Sovereign Tax Prep")
-        time.sleep(1.0)
         changed, modes = _expand_display(u)
         summary["taxPrepDisplay"] = {
             "changed": changed,
@@ -275,6 +300,7 @@ def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, sho
             "width": u.GetSystemMetrics(0),
             "height": u.GetSystemMetrics(1),
         }
+        _open_tax_prep(win, click_btn, find_control, safe_click, find_doc)
         for size, width, height in SIZES:
             failures = []
             info = {"requested": [width, height], "screenshots": []}
@@ -332,12 +358,21 @@ def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, sho
                     "foreground": foreground, "win": win, "clicked": [],
                 })
                 capture(views.WS_HEADING, f"mod-02-tax-prep-{size}-worksheets.png")
+                if _client(u, hwnd) != tuple(info["client"]):
+                    failures.append(f"Window changed size during capture: {_client(u, hwnd)}")
                 a = shots_dir / f"mod-02-tax-prep-{size}-1040.png"
                 b = shots_dir / f"mod-02-tax-prep-{size}-worksheets.png"
                 if not a.exists() or not b.exists() or views._sha(a) == views._sha(b):
                     failures.append("Form 1040 and worksheets screenshots are missing or identical")
             except Exception as exc:
                 failures.append(str(exc))
+                name = f"mod-02-tax-prep-{size}-failure.png"
+                try:
+                    image, _ = _capture_window(u, hwnd)
+                    image.save(shots_dir / name)
+                    summary["screenshots"].append(name)
+                except Exception as capture_error:
+                    failures.append(f"Could not save failure screenshot: {capture_error}")
             check(
                 f"mod_tax_prep_{size}_window",
                 not failures,

@@ -916,14 +916,8 @@ try:
     rec4.stop()
 
     # Reopen Tax Prep after recording so display changes cannot interrupt the videos.
-    click_btn(win, "Sovereign Tax Prep")
-    time.sleep(0.6)
-    reopen = find_control(win, control_type="ButtonControl", name_sub="Open module workspace", timeout=3)
-    if reopen is not None:
-        safe_click(reopen)
-        time.sleep(2.0)
     verify_tax_prep_sizes(win, auto, check, ensure_app_foreground, click_btn,
-                          find_module_iframe_doc, SHOTS_DIR, summary)
+                          find_module_iframe_doc, SHOTS_DIR, summary, find_control, safe_click)
 
 finally:
     kill_stray_browsers()
