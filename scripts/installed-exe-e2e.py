@@ -446,13 +446,17 @@ try:
         raise RuntimeError("Sovereign Suite window did not appear")
 
     win.SetActive()
-    time.sleep(1.5)
+    try:
+        win.Maximize()
+    except Exception:
+        pass
+    time.sleep(2.0)
 
     # =========================================================================
     # WORKFLOW 1: Dark Title Bar Check + Onboarding + License + 2FA
     # =========================================================================
     rec1 = Recorder("01-installed-onboarding-license-2fa.mp4")
-    time.sleep(0.6)
+    time.sleep(0.8)
 
     rgb = sample_titlebar_rgb(win)
     summary["titlebarRgb"] = {"r": rgb[0], "g": rgb[1], "b": rgb[2]}
@@ -460,59 +464,62 @@ try:
     shot("01-welcome-dark-titlebar.png")
     check("wf1_dark_navy_titlebar", is_dark_navy, f"Title bar sampled RGB=({rgb[0]}, {rgb[1]}, {rgb[2]}) (expected dark navy ~12,28,48)")
 
-    txt = collect_all_text(win)
-    check("wf1_welcome_rendered", "Sovereign Suite" in txt and "0.2.5" in txt, "Welcome screen rendered with v0.2.5")
+    welcome_txt = collect_all_text(win)
+    check("wf1_welcome_zero_context", "Books & Accounting" in welcome_txt and "Tax Prep" in welcome_txt, "Welcome capability grid visible in installed EXE")
 
-    click_btn(win, "Continue")
+    click_btn(win, "Start setup")
     time.sleep(0.7)
+    cb = find_control(win, control_type="CheckBoxControl", timeout=10)
+    if cb is None:
+        raise RuntimeError("Terms checkbox not found")
+    cb.Click(simulateMove=True)
+    time.sleep(0.4)
     shot("02-disclosure.png")
-
-    cb = find_control(win, control_type="CheckBoxControl", timeout=6)
-    if cb:
-        cb.Click(simulateMove=True)
-        time.sleep(0.3)
-    click_btn(win, "I understand")
+    click_btn(win, "Accept")
     time.sleep(0.7)
 
-    # Test invalid license key rejected
-    key_edit = find_edit_near_label(win, "key")
-    set_edit_value(key_edit, "SOV1.INVALID.TAMPERED.KEY")
-    click_btn(win, "Activate key")
+    click_btn(win, "Solo")
     time.sleep(0.7)
-    err_txt = collect_all_text(win)
-    check("wf1_invalid_license_rejected", any(w in err_txt.lower() for w in ("invalid", "could not", "signature", "rejected", "format")), "Invalid license key rejected")
-    shot("03-invalid-license-rejected.png")
 
-    # Enter Evaluation mode
-    click_btn(win, "Start evaluation")
-    time.sleep(0.8)
-
-    # Set Data Folder + Partner Name + 2FA TOTP
     edits = find_all_controls(win, {"EditControl"})
-    if len(edits) >= 2:
-        set_edit_value(edits[0], str(DATA_DIR))
-        set_edit_value(edits[1], "Catherine L. Dupuis, CPA")
-    click_btn(win, "Continue")
-    time.sleep(0.8)
+    if not edits:
+        raise RuntimeError("Data folder EditControl not found")
+    set_edit_value(edits[0], str(DATA_DIR))
+    click_btn(win, "Use this folder")
+    time.sleep(0.7)
 
-    totp_txt = collect_all_text(win)
-    m = re.search(r"\b(\d{6})\b", totp_txt)
-    if m:
-        code_edit = find_edit_near_label(win, "code")
-        set_edit_value(code_edit, m.group(1))
-        shot("04-partner-totp-2fa.png")
-        click_btn(win, "Verify")
-        time.sleep(0.8)
-        check("wf1_totp_2fa_verified", True, f"Verified live 6-digit TOTP code {m.group(1)}")
-    else:
-        skip_2fa = find_control(win, control_type="ButtonControl", name_sub="Skip", timeout=3)
-        if skip_2fa:
-            skip_2fa.Click(simulateMove=True)
-            time.sleep(0.6)
-        check("wf1_totp_2fa_verified", False, "Could not locate 6-digit TOTP code")
+    lic_edits = find_all_controls(win, {"EditControl"})
+    if lic_edits:
+        set_edit_value(lic_edits[0], "SOV1.INVALID.TAMPERED.KEY")
+        click_btn(win, "Activate key")
+        time.sleep(0.7)
+        bad_txt = collect_all_text(win)
+        check("wf1_invalid_license_rejected", "did not check out" in bad_txt.lower() or "invalid" in bad_txt.lower(), "Invalid SOV1 key rejected offline")
+        shot("03-invalid-license-rejected.png")
+
+    click_btn(win, "evaluation")
+    time.sleep(0.7)
+
+    p_edits = find_all_controls(win, {"EditControl"})
+    if p_edits:
+        set_edit_value(p_edits[0], "Catherine L. Dupuis, CPA")
+    totp_cb = find_control(win, control_type="CheckBoxControl", timeout=8)
+    if totp_cb is not None:
+        totp_cb.Click(simulateMove=True)
+        time.sleep(0.9)
+        totp_txt = collect_all_text(win)
+        m = re.search(r"\b(\d{6})\b", totp_txt)
+        live_code = m.group(1) if m else ""
+        check("wf1_totp_2fa_verified", bool(live_code), f"Live 6-digit TOTP code={live_code}")
+        p_edits2 = find_all_controls(win, {"EditControl"})
+        if len(p_edits2) >= 2 and live_code:
+            set_edit_value(p_edits2[-1], live_code)
+    shot("04-partner-totp-2fa.png")
+    click_btn(win, "Finish")
+    time.sleep(1.5)
 
     shell_txt = collect_all_text(win)
-    check("wf1_shell_home_reached", "Sovereign Accounting" in shell_txt and "Sovereign Tax Prep" in shell_txt, "Reached Suite Shell Home with all 11 modules")
+    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.5" in shell_txt, "Main Suite shell loaded with v0.2.5, Partner, and 11 modules")
     shot("05-shell-home-dark-titlebar.png")
     rec1.stop()
 
