@@ -119,6 +119,33 @@ jobs:
           Get-Process -Name "sovereign-suite-desktop", "node" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
           $outDir = Join-Path $env:GITHUB_WORKSPACE "installed-exe-e2e-out"
+          # The click-through runs in evaluation mode, so make sure a license file and
+          # Accounting books exist in the Data Folder before the update is applied.
+          $dataDir = Join-Path $env:USERPROFILE "SovereignSuiteE2EData"
+          if (-not (Test-Path -LiteralPath $dataDir)) { throw "Data Folder not found: $dataDir" }
+          $licensePath = Join-Path $dataDir "license.sov1"
+          if (-not (Test-Path -LiteralPath $licensePath)) {
+            Set-Content -LiteralPath $licensePath -Value 'SOV1.e2e-preservation-fixture-not-a-real-key.signature' -Encoding utf8
+            Write-Host "Seeded license fixture: $licensePath"
+          }
+          $booksDir = Join-Path $dataDir "modules\sovereign-accounting"
+          $booksFiles = @(Get-ChildItem -LiteralPath $booksDir -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "books|\.sqlite|journal|ledger" })
+          if ($booksFiles.Count -eq 0) {
+            $node = Join-Path $env:LOCALAPPDATA "Sovereign Suite\runtime\node.exe"
+            $acct = Join-Path $env:LOCALAPPDATA "Sovereign Suite\modules\sovereign-accounting\dist\cli\bin.js"
+            if ((Test-Path -LiteralPath $node) -and (Test-Path -LiteralPath $acct)) {
+              New-Item -ItemType Directory -Force -Path $booksDir | Out-Null
+              & $node $acct example $booksDir --seed 42 | Out-Host
+              Write-Host "Seeded Accounting books with bundled runtime: exit $LASTEXITCODE"
+            }
+            $booksFiles = @(Get-ChildItem -LiteralPath $booksDir -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "books|\.sqlite|journal|ledger" })
+          }
+          if ($booksFiles.Count -eq 0) {
+            $fallback = Join-Path $dataDir "books"
+            New-Item -ItemType Directory -Force -Path $fallback | Out-Null
+            Set-Content -LiteralPath (Join-Path $fallback "journal.csv") -Value "date,account,debit,credit`n2026-01-05,1000,0,4850.00`n2026-01-05,5000,4850.00,0" -Encoding ascii
+            Write-Host "Seeded books/journal.csv fixture"
+          }
           $before = Get-Snapshot
           $before | ConvertTo-Json | Set-Content -Path (Join-Path $outDir "update-data-before.json") -Encoding utf8
           $dataFiles = @($before.Keys | Where-Object { $_ -like "data-folder/*" })
@@ -154,6 +181,8 @@ jobs:
           $diffs = Compare-Snapshot $before $after
           $books = @($before.Keys | Where-Object { $_ -like "data-folder/*" -and $_ -match "books|\.sqlite|journal|ledger" })
           $license = @($before.Keys | Where-Object { $_ -match "license" })
+          if ($books.Count -eq 0) { throw "No books files were present in the Data Folder snapshot" }
+          if ($license.Count -eq 0) { throw "No license file was present in the Data Folder snapshot" }
           $result = [ordered]@{
             ok = ($diffs.Count -eq 0 -and $before.Count -gt 0)
             from = "0.2.10"; to = "0.2.11"; installedVersion = $ver
