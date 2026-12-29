@@ -180,12 +180,12 @@ def run_nsis_installer_ui(installer_exe: Path, label: str) -> bool:
             win = None
             for w in root.GetChildren():
                 name = (w.Name or "").lower()
-                if "sovereign suite" in name and ("setup" in name or "install" in name):
+                if "sovereign suite" in name and ("setup" in name or "install" in name or "uninstall" in name):
                     win = w
                     break
             if win is not None:
                 win.SetFocus()
-                for btn_label in ("Next >", "&Next >", "Next", "I Agree", "&I Agree", "Install", "&Install", "Finish", "&Finish", "OK"):
+                for btn_label in ("Uninstall", "&Uninstall", "Next >", "&Next >", "Next", "I Agree", "&I Agree", "Install", "&Install", "Finish", "&Finish", "Close", "&Close", "OK"):
                     btn = win.ButtonControl(searchDepth=6, Name=btn_label)
                     if btn.Exists(0.3, 0.1) and btn.IsEnabled:
                         if "finish" in btn_label.lower():
@@ -245,7 +245,7 @@ def find_app_window(timeout=30):
     deadline = time.time() + timeout
     while time.time() < deadline:
         for w in auto.GetRootControl().GetChildren():
-            if "sovereign suite" in (w.Name or "").lower() and "setup" not in (w.Name or "").lower():
+            if "sovereign suite" in (w.Name or "").lower() and "setup" not in (w.Name or "").lower() and "uninstall" not in (w.Name or "").lower():
                 try:
                     w.SetFocus()
                     w.GetWindowPattern().SetWindowVisualState(auto.WindowVisualState.Maximized)
@@ -996,6 +996,7 @@ def main():
         download_verified(manifest["downloadUrl"], exe0210_setup, V0210_SHA)
 
         kill_app()
+        subprocess.run(["taskkill", "/F", "/IM", "msedge.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         run_nsis_installer_ui(exe0210_setup, "0.2.10")
 
         # Verify Data Folder byte-for-byte identical after upgrade
