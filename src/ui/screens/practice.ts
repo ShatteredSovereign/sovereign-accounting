@@ -120,7 +120,7 @@ function renderClientDropCard(optsHtml: string): string {
     '<label>Client Drop Token<br/><input class="sov-input sov-full" name="rawToken" data-testid="drop-raw-token" placeholder="cdrop_..." required/></label>',
     '<label>Filename<br/><input class="sov-input sov-full" name="filename" data-testid="drop-filename" placeholder="2025-W2.txt" required/></label>',
     '<label>Client Note<br/><input class="sov-input sov-full" name="note" data-testid="drop-note" placeholder="Uploaded W-2 summary"/></label>',
-    '<label class="sov-full">Document Payload (sanitized &amp; AES-256-GCM encrypted at rest)<br/><textarea class="sov-input sov-full" name="contentText" data-testid="drop-content" rows="2" placeholder="Paste text payload..."></textarea></label>',
+    '<label class="sov-full">Document Payload (sanitized &amp; AES-256-GCM encrypted at rest)<br/><textarea class="sov-input sov-full" name="contentText" data-testid="drop-content" rows="2" placeholder="Paste document content..."></textarea></label>',
     '<div><button type="submit" class="sov-btn sov-btn-primary" data-testid="drop-submit-btn">Encrypt &amp; Drop to Intake Tray</button></div>',
     '</form>',
     '<div id="sov-drop-submit-status" class="sov-metric-sub" role="status" data-testid="drop-submit-status"></div>',

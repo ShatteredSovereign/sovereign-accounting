@@ -228,15 +228,29 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
   .sov-sidebar-footer .sov-license-billing { display: contents; }
   .sov-sidebar-footer .sov-license-billing p { order: 10; flex-basis: 100%; margin: 0; font-size: 11px; line-height: 1.3; }
   .sov-nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; padding: 6px 8px; overflow: hidden; position: relative; }
+  .sov-nav:has(.sov-nav-expand) { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px 8px; }
+  .sov-nav-expand { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .sov-nav-more { order: 20; display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 3px 5px; border: 1px solid var(--sov-border); border-radius: 6px; cursor: pointer; color: var(--sov-ink-2); font-size: 12px; text-align: center; background: rgba(255,255,255,.035); }
+  .sov-nav-expand:focus-visible + .sov-nav-more { outline: 2px solid var(--sov-gold); outline-offset: 2px; }
+  .sov-more-open, .sov-nav-expand:checked + .sov-nav-more .sov-more-closed { display: none; }
+  .sov-nav-expand:checked + .sov-nav-more .sov-more-open { display: inline; }
+  .sov-nav:not(:has(.sov-nav-expand:checked)) > a.sov-nav-secondary { display: none; }
+  .sov-sidebar:has(.sov-nav-expand:not(:checked)) > .sov-sidebar-footer { display: none; }
   .sov-nav-group { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sov-nav a, .sov-nav button.sov-nav-item { width: 100%; min-width: 0; min-height: 28px; padding: 4px 5px; font-size: 12px; line-height: 1.2; justify-content: center; text-align: center; overflow-wrap: anywhere; gap: 3px; background: rgba(255,255,255,.035); }
-  .sov-topbar { padding: 6px 12px; gap: 4px 10px; }
+  .sov-topbar { padding: 5px 12px; gap: 4px 10px; }
+  .sov-topbar-left { flex: 0 0 auto; }
+  .sov-topbar:has(#sov-theme-toggle) .sov-topbar-left { flex: 1 1 100%; padding-right: 100px; }
+  .sov-topbar-right #sov-theme-toggle { position: absolute; top: 5px; right: 12px; }
+  .sov-topbar-right { flex: 1 1 0; min-width: 0; }
   .sov-topbar-right { gap: 4px; flex: 1 1 100%; justify-content: flex-start; }
-  .sov-topbar-right .sov-btn { min-height: 28px; padding: 3px 6px; font-size: 11.5px; white-space: nowrap; }
+  .sov-topbar-right .sov-btn { min-height: 28px; padding: 3px 4px; font-size: 11px; white-space: nowrap; }
   .sov-topbar-right .sov-select { min-height: 28px; padding: 2px 6px; font-size: 12px; } .sov-split { grid-template-columns: 1fr; } }
 .sov-main { transition: padding-right 180ms ease-out; }
 body.sov-drawer-open .sov-main { padding-right: min(536px, 94vw); }
 
+@media (min-width: 901px) { .sov-nav-expand, .sov-nav-more { display: none; } }
+@media (max-width: 560px) { .sov-nav:has(.sov-nav-expand) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sov-topbar-right { flex-basis: 100%; } }
 /* Flagship Round 7: tabular-nums on all numeric/date cells, dropzones, and interactive spotlight tutorial */
 .sov-num, .sov-metric-val, .sov-date, time, .sov-mono { font-variant-numeric: tabular-nums; }
 .sov-mono { font-family: var(--sov-font-mono); font-size: 12px; }

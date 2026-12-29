@@ -84,7 +84,7 @@ function renderSection7216Step(state: ReturnType<typeof loadOnboardingState>): s
     title: 'Step 5: Mandatory IRC §7216 Disclosure & Cloud-AI Archive Gate',
     actionsHtml: badge,
     bodyHtml: [
-      '<p class="sov-metric-sub"><strong>IRC §7216 Warning:</strong> Pointing any cloud BYOK AI (OpenAI, Anthropic, xAI, Google, OpenRouter) at a tax/accounting firm client file tree without explicit per-client written §7216 consent is an unauthorized disclosure. Local/Ollama runs offline with zero cloud egress and is always allowed.</p>',
+      '<p class="sov-metric-sub"><strong>IRC §7216 Warning:</strong> Do not share any client files with an online AI service (OpenAI, Anthropic, xAI, Google, OpenRouter) unless that client has given written consent under §7216. An assistant that works entirely offline on this computer can always be used.</p>',
       '<div class="sov-row sov-mt-sm"><button type="button" class="sov-btn sov-btn-primary" data-testid="btn-onb-ack-7216" data-action="onb-ack-7216">Acknowledge IRC §7216 Disclosure</button></div>',
       consentsTable,
       '<div class="sov-row sov-mt-sm">',

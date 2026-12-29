@@ -377,7 +377,7 @@ class FeedbackSubmissionTests(unittest.TestCase):
         def collect(root, max_depth=16):
             return "\n".join(c.Name for c in root.children)
 
-        summary = {"version": "0.2.8"}
+        summary = {"version": "0.2.9"}
         with tempfile.TemporaryDirectory() as tmp:
             feedback.submit_feedback_reports(
                 win, lambda name, ok, detail: checks.update({name: ok}), lambda name: None,
@@ -402,6 +402,19 @@ class FeedbackSubmissionTests(unittest.TestCase):
         self.assertTrue(checks["wf4_feature_feedback_submitted"])
         self.assertIsNone(saved[0]["ticketId"])
         self.assertIn("HTTP 503", saved[0]["error"])
+
+
+class SingleScrollHeaderTest(unittest.TestCase):
+    def test_content_can_use_the_top_of_the_page_after_header_scrolls_away(self):
+        doc = Node(kind="DocumentControl", x=242, y=0, width=760, height=580)
+        header = Node("Paper-Light", "ButtonControl", y=200, parent=doc)
+        header.y = -30
+        nodes = views._nodes(doc)
+        self.assertEqual(views._content_top(doc, nodes), 0)
+        header.y = 10
+        self.assertEqual(views._content_top(doc, views._nodes(doc)), 32)
+        doc.children = []
+        self.assertEqual(views._content_top(doc, views._nodes(doc)), 98)
 
 
 if __name__ == "__main__":

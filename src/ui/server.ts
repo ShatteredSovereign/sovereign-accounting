@@ -2,13 +2,14 @@
  * Loopback-only HTTP server for `sa ui`.
  * Enforces 127.0.0.1 bind, Host/Origin/CSRF checks, strict CSP, and optional JSONL debug logging.
  */
-
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { handleCoreApiRoute } from './api.ts';
 import { createUiDebugLogger, logUiServerError, type UiDebugLogger } from './debug-log.ts';
 import { buildDesignSystemCss, renderSovereignEmblemSvg } from './design-system/index.ts';
 import {
+  CPA_PRESENTATION_CSS,
+  CPA_PRESENTATION_JS,
   assertLoopbackBindHost,
   enforceRequestSecurity,
   generateCsrfToken,
@@ -90,11 +91,11 @@ interface RequestContext {
 
 function dispatchStaticAsset(pathname: string, res: ServerResponse, ctx: RequestContext): boolean {
   if (pathname === '/assets/sovereign.css') {
-    sendText(res, HTTP_OK, 'text/css; charset=utf-8', ctx.cssBody);
+    sendText(res, HTTP_OK, 'text/css; charset=utf-8', ctx.cssBody + '\n' + CPA_PRESENTATION_CSS);
     return true;
   }
   if (pathname === '/assets/app.js') {
-    sendText(res, HTTP_OK, 'application/javascript; charset=utf-8', ctx.jsBody);
+    sendText(res, HTTP_OK, 'application/javascript; charset=utf-8', ctx.jsBody + '\n;\n' + CPA_PRESENTATION_JS);
     return true;
   }
   if (pathname === '/assets/theme-init.js') {

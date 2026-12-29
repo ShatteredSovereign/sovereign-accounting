@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Real installed Sovereign Suite v0.2.8 Windows desktop (.exe) full-coverage click-through E2E.
+Real installed Sovereign Suite v0.2.9 Windows desktop (.exe) full-coverage click-through E2E.
 - Verifies dark navy native Windows title bar via pixel sampling + screenshots
 - Walks fresh onboarding, license rejection, evaluation mode, partner 2FA TOTP, Assistant & BYOK
 - Performs REAL Windows Explorer OLE drag-and-drop (side-by-side non-overlapping windows) for all 10 supported file types + .exe rejection
@@ -91,7 +91,7 @@ if not EXE_PATH or not Path(EXE_PATH).exists():
 (FIXTURES_DIR / "blocked-script.exe").write_bytes(b"MZfake-exe")
 
 summary = {
-    "version": "0.2.8",
+    "version": "0.2.9",
     "exe": EXE_PATH,
     "dataDir": str(DATA_DIR),
     "titlebarRgb": None,
@@ -685,7 +685,7 @@ try:
     time.sleep(1.5)
 
     shell_txt = collect_all_text(win)
-    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.8" in shell_txt, "Main Suite shell loaded with v0.2.8, Partner, and 11 modules")
+    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.9" in shell_txt, "Main Suite shell loaded with v0.2.9, Partner, and 11 modules")
     shot("05-shell-home-dark-titlebar.png")
     rec1.stop()
 
@@ -898,15 +898,15 @@ try:
     for mid, mname, sprefix in remaining_modules:
         walk_module_workspace(win, mid, mname, sprefix)
 
-    # Check for Updates (live manifest -> 0.2.8)
+    # Check for Updates (live manifest -> 0.2.9)
     ensure_app_foreground(win)
     click_btn(win, "Check for Updates")
     time.sleep(2.5)
     upd_txt = collect_all_text(win)
     check(
-        "wf4_check_for_updates_live_028",
-        ("0.2.8" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
-        "Live native Check for Updates returned v0.2.8",
+        "wf4_check_for_updates_live_029",
+        ("0.2.9" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
+        "Live native Check for Updates returned v0.2.9",
     )
     shot("12-check-for-updates-025.png")
 
@@ -950,4 +950,4 @@ finally:
 if summary["errors"]:
     print("E2E FAILURES:", summary["errors"], flush=True)
     sys.exit(1)
-print("ALL INSTALLED-EXE v0.2.8 FULL-COVERAGE UIA E2E WORKFLOWS PASSED!", flush=True)
+print("ALL INSTALLED-EXE v0.2.9 FULL-COVERAGE UIA E2E WORKFLOWS PASSED!", flush=True)

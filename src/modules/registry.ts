@@ -95,7 +95,7 @@ export const BUILTIN_MODULES: readonly ModuleManifest[] = [
     id: 'ai-assistant',
     name: 'AI Assistant',
     version: '1.0.0',
-    description: 'Optional local Ollama/GPU or BYOK tool-driving chat drawer (100% deterministic without AI).',
+    description: 'Optional assistant that works on this computer or with your own AI service. Built-in help is available without AI.',
     required: false,
     defaultEnabled: true,
     navRoutes: ['/settings'],

@@ -42,18 +42,40 @@ export function renderTopBar(input: {
   ].join('');
 }
 
+function navLink(item: LeftNavItem, primary: ReadonlySet<string>, compact: boolean): string {
+  const classes: string[] = [];
+  if (item.active === true) classes.push('sov-active');
+  if (compact && !primary.has(item.id) && item.active !== true) classes.push('sov-nav-secondary');
+  const cls = classes.length > 0 ? ' class="' + classes.join(' ') + '"' : '';
+  const badge = item.badge === undefined ? '' : '<span class="sov-badge sov-badge-neutral">' + escapeHtml(item.badge) + '</span>';
+  return '<a href="' + sanitizeHref(item.href) + '" data-nav-id="' + escapeHtml(item.id) + '" data-testid="nav-' + escapeHtml(item.id) + '"' + cls + '><span>' + escapeHtml(item.label) + '</span>' + badge + '</a>';
+}
+
+function navGroup(item: LeftNavItem, lastGroup: string | undefined): string[] {
+  if (item.group === undefined || item.group === lastGroup) return [];
+  return ['<div class="sov-nav-group">' + escapeHtml(item.group) + '</div>'];
+}
+
+function compactNavControls(compact: boolean): string[] {
+  if (!compact) return [];
+  return [
+    '<input class="sov-nav-expand" id="sov-nav-expand" type="checkbox" aria-label="Show all accounting sections, support, and billing" />',
+    '<label class="sov-nav-more" for="sov-nav-expand"><span class="sov-more-closed">More sections ▾</span><span class="sov-more-open">Fewer sections ▴</span></label>',
+  ];
+}
+
 /** Renders the persistent left navigation rail with optional section groupings. */
 export function renderLeftNav(items: readonly LeftNavItem[]): string {
-  const parts: string[] = ['<nav class="sov-nav" aria-label="Primary">'];
+  const compact = items.length > 5;
+  const parts: string[] = ['<nav class="sov-nav" aria-label="Primary">', ...compactNavControls(compact)];
+  const primary = new Set(['home', 'transactions', 'reconcile', 'reports']);
+  const secondaryActive = items.some((item) => item.active === true && !primary.has(item.id));
+  if (secondaryActive) primary.delete('reports');
   let lastGroup: string | undefined;
   for (const item of items) {
-    if (item.group !== undefined && item.group !== lastGroup) {
-      parts.push(`<div class="sov-nav-group">${escapeHtml(item.group)}</div>`);
-      lastGroup = item.group;
-    }
-    const cls = item.active === true ? ' class="sov-active"' : '';
-    const badge = item.badge === undefined ? '' : `<span class="sov-badge sov-badge-neutral">${escapeHtml(item.badge)}</span>`;
-    parts.push(`<a href="${sanitizeHref(item.href)}" data-nav-id="${escapeHtml(item.id)}" data-testid="nav-${escapeHtml(item.id)}"${cls}><span>${escapeHtml(item.label)}</span>${badge}</a>`);
+    const group = navGroup(item, lastGroup);
+    parts.push(...group, navLink(item, primary, compact));
+    if (group.length > 0) lastGroup = item.group;
   }
   parts.push('</nav>');
   return parts.join('');
