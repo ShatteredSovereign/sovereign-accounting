@@ -627,24 +627,22 @@ def main():
         record("sa_terms_accepted_ui", True, "Accepted Sovereign Accounting Terms modal via UI")
         summary["uiDrivenSteps"].append("Accepted Sovereign Accounting Terms modal via UI")
 
-        # Refresh sa doc handle after modal closes
-        sa = find_module_doc(win, "Transactions", timeout=20)
-
-        # Register client Bayou Timber Supply LLC in Firm screen if visible
-        try:
-            click_btn(sa, "Firm", exact=False, timeout=8, types=("HyperlinkControl", "ButtonControl"))
-            time.sleep(1.5)
-            sa = find_module_doc(win, "Firm", timeout=15)
-            cg_num = find_ctrl(sa, control_types=("EditControl",), automation_id="sov-cg-number", timeout=6)
-            set_edit(cg_num, "1001", use_keys=True)
-            cg_name = find_ctrl(sa, control_types=("EditControl",), automation_id="sov-cg-name", timeout=6)
-            set_edit(cg_name, "Bayou Timber Supply LLC", use_keys=True)
-            click_btn(sa, "Register", exact=False, timeout=6)
-            time.sleep(1.2)
-            record("sa_client_register_ui", "Bayou Timber Supply LLC" in collect_visible_text(sa, 6000), "Registered Bayou Timber Supply LLC in Firm UI")
-            summary["uiDrivenSteps"].append("Registered Bayou Timber Supply LLC via Firm Client Graph UI")
-        except Exception as e:
-            print(f"[INFO] Firm client graph note: {e}", flush=True)
+        # Complete "Welcome to Sovereign Accounting" Step 1 of 1 wizard to create Bayou Timber Supply LLC!
+        sa = find_module_doc(win, "Create Books", timeout=25)
+        time.sleep(0.8)
+        # Find the two EditControls in the setup form: Name your books or client entity, and Your name (human approver)
+        setup_edits = [c for c in iter_controls(win, max_depth=28) if c.ControlTypeName == "EditControl"]
+        print(f"[SA SETUP] Found {len(setup_edits)} EditControls: {[e.Name for e in setup_edits[:6]]}", flush=True)
+        # Fill client entity name & approver name
+        name_edit = next((e for e in setup_edits if "entity" in (e.Name or "").lower() or "bayou" in (e.Name or "").lower() or "name your books" in (e.Name or "").lower()), setup_edits[0])
+        set_edit(name_edit, "Bayou Timber Supply LLC", use_keys=True)
+        owner_edit = next((e for e in setup_edits if "approver" in (e.Name or "").lower() or "your name" in (e.Name or "").lower()), setup_edits[1] if len(setup_edits) > 1 else setup_edits[0])
+        set_edit(owner_edit, "Catherine L. Dupuis, CPA", use_keys=True)
+        time.sleep(0.5)
+        click_btn(win, "Create Books & Open Workspace", exact=False, timeout=10)
+        time.sleep(2.5)
+        record("sa_client_created_ui", "Bayou Timber Supply LLC" in collect_visible_text(win, 6000), "Created Bayou Timber Supply LLC via Sovereign Accounting setup wizard UI")
+        summary["uiDrivenSteps"].append("Created Bayou Timber Supply LLC via Sovereign Accounting setup wizard UI")
 
         # Navigate to Transactions screen
         click_btn(sa, "Transactions", exact=False, timeout=15, types=("HyperlinkControl", "ButtonControl"))
