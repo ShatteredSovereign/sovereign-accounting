@@ -307,12 +307,19 @@ function migration(id: number, name: string, sql: string): Migration {
   return { id, name, sql, sha256: toHex(sha256(sql)) };
 }
 
+// P5: composite index on journal(type, ref) so per-post proposal.superseded lookups stay O(log N)
+// instead of full-scanning the journal table on every Books.post() call.
+const P5_SQL = `
+CREATE INDEX journal_by_type_ref ON journal(type, ref);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   migration(1, 'p0-bookkeeping-core', P0_SQL),
   migration(2, 'p1-intake-extractions', P1_SQL),
   migration(3, 'p2-period-lock-events', P2_SQL),
   migration(4, 'p3-account-renames', P3_SQL),
   migration(5, 'p4-close-packets', P4_SQL),
+  migration(6, 'p5-journal-type-ref-index', P5_SQL),
 ];
 
 /** The migrations table is created before any migration runs and is append-only like the rest. */
