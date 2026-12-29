@@ -292,8 +292,8 @@ try:
         click_btn(win, "Save")
         time.sleep(0.8)
     shot("07-byok-saved.png")
-    click_btn(win, "Close")
-    time.sleep(0.5)
+    click_btn(win, "Assistant & BYOK")
+    time.sleep(0.6)
 
     # Multi-type disk ingestion across Accounting, Workpapers, Tax Export + .exe rejection
     click_btn(win, "Sovereign Accounting")
