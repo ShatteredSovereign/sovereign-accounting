@@ -19,6 +19,12 @@ import sys
 import time
 from pathlib import Path
 from _ctypes import COMError
+
+# Windows consoles default to a legacy code page; module labels can contain any Unicode character.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
 from PIL import ImageGrab
 import uiautomation as auto
 from tax_prep_views_e2e import verify_tax_prep_views
