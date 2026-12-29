@@ -12,7 +12,7 @@ import { httpErrorMessage } from '../security.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 
 function moneyCell(cents: string): string {
-  return escapeHtml(formatMoney(BigInt(cents)));
+  return escapeHtml(formatMoney(BigInt(cents), { grouping: true }));
 }
 
 function recordedDateCell(recordedAt: string): string {

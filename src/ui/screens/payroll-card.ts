@@ -19,7 +19,7 @@ function renderWorkersTable(workers: readonly WorkerRecord[]): string {
       { text: w.workerId },
       { text: w.name },
       { text: w.kind === 'w2' ? 'W-2 Employee' : '1099 Contractor' },
-      { text: formatMoney(w.payRateCents), numeric: true },
+      { text: formatMoney(w.payRateCents, { grouping: true }), numeric: true },
       { text: w.payFrequency },
     ]),
     emptyMessage: 'No team members added yet. Add a W-2 employee or 1099 contractor below.',
@@ -31,7 +31,7 @@ function renderRunSummary(lastRun: PayRunRecord | undefined): string {
   const postLabel = lastRun.ledgerEntryNumber !== null
     ? `Posted as Entry #${String(lastRun.ledgerEntryNumber)}`
     : 'Not posted yet';
-  return `<p class="sov-metric-sub">Latest pay run: <strong>${escapeHtml(lastRun.runId)}</strong> (${escapeHtml(lastRun.payDate)}) &middot; Gross ${escapeHtml(formatMoney(lastRun.totalGrossCents))} &middot; Net ${escapeHtml(formatMoney(lastRun.totalNetCents))} &middot; ${postLabel}</p>`;
+  return `<p class="sov-metric-sub">Latest pay run: <strong>${escapeHtml(lastRun.runId)}</strong> (${escapeHtml(lastRun.payDate)}) &middot; Gross ${escapeHtml(formatMoney(lastRun.totalGrossCents, { grouping: true }))} &middot; Net ${escapeHtml(formatMoney(lastRun.totalNetCents, { grouping: true }))} &middot; ${postLabel}</p>`;
 }
 
 /** Renders the local W-2/1099 Team & Payroll card. */

@@ -171,8 +171,25 @@ begin
   FolderPage.Add('Shared folder');
 end;
 
+procedure StopBundledNodeProcesses;
+var
+  ResultCode: Integer;
+  AppDir: String;
+  PsCmd: String;
+begin
+  AppDir := ExpandConstant('{app}');
+  StringChangeEx(AppDir, '''', '''''', True);
+  PsCmd := '-NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-CimInstance Win32_Process -Filter ''Name = "node.exe"'' | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith(''' + AppDir + '\runtime\'', [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"';
+  Exec('powershell.exe', PsCmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(400);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then
+  begin
+    StopBundledNodeProcesses;
+  end;
   if CurStep = ssPostInstall then
   begin
     WriteSetupJson;

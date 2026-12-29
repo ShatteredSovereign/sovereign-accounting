@@ -30,7 +30,7 @@ function renderQueueTable(proposals: readonly Proposal[], accounts: readonly Acc
   const rows = proposals
     .map((p) => {
       const idStr = String(p.id);
-      const total = formatMoney(proposalTotalCents(p));
+      const total = formatMoney(proposalTotalCents(p), { grouping: true });
       const btn = `<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-approve-${idStr}" data-action="approve-proposal" data-id="${idStr}">Approve</button>`;
       return `<tr><td class="sov-num">#${idStr}</td><td>${escapeHtml(p.entry.date)}</td><td>${escapeHtml(p.entry.memo)}</td><td>${categorySelect(p, accounts)}</td><td class="sov-num">${escapeHtml(total)}</td><td>${renderBadge('Balanced', 'ok')}</td><td>${btn}</td></tr>`;
     })

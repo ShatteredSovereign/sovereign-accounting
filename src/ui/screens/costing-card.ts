@@ -24,16 +24,16 @@ export function renderCostingCard(session: UiWorkspaceSession): string {
       ],
       rows: summary.jobs.map((j) => [
         { text: `${j.jobId} — ${j.name}` },
-        { text: formatMoney(j.totalCostCents), numeric: true },
-        { text: formatMoney(j.wipBalanceCents), numeric: true },
-        { text: formatMoney(j.billedRevenueCents), numeric: true },
-        { text: formatMoney(j.grossMarginCents), numeric: true },
+        { text: formatMoney(j.totalCostCents, { grouping: true }), numeric: true },
+        { text: formatMoney(j.wipBalanceCents, { grouping: true }), numeric: true },
+        { text: formatMoney(j.billedRevenueCents, { grouping: true }), numeric: true },
+        { text: formatMoney(j.grossMarginCents, { grouping: true }), numeric: true },
         { text: `${(j.realizationBps / 100).toFixed(1)}%`, numeric: true },
       ]),
       emptyMessage: 'No jobs tracked yet. Add a job below or import a sealed sovereign.time-billing.v1 handoff.',
     });
     const controls = [
-      `<p class="sov-metric-sub">Jobs: <strong>${summary.jobCount}</strong> | WIP: <strong>${escapeHtml(formatMoney(summary.totalWipBalanceCents))}</strong> | Billed: <strong>${escapeHtml(formatMoney(summary.totalBilledRevenueCents))}</strong> | Realization: <strong>${(summary.portfolioRealizationBps / 100).toFixed(1)}%</strong></p>`,
+      `<p class="sov-metric-sub">Jobs: <strong>${summary.jobCount}</strong> | WIP: <strong>${escapeHtml(formatMoney(summary.totalWipBalanceCents, { grouping: true }))}</strong> | Billed: <strong>${escapeHtml(formatMoney(summary.totalBilledRevenueCents, { grouping: true }))}</strong> | Realization: <strong>${(summary.portfolioRealizationBps / 100).toFixed(1)}%</strong></p>`,
       '<div class="sov-row sov-mb-sm">',
       '<input id="sov-costing-job-id" data-testid="costing-job-id" class="sov-input" placeholder="Job ID (e.g. ENG-2026-01)" aria-label="Job ID"/>',
       '<input id="sov-costing-job-name" data-testid="costing-job-name" class="sov-input" placeholder="Job Name" aria-label="Job Name"/>',

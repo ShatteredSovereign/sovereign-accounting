@@ -27,7 +27,7 @@ function renderCheckList(items: readonly LedgerItem[], clearedIds: ReadonlySet<s
       return [
         '<label class="sov-check-row">',
         `<span><input type="checkbox" data-testid="reconcile-toggle-${escapeHtml(item.entryRef)}" data-action="reconcile-toggle" data-id="${escapeHtml(item.entryRef)}"${checked}/> ${escapeHtml(item.date)} — ${escapeHtml(item.memo)}</span>`,
-        `<span class="sov-num">${formatMoney(item.amountCents)}</span>`,
+        `<span class="sov-num">${formatMoney(item.amountCents, { grouping: true })}</span>`,
         '</label>',
       ].join('');
     })
@@ -59,7 +59,7 @@ export function renderReconcileScreen(session: UiWorkspaceSession, books: Books)
   const diffTone = report.differenceCents === 0n ? 'ok' : 'warn';
   const diffBanner = renderBanner({
     tone: diffTone,
-    message: `Statement Ending: ${formatMoney(session.statementEndingCents)} | Cleared Balance: ${formatMoney(report.clearedLedgerEndingCents)} | Difference: ${formatMoney(report.differenceCents)}`,
+    message: `Statement Ending: ${formatMoney(session.statementEndingCents, { grouping: true })} | Cleared Balance: ${formatMoney(report.clearedLedgerEndingCents, { grouping: true })} | Difference: ${formatMoney(report.differenceCents, { grouping: true })}`,
     actionHtml: `<span data-testid="reconcile-diff-banner">${report.differenceCents === 0n ? 'Reconciled ($0.00)' : 'In Progress'}</span>`,
   });
 
