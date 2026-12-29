@@ -482,13 +482,21 @@ def pick_windows_file(file_path: Path, timeout=15):
         # Fallback: first EditControl inside ComboBox "File name:"
         edit = find_ctrl(dlg, control_types=("EditControl",), name_sub="File name", timeout=5)
     set_edit(edit, str(file_path), use_keys=False)
-    time.sleep(0.3)
-    open_btn = dlg.ButtonControl(Name="Open")
-    if open_btn.Exists(3, 0.2):
-        open_btn.Click(simulateMove=True)
-    else:
-        auto.SendKeys("{Enter}")
-    time.sleep(0.8)
+    time.sleep(0.4)
+    auto.SendKeys("{Enter}", waitTime=0.5)
+    for _ in range(6):
+        if not dlg.Exists(0.4, 0.1):
+            break
+        open_btn = dlg.ButtonControl(Name="Open")
+        if open_btn.Exists(0.3, 0.1):
+            try:
+                open_btn.GetInvokePattern().Invoke()
+            except Exception:
+                open_btn.Click(simulateMove=True)
+        else:
+            auto.SendKeys("{Enter}", waitTime=0.3)
+        time.sleep(0.5)
+    time.sleep(0.6)
 
 
 def collect_visible_text(root, max_chars=8000) -> str:
