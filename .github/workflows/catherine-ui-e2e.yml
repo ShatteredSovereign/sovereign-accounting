@@ -1,0 +1,41 @@
+name: Catherine Real-UI Video E2E (0.2.9 -> 0.2.10)
+
+on:
+  push:
+    branches:
+      - test/catherine-ui-e2e
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catherine-ui-e2e:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Python Playwright + UIA + Pillow and verify ffmpeg
+        shell: pwsh
+        run: |
+          python -m pip install --quiet playwright uiautomation pillow
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --no-progress -y | Out-Null
+          }
+          ffmpeg -version | Select-Object -First 1
+
+      - name: Run 100% Real-UI Click-Through & Video E2E (0.2.9 -> 0.2.10)
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+          E2E_OUT_DIR: ${{ github.workspace }}\catherine-ui-out
+        run: python scripts/catherine-ui-e2e.py
+
+      - name: Upload Videos, Screenshots & Summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: catherine-ui-e2e-v0210
+          path: catherine-ui-out
+          retention-days: 7
