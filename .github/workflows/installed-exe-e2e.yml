@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/installed-exe-e2e.yml"
-      - "scripts/installed-exe-e2e.mjs"
+      - "scripts/installed-exe-e2e.py"
   workflow_dispatch:
 
 permissions:
@@ -16,10 +16,6 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
 
       - name: Download and verify Sovereign-Suite-Setup-0.2.3.exe
         shell: pwsh
@@ -44,29 +40,21 @@ jobs:
           Write-Host "Installed EXE: $($hit.FullName)"
           "SOVEREIGN_EXE_PATH=$($hit.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Ensure ffmpeg and playwright-core are ready
+      - name: Ensure ffmpeg and Python UIA are ready
         shell: pwsh
         run: |
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
             choco install ffmpeg -y --no-progress
           }
           ffmpeg -version | Select-Object -First 2
-          mkdir "$env:RUNNER_TEMP\pw-e2e" -Force | Out-Null
-          Push-Location "$env:RUNNER_TEMP\pw-e2e"
-          npm init -y | Out-Null
-          npm install playwright-core --no-audit --no-fund | Out-Null
-          Pop-Location
+          python -m pip install --quiet uiautomation pillow
 
-      - name: Run real installed EXE click-through + screen video recording
+      - name: Run real installed EXE UIA click-through + screen video recording
         shell: pwsh
         env:
-          NODE_PATH: ${{ runner.temp }}\pw-e2e\node_modules
           E2E_OUT_DIR: ${{ github.workspace }}\installed-exe-e2e-out
         run: |
-          New-Item -Path "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments" -Force | Out-Null
-          New-ItemProperty -Path "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments" -Name "*" -Value "--remote-debugging-port=9222" -PropertyType String -Force | Out-Null
-          Copy-Item scripts/installed-exe-e2e.mjs "$env:RUNNER_TEMP\pw-e2e\installed-exe-e2e.mjs"
-          node "$env:RUNNER_TEMP\pw-e2e\installed-exe-e2e.mjs"
+          python scripts/installed-exe-e2e.py
 
       - name: Upload videos, screenshots, and summary
         if: always()
