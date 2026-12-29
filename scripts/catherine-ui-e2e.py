@@ -540,7 +540,7 @@ def open_module(win, mod_name: str):
     click_btn(win, mod_name, exact=False, timeout=15)
     time.sleep(1.5)
     try:
-        btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Open module workspace", timeout=3)
+        btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Open module workspace", timeout=8)
         click_ctrl(btn)
         time.sleep(1.5)
     except Exception:
