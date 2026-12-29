@@ -274,7 +274,7 @@ def real_os_drag_drop(sx: int, sy: int, tx: int, ty: int):
 
 def find_dropzone_center(win):
     shell_doc = get_shell_doc(win)
-    dz = find_control(shell_doc, name_sub="PDF, CSV, XLSX", timeout=5)
+    dz = find_control(win, name_sub="PDF, CSV, XLSX", timeout=5)
     if dz is not None:
         r = dz.BoundingRectangle
         if r.width() > 40 and r.height() > 20:
@@ -374,15 +374,15 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
     ensure_app_foreground(win)
     shell_doc = get_shell_doc(win)
 
-    btn = find_control(shell_doc, control_type="ButtonControl", exact_name=mod_name, timeout=8) or \
-          find_control(shell_doc, control_type="ButtonControl", name_sub=mod_name, timeout=4)
+    btn = find_control(win, control_type="ButtonControl", exact_name=mod_name, timeout=8) or \
+          find_control(win, control_type="ButtonControl", name_sub=mod_name, timeout=4)
     if btn is None:
         check(f"mod_{mod_id}_open", False, f"Sidebar button not found: {mod_name}")
         return
     btn.Click(simulateMove=True)
     time.sleep(0.5)
 
-    open_btn = find_control(shell_doc, control_type="ButtonControl", name_sub="Open module workspace", timeout=6)
+    open_btn = find_control(win, control_type="ButtonControl", name_sub="Open module workspace", timeout=6)
     if open_btn is not None:
         open_btn.Click(simulateMove=True)
         time.sleep(1.8)
@@ -595,41 +595,41 @@ try:
     time.sleep(0.5)
 
     shell_doc = get_shell_doc(win)
-    click_btn(shell_doc, "Assistant & BYOK")
+    click_btn(win, "Assistant & BYOK")
     time.sleep(0.8)
-    asst_txt = collect_all_text(shell_doc)
+    asst_txt = collect_all_text(win)
     has_providers = all(p in asst_txt for p in ("OpenAI", "Anthropic", "xAI", "Google"))
     check("wf2_assistant_byok_guides", has_providers and ("Built-in" in asst_txt or "deterministic" in asst_txt.lower()), "Assistant deterministic badge + all 4 BYOK provider guides visible")
 
-    chip = find_control(shell_doc, control_type="ButtonControl", name_sub="Data Folder", timeout=4)
+    chip = find_control(win, control_type="ButtonControl", name_sub="Data Folder", timeout=4)
     if chip:
         chip.Click(simulateMove=True)
         time.sleep(0.5)
-    q_edit = find_control(shell_doc, control_type="EditControl", name_sub="question", timeout=4)
+    q_edit = find_control(win, control_type="EditControl", name_sub="question", timeout=4)
     if q_edit:
         set_edit_value(q_edit, "How do I open Form 1040?")
-        click_btn(shell_doc, "Ask", exact=True)
+        click_btn(win, "Ask", exact=True)
         time.sleep(0.6)
-    chat_txt = collect_all_text(shell_doc)
+    chat_txt = collect_all_text(win)
     check("wf2_assistant_chat_answered", "Tax Prep" in chat_txt or "1040" in chat_txt, "Assistant answered deterministic chat query")
     shot("06-assistant-chat.png")
 
-    api_edit = find_control(shell_doc, control_type="EditControl", name_sub="API key", timeout=4)
+    api_edit = find_control(win, control_type="EditControl", name_sub="API key", timeout=4)
     if api_edit:
         set_edit_value(api_edit, "sk-e2e-synthetic-test-key-000000")
-        click_btn(shell_doc, "Save", exact=True)
+        click_btn(win, "Save", exact=True)
         time.sleep(0.6)
         check("wf2_byok_saved", True, "Saved synthetic BYOK key in Assistant drawer")
         shot("07-byok-saved.png")
 
     # Close Assistant drawer using its aria-label="Close Assistant" button (visible at top-right of drawer)
-    close_asst = find_control(shell_doc, control_type="ButtonControl", name_sub="Close Assistant", timeout=6)
+    close_asst = find_control(win, control_type="ButtonControl", name_sub="Close Assistant", timeout=6)
     if close_asst is not None:
         close_asst.Click(simulateMove=True)
     else:
-        click_btn(shell_doc, "Assistant & BYOK")
+        click_btn(win, "Assistant & BYOK")
     time.sleep(0.6)
-    after_close_txt = collect_all_text(shell_doc)
+    after_close_txt = collect_all_text(win)
     check("wf2_assistant_drawer_closed", "Bring Your Own AI Key" not in after_close_txt, "Assistant drawer closed cleanly before drag-and-drop")
 
     # Arrange Sovereign Suite (LEFT 58%) and Windows Explorer (RIGHT 42%) side-by-side with ZERO overlap!
@@ -644,7 +644,7 @@ try:
     time.sleep(0.4)
 
     # Open Sovereign Accounting first so dropzone is visible on the left
-    click_btn(shell_doc, "Sovereign Accounting")
+    click_btn(win, "Sovereign Accounting")
     time.sleep(0.4)
 
     # REAL Windows Explorer OLE Drag-and-Drop of ALL 10 supported types + .exe rejection
@@ -682,8 +682,8 @@ try:
         accepted_count = 0
         rejected_exe = False
         for mod_label, fname, expect_ok in drag_matrix:
-            mod_btn = find_control(shell_doc, control_type="ButtonControl", exact_name=mod_label, timeout=5) or \
-                      find_control(shell_doc, control_type="ButtonControl", name_sub=mod_label, timeout=3)
+            mod_btn = find_control(win, control_type="ButtonControl", exact_name=mod_label, timeout=5) or \
+                      find_control(win, control_type="ButtonControl", name_sub=mod_label, timeout=3)
             if mod_btn:
                 mod_btn.Click(simulateMove=True)
                 time.sleep(0.35)
@@ -714,7 +714,7 @@ try:
             real_os_drag_drop(sx, sy, tx, ty)
             time.sleep(0.45)
 
-            after_txt = collect_all_text(shell_doc)
+            after_txt = collect_all_text(win)
             if expect_ok:
                 ok = fname in after_txt
                 if ok:
@@ -745,14 +745,14 @@ try:
     time.sleep(0.5)
     ensure_app_foreground(win)
 
-    click_btn(shell_doc, "Sovereign Accounting")
+    click_btn(win, "Sovereign Accounting")
     time.sleep(0.3)
-    path_edit = find_control(shell_doc, control_type="EditControl", name_sub="path", timeout=5)
+    path_edit = find_control(win, control_type="EditControl", name_sub="path", timeout=5)
     if path_edit:
         set_edit_value(path_edit, str(FIXTURES_DIR / "bank-chase.csv"))
-        click_btn(shell_doc, "Ingest from path")
+        click_btn(win, "Ingest from path")
         time.sleep(0.5)
-        ptxt = collect_all_text(shell_doc)
+        ptxt = collect_all_text(win)
         check("wf2_path_ingest_verified", "bank-chase.csv" in ptxt, "Ingest from local file path succeeded")
     rec2.stop()
 
@@ -788,9 +788,9 @@ try:
 
     # Check for Updates (live manifest -> 0.2.5)
     ensure_app_foreground(win)
-    click_btn(shell_doc, "Check for Updates")
+    click_btn(win, "Check for Updates")
     time.sleep(2.5)
-    upd_txt = collect_all_text(shell_doc)
+    upd_txt = collect_all_text(win)
     check(
         "wf4_check_for_updates_live_025",
         ("0.2.5" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
@@ -798,16 +798,16 @@ try:
     )
     shot("12-check-for-updates-025.png")
 
-    click_btn(shell_doc, "Bug Report")
+    click_btn(win, "Bug Report")
     time.sleep(0.6)
     shot("13-bug-report-drawer.png")
-    click_btn(shell_doc, "Close", exact=True)
+    click_btn(get_shell_doc(win), "Close", exact=True)
     time.sleep(0.4)
 
-    click_btn(shell_doc, "Feature Request")
+    click_btn(win, "Feature Request")
     time.sleep(0.6)
     shot("14-feature-request-drawer.png")
-    click_btn(shell_doc, "Close", exact=True)
+    click_btn(get_shell_doc(win), "Close", exact=True)
     time.sleep(0.4)
 
     loaded_mods = sum(1 for v in summary["moduleCoverage"].values() if v.get("loaded"))
