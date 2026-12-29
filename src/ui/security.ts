@@ -180,3 +180,5 @@ export function readJsonBody(req: IncomingMessage, maxBytes = MAX_UI_BODY_BYTES)
     req.on('error', () => { finish({ ok: false, status: HTTP_BAD_REQUEST, error: 'Request stream error' }); });
   });
 }
+
+export { CPA_PRESENTATION_CSS, CPA_PRESENTATION_JS } from './cpa-presentation.ts';

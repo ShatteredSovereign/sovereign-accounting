@@ -128,9 +128,12 @@ def _reset_horizontal(doc):
 def _content_top(doc, nodes):
     top = doc.BoundingRectangle.top
     bottoms = []
+    header_scrolled_away = False
     for ctrl, name in nodes:
         if name in ("Paper-Light", "Quick Jump Ctrl+K") and ctrl.ControlTypeName == "ButtonControl":
             r = ctrl.BoundingRectangle
+            if r.height() > 0 and r.bottom <= top:
+                header_scrolled_away = True
             if top <= r.bottom <= top + 160:
                 bottoms.append(r.bottom + 2)
                 # Use the actual bottom of the sticky header, including its padding.
@@ -146,7 +149,7 @@ def _content_top(doc, nodes):
                             break
                     except Exception:
                         break
-    return max(bottoms) if bottoms else top + 98
+    return max(bottoms) if bottoms else (top if header_scrolled_away else top + 98)
 
 
 def _form_pane(target, doc):

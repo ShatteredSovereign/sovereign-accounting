@@ -1,15 +1,15 @@
-import { CPA_PRESENTATION_CSS, CPA_PRESENTATION_JS } from './cpa-presentation.ts';
 /**
  * Loopback-only HTTP server for `sa ui`.
  * Enforces 127.0.0.1 bind, Host/Origin/CSRF checks, strict CSP, and optional JSONL debug logging.
  */
-
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { handleCoreApiRoute } from './api.ts';
 import { createUiDebugLogger, logUiServerError, type UiDebugLogger } from './debug-log.ts';
 import { buildDesignSystemCss, renderSovereignEmblemSvg } from './design-system/index.ts';
 import {
+  CPA_PRESENTATION_CSS,
+  CPA_PRESENTATION_JS,
   assertLoopbackBindHost,
   enforceRequestSecurity,
   generateCsrfToken,
