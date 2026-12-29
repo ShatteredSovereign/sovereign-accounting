@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Real installed Sovereign Suite v0.2.5 Windows desktop (.exe) full-coverage click-through E2E.
+Real installed Sovereign Suite v0.2.6 Windows desktop (.exe) full-coverage click-through E2E.
 - Verifies dark navy native Windows title bar via pixel sampling + screenshots
 - Walks fresh onboarding, license rejection, evaluation mode, partner 2FA TOTP, Assistant & BYOK
 - Performs REAL Windows Explorer OLE drag-and-drop (side-by-side non-overlapping windows) for all 10 supported file types + .exe rejection
@@ -80,7 +80,7 @@ if not EXE_PATH or not Path(EXE_PATH).exists():
 (FIXTURES_DIR / "blocked-script.exe").write_bytes(b"MZfake-exe")
 
 summary = {
-    "version": "0.2.5",
+    "version": "0.2.6",
     "exe": EXE_PATH,
     "dataDir": str(DATA_DIR),
     "titlebarRgb": None,
@@ -98,7 +98,22 @@ def check(name: str, ok: bool, detail: str):
     if not ok:
         summary["errors"].append(f"{name}: {detail}")
 
+def dismiss_start_menu():
+    """Close the Windows Start/Search overlay if a stray key opened it."""
+    try:
+        start = auto.WindowControl(searchDepth=1, Name="Start")
+        if start.Exists(0.2):
+            auto.SendKeys("{Esc}")
+            time.sleep(0.25)
+        search = auto.WindowControl(searchDepth=1, Name="Search")
+        if search.Exists(0.15):
+            auto.SendKeys("{Esc}")
+            time.sleep(0.2)
+    except Exception:
+        pass
+
 def shot(name: str):
+    dismiss_start_menu()
     p = SHOTS_DIR / name
     ImageGrab.grab().save(p)
     summary["screenshots"].append(name)
@@ -109,6 +124,7 @@ def kill_stray_browsers():
 
 def ensure_app_foreground(win):
     kill_stray_browsers()
+    dismiss_start_menu()
     try:
         hwnd = wintypes.HWND(win.NativeWindowHandle)
         user32.SetForegroundWindow(hwnd)
@@ -368,6 +384,18 @@ def dismiss_module_overlays(iframe_doc):
     # Handle Terms of Use gate (e.g. Tax Prep / Accounting)
     accept = find_control(iframe_doc, control_type="ButtonControl", name_sub="Accept Terms", timeout=1.5)
     if accept is not None:
+        boxes = find_all_controls(iframe_doc, {"CheckBoxControl"}, max_depth=12)
+        for box in boxes:
+            try:
+                pat = box.GetTogglePattern()
+                if pat is not None and pat.ToggleState == 0:
+                    pat.Toggle()
+                    time.sleep(0.15)
+            except Exception:
+                try:
+                    box.Click(simulateMove=False)
+                except Exception:
+                    pass
         edits = find_all_controls(iframe_doc, {"EditControl"}, max_depth=10)
         if edits:
             try:
@@ -439,7 +467,10 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
         check(f"mod_{mod_id}_iframe", False, "Module iframe DocumentControl did not load")
         return
 
-    blocked = ("refused to connect" in initial_text.lower()) or ("blocked" in initial_text.lower() and len(initial_text) < 200)
+    low_initial = initial_text.lower()
+    placeholder = "this module workspace is running on this computer only" in low_initial
+    raw_json_error = low_initial.strip().startswith("{") and "error" in low_initial
+    blocked = ("refused to connect" in low_initial) or ("cross-origin request blocked" in low_initial) or placeholder or raw_json_error or ("blocked" in low_initial and len(initial_text) < 200)
     non_empty = len(initial_text.strip()) >= 25
     shot(f"{shot_prefix}.png")
     check(
@@ -611,7 +642,7 @@ try:
     time.sleep(1.5)
 
     shell_txt = collect_all_text(win)
-    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.5" in shell_txt, "Main Suite shell loaded with v0.2.5, Partner, and 11 modules")
+    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.6" in shell_txt, "Main Suite shell loaded with v0.2.6, Partner, and 11 modules")
     shot("05-shell-home-dark-titlebar.png")
     rec1.stop()
 
@@ -824,15 +855,15 @@ try:
     for mid, mname, sprefix in remaining_modules:
         walk_module_workspace(win, mid, mname, sprefix)
 
-    # Check for Updates (live manifest -> 0.2.5)
+    # Check for Updates (live manifest -> 0.2.6)
     ensure_app_foreground(win)
     click_btn(win, "Check for Updates")
     time.sleep(2.5)
     upd_txt = collect_all_text(win)
     check(
         "wf4_check_for_updates_live_025",
-        ("0.2.5" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
-        "Live native Check for Updates returned v0.2.5",
+        ("0.2.6" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
+        "Live native Check for Updates returned v0.2.6",
     )
     shot("12-check-for-updates-025.png")
 
@@ -850,7 +881,12 @@ try:
 
     loaded_mods = sum(1 for v in summary["moduleCoverage"].values() if v.get("loaded"))
     total_controls = sum(len(v.get("controlsClicked", [])) for v in summary["moduleCoverage"].values())
-    check("wf4_all_11_modules_deep_walked", loaded_mods == 11, f"{loaded_mods}/11 module workspaces loaded live with verified module-specific content, {total_controls} inner controls/tabs walked")
+    zero_controls = [k for k, v in summary["moduleCoverage"].items() if len(v.get("controlsClicked", [])) == 0]
+    check(
+        "wf4_all_11_modules_deep_walked",
+        loaded_mods == 11 and not zero_controls,
+        f"{loaded_mods}/11 module workspaces loaded live with verified module-specific content, {total_controls} inner controls/tabs walked, zero-control modules: {zero_controls or 'none'}",
+    )
     data_entries = [p.name for p in DATA_DIR.iterdir()]
     check("wf4_data_folder_populated", len(data_entries) > 0, f"Data Folder entries: {', '.join(data_entries)}")
     rec4.stop()
@@ -867,4 +903,4 @@ finally:
 if summary["errors"]:
     print("E2E FAILURES:", summary["errors"], flush=True)
     sys.exit(1)
-print("ALL INSTALLED-EXE v0.2.5 FULL-COVERAGE UIA E2E WORKFLOWS PASSED!", flush=True)
+print("ALL INSTALLED-EXE v0.2.6 FULL-COVERAGE UIA E2E WORKFLOWS PASSED!", flush=True)
