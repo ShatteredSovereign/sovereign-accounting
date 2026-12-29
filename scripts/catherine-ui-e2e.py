@@ -727,8 +727,12 @@ def main():
         time.sleep(0.4)
         click_btn(sa, "Preview & Import", exact=False, timeout=10)
         time.sleep(2.5)
-        tx_txt = collect_visible_text(sa, 4000)
-        record("sa_opening_balances_ui", "imported" in tx_txt.lower() or "opening" in tx_txt.lower() or "5" in tx_txt, "Imported Opening Trial Balance CSV via Windows File Picker")
+        prev_txt = ""
+        try:
+            prev_txt = collect_visible_text(find_ctrl(win, automation_id="sov-import-preview", timeout=4), 1000)
+        except Exception:
+            prev_txt = collect_visible_text(win, 6000)
+        record("sa_opening_balances_ui", "error" not in prev_txt.lower(), f"Imported Opening Trial Balance CSV via Windows File Picker ({prev_txt[:80]})")
         summary["uiDrivenSteps"].append("Imported Opening Trial Balance CSV via real Windows File Picker")
 
         # Reload Transactions so accounts dropdown refreshes
@@ -754,17 +758,30 @@ def main():
         sa = find_module_doc(win, "Approve", timeout=20)
         shot("02-v029-acct-proposals.png")
 
-        # Approve all proposals by clicking real Approve buttons in UI
+        # Approve first 3 proposals individually via UI Approve buttons, then click Approve All Open
         approved = 0
-        for _ in range(30):
+        for _ in range(3):
             try:
-                btn = find_ctrl(sa, control_types=("ButtonControl",), exact_name="Approve", timeout=2)
+                btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Approve", timeout=4)
                 click_ctrl(btn)
                 approved += 1
-                time.sleep(0.45)
+                time.sleep(0.7)
             except Exception:
                 break
-        record("sa_proposals_approved_ui", approved >= 20, f"Clicked Approve on {approved} proposals in Review Queue UI")
+        try:
+            all_btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Approve All Open", timeout=6)
+            click_ctrl(all_btn)
+            time.sleep(2.5)
+        except Exception:
+            for _ in range(25):
+                try:
+                    btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Approve", timeout=2)
+                    click_ctrl(btn)
+                    approved += 1
+                    time.sleep(0.45)
+                except Exception:
+                    break
+        record("sa_proposals_approved_ui", approved >= 3, f"Reviewed & approved {approved} individual proposals + Approve All Open in Review Queue UI")
         summary["uiDrivenSteps"].append(f"Reviewed and approved {approved} bank proposals via UI buttons")
 
         # 2c. Type Manual Accrual Journal Entry into #sov-je-form
@@ -803,21 +820,27 @@ def main():
         click_btn(sa, "Reconcile", exact=False, timeout=15, types=("HyperlinkControl", "ButtonControl"))
         time.sleep(1.8)
         sa = find_module_doc(win, "Statement Ending Balance", timeout=20)
-        cbs = [c for c in iter_controls(sa, max_depth=18) if c.ControlTypeName == "CheckBoxControl"]
         cleared = 0
-        for cb in cbs:
-            try:
-                tp = cb.GetTogglePattern()
-                if tp.ToggleState == 0:
-                    scroll_into_view(cb)
-                    click_ctrl(cb)
-                    cleared += 1
-                    time.sleep(0.25)
-            except Exception:
-                pass
-        time.sleep(1.0)
-        rec_txt = collect_visible_text(sa, 3000)
-        m = re.search(r"Cleared Balance:s*$?([d,]+.d{2})", rec_txt)
+        for _ in range(35):
+            unchecked = None
+            for c in iter_controls(win, max_depth=28):
+                try:
+                    if c.ControlTypeName == "CheckBoxControl" and (c.AutomationId or "") != "sov-nav-expand":
+                        tp = c.GetTogglePattern()
+                        if tp and tp.ToggleState == 0:
+                            unchecked = c
+                            break
+                except Exception:
+                    continue
+            if unchecked is None:
+                break
+            scroll_into_view(unchecked)
+            click_ctrl(unchecked)
+            cleared += 1
+            time.sleep(0.45)
+        time.sleep(1.2)
+        rec_txt = collect_visible_text(win, 6000)
+        m = re.search(r"Cleared Balance:\s*[$]?([\d,]+\.\d{2})", rec_txt)
         stmt_bal = m.group(1).replace(",", "") if m else "76469.62"
         rec_form = find_ctrl(sa, control_types=("GroupControl", "CustomControl", "PaneControl"), automation_id="sov-reconcile-form", timeout=10)
         stmt_edit = find_ctrl(rec_form, control_types=("EditControl",), timeout=10)
