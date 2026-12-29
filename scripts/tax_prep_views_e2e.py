@@ -181,7 +181,6 @@ def _scroll_form(pane, target, doc, outer, top, start_of_form):
     if outer is not None:
         _align(outer, pane, top)
     pixels_per_notch = 100.0
-    stalled = 0
     for _ in range(70):
         p = pane.BoundingRectangle
         before = target.BoundingRectangle.top - p.top
@@ -193,10 +192,12 @@ def _scroll_form(pane, target, doc, outer, top, start_of_form):
             delta = before - 84
             sign = -1
         else:
-            delta = before - 30
+            # Leave room above the target so wheel-sized steps cannot hide it.
+            delta = before - 90
             sign = 1 if delta > 0 else -1
-            fully_visible = before >= 4 and before + target.BoundingRectangle.height() <= p.height() - 8
-            if fully_visible and abs(delta) <= max(18, pixels_per_notch * .85):
+            visible_bottom = min(p.bottom, doc.BoundingRectangle.bottom - 18)
+            fully_visible = before >= 12 and target.BoundingRectangle.bottom <= visible_bottom
+            if fully_visible and before <= max(175, 90 + pixels_per_notch):
                 break
 
         count = 1
@@ -211,12 +212,8 @@ def _scroll_form(pane, target, doc, outer, top, start_of_form):
         after = target.BoundingRectangle.top - pane.BoundingRectangle.top
         moved = before - after
         if abs(moved) < 2:
-            stalled += 1
-            if stalled >= 2:
-                break
-        else:
-            stalled = 0
-            pixels_per_notch = max(20.0, abs(moved) / count)
+            break
+        pixels_per_notch = max(20.0, abs(moved) / count)
         if outer is not None:
             _align(outer, pane, top)
     if outer is not None:
