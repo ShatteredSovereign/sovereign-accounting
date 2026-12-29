@@ -1,0 +1,74 @@
+name: Installed EXE Click-Through E2E (Windows)
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/installed-exe-e2e.yml"
+      - "scripts/installed-exe-e2e.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installed-exe-e2e:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Download and verify Sovereign-Suite-Setup-0.2.3.exe
+        shell: pwsh
+        run: |
+          $url = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.3/Sovereign-Suite-Setup-0.2.3.exe"
+          $out = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.3.exe"
+          Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $out).Hash.ToLowerInvariant()
+          Write-Host "Downloaded SHA-256: $hash"
+          if ($hash -ne "2ae170401635f1ef3cdae06f65ec03d34ba6b534415793fcbb9a9834ee6ca4ab") {
+            throw "SHA-256 mismatch: $hash"
+          }
+
+      - name: Install Sovereign Suite v0.2.3 silently like a customer
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.3.exe"
+          $p = Start-Process -FilePath $installer -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exited with code $($p.ExitCode)" }
+          $hit = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter "sovereign-suite-desktop.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $hit) { throw "sovereign-suite-desktop.exe not found after install" }
+          Write-Host "Installed EXE: $($hit.FullName)"
+          "SOVEREIGN_EXE_PATH=$($hit.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Ensure ffmpeg and playwright-core are ready
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress
+          }
+          ffmpeg -version | Select-Object -First 2
+          mkdir "$env:RUNNER_TEMP\pw-e2e" -Force | Out-Null
+          Push-Location "$env:RUNNER_TEMP\pw-e2e"
+          npm init -y | Out-Null
+          npm install playwright-core --no-audit --no-fund | Out-Null
+          Pop-Location
+
+      - name: Run real installed EXE click-through + screen video recording
+        shell: pwsh
+        env:
+          NODE_PATH: ${{ runner.temp }}\pw-e2e\node_modules
+          E2E_OUT_DIR: ${{ github.workspace }}\installed-exe-e2e-out
+        run: |
+          node scripts/installed-exe-e2e.mjs
+
+      - name: Upload videos, screenshots, and summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installed-exe-e2e-v023
+          path: installed-exe-e2e-out
+          retention-days: 7
