@@ -302,20 +302,47 @@ def scroll_into_view(ctrl):
         pass
 
 
+def is_visible_in_desktop(ctrl) -> bool:
+    try:
+        r = ctrl.BoundingRectangle
+        if r.width() <= 0 or r.height() <= 0:
+            return False
+        cx = (r.left + r.right) // 2
+        cy = (r.top + r.bottom) // 2
+        # Never click on the Windows taskbar (bottom 52px of 768px screen) or offscreen
+        return 5 <= cx <= 1018 and 30 <= cy <= 710
+    except Exception:
+        return False
+
+
 def click_ctrl(ctrl):
     scroll_into_view(ctrl)
+    if is_visible_in_desktop(ctrl):
+        try:
+            ctrl.Click(simulateMove=True)
+            return
+        except Exception:
+            pass
+    # If scrolled below the fold or offscreen, prefer UIA InvokePattern / TogglePattern (never clicks taskbar!)
     try:
-        ctrl.Click(simulateMove=True)
-        return
+        ip = ctrl.GetInvokePattern()
+        if ip:
+            ip.Invoke()
+            return
     except Exception:
         pass
     try:
-        ctrl.GetInvokePattern().Invoke()
-        return
+        tp = ctrl.GetTogglePattern()
+        if tp:
+            tp.Toggle()
+            return
     except Exception:
         pass
-    rect = ctrl.BoundingRectangle
-    auto.Click((rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2)
+    try:
+        ctrl.SetFocus()
+        auto.SendKeys("{Enter}", waitTime=0.1)
+    except Exception:
+        pass
 
 
 def click_btn(root, name_sub, exact=False, timeout=15, types=("ButtonControl", "HyperlinkControl")):
@@ -326,9 +353,12 @@ def click_btn(root, name_sub, exact=False, timeout=15, types=("ButtonControl", "
 
 def set_edit(ctrl, value: str, use_keys: bool = False):
     scroll_into_view(ctrl)
-    try:
-        ctrl.Click(simulateMove=True)
-    except Exception:
+    if is_visible_in_desktop(ctrl):
+        try:
+            ctrl.Click(simulateMove=True)
+        except Exception:
+            ctrl.SetFocus()
+    else:
         try:
             ctrl.SetFocus()
         except Exception:
@@ -340,7 +370,6 @@ def set_edit(ctrl, value: str, use_keys: bool = False):
             if vp:
                 vp.SetValue(value)
                 time.sleep(0.1)
-                # Fire change/input by pressing End
                 auto.SendKeys("{End}", waitTime=0.05)
                 return
         except Exception:
