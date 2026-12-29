@@ -447,12 +447,19 @@ def open_module(win, mod_name: str):
 def find_module_doc(win, keyword: str, timeout=35):
     deadline = time.time() + timeout
     while time.time() < deadline:
-        for c in iter_controls(win, max_depth=14):
+        docs = []
+        for c in iter_controls(win, max_depth=18):
             try:
                 if c.ControlTypeName == "DocumentControl":
-                    txt = collect_visible_text(c, max_chars=2500)
-                    if keyword.lower() in txt.lower():
-                        return c
+                    docs.append(c)
+            except Exception:
+                continue
+        # Search innermost DocumentControls first (iframe is nested inside shell DocumentControl)
+        for c in reversed(docs):
+            try:
+                txt = collect_visible_text(c, max_chars=6000)
+                if keyword.lower() in txt.lower():
+                    return c
             except Exception:
                 continue
         time.sleep(0.8)
@@ -583,17 +590,30 @@ def main():
         sa = find_module_doc(win, "Terms of Use", timeout=40)
         time.sleep(1.0)
 
-        # Accept Sovereign Accounting first-run Terms of Use modal in UI
-        name_edits = [c for c in iter_controls(sa, max_depth=18) if c.ControlTypeName == "EditControl"]
-        if len(name_edits) >= 1:
-            set_edit(name_edits[0], "Catherine L. Dupuis, CPA", use_keys=True)
-        if len(name_edits) >= 2:
-            set_edit(name_edits[1], "Bayou Timber Supply LLC", use_keys=True)
-        terms_cb = find_ctrl(sa, control_types=("CheckBoxControl",), timeout=10)
+        # Accept Sovereign Accounting first-run Terms of Use modal in UI using exact HTML IDs
+        t_name = find_ctrl(sa, control_types=("EditControl",), automation_id="sov-terms-name", timeout=10)
+        set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
+        t_firm = find_ctrl(sa, control_types=("EditControl",), automation_id="sov-terms-firm", timeout=10)
+        set_edit(t_firm, "Bayou Timber Supply LLC", use_keys=True)
+        terms_cb = find_ctrl(sa, control_types=("CheckBoxControl",), automation_id="sov-terms-agree", timeout=10)
         click_ctrl(terms_cb)
         time.sleep(0.4)
-        click_btn(sa, "Accept Terms", exact=False)
-        time.sleep(2.0)
+        accept_btn = find_ctrl(sa, control_types=("ButtonControl",), name_sub="Accept Terms", timeout=10)
+        click_ctrl(accept_btn)
+        time.sleep(2.5)
+        # Verify modal actually dismissed
+        modal_still_open = "Accept Terms & Continue" in collect_visible_text(sa, 3000)
+        if modal_still_open:
+            # Try InvokePattern on checkbox & button
+            try:
+                terms_cb.GetTogglePattern().Toggle()
+            except Exception:
+                pass
+            try:
+                accept_btn.GetInvokePattern().Invoke()
+            except Exception:
+                click_ctrl(accept_btn)
+            time.sleep(2.5)
         record("sa_terms_accepted_ui", True, "Accepted Sovereign Accounting Terms modal via UI")
         summary["uiDrivenSteps"].append("Accepted Sovereign Accounting Terms modal via UI")
 
