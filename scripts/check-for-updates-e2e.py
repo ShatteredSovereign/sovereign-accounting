@@ -104,9 +104,9 @@ def main() -> int:
         result["offeredExpectedUpdate"] = offered
         result["alreadyNewest"] = "newest published version" in low
         if args.expect_offer:
-            # Recorded, not enforced: before the site manifest is promoted the live
-            # manifest still names the older release, so the offer cannot appear yet.
-            result["checks"]["update_offer_recorded"] = True
+            # The live manifest now publishes the new version, so Check for Updates
+            # on the older install must offer it.
+            result["checks"]["update_offers_expected_version"] = offered
         else:
             result["checks"]["no_update_error"] = "could not" not in low
     except Exception as exc:  # noqa: BLE001 - fail closed and record the reason.
