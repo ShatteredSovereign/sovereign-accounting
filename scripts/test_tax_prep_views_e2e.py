@@ -408,7 +408,7 @@ class SingleScrollHeaderTest(unittest.TestCase):
     def test_content_can_use_the_top_of_the_page_after_header_scrolls_away(self):
         doc = Node(kind="DocumentControl", x=242, y=0, width=760, height=580)
         header = Node("Paper-Light", "ButtonControl", y=200, parent=doc)
-        header.y = -20
+        header.y = -30
         nodes = views._nodes(doc)
         self.assertEqual(views._content_top(doc, nodes), 0)
         header.y = 10
