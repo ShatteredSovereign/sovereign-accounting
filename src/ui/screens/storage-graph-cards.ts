@@ -38,7 +38,7 @@ export function renderBackupRecoveryCard(session: UiWorkspaceSession): string {
   return `<div data-testid="backup-recovery-card">${renderCard({
     title: `Snapshots & Hardware Recovery (${String(snapshots.length)} saved)`,
     bodyHtml: [
-      `<p class="sov-metric-sub">Plain folder: <code>${escapeHtml(snapshotsDir)}</code> · Zero DPAPI / hardware lock-in · Self-contained <code>VACUUM INTO</code> snapshots.</p>`,
+      `<p class="sov-metric-sub">Backup folder: ${escapeHtml(snapshotsDir)}. These backups can be restored on another computer.</p>`,
       tableHtml,
       '<div class="sov-row sov-mt-sm">',
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-create-snapshot" data-action="create-snapshot">Create Atomic Snapshot</button>',
@@ -73,7 +73,7 @@ export function renderWorkpapersCard(session: UiWorkspaceSession): string {
   return `<div data-testid="workpapers-card">${renderCard({
     title: `Workpaper History & Owner Trash (${String(items.length)} files · ${String(trash.length)} in Trash)`,
     bodyHtml: [
-      `<p class="sov-metric-sub">Client folder: <code>clients/${escapeHtml(safeClient)}/workpapers/</code> · Staff deletes move to owner-only Trash; owners restore single files in one click.</p>`,
+      `<p class="sov-metric-sub">Client: ${escapeHtml(safeClient)}. Files deleted by staff go to the owner's Trash, where the owner can restore them.</p>`,
       tableHtml,
       '<div class="sov-row sov-mt-sm">',
       `<input id="sov-wp-client" type="hidden" value="${escapeHtml(safeClient)}" />`,

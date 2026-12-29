@@ -74,7 +74,7 @@ export function renderOwnerAclDrawer(session: UiWorkspaceSession): string {
       '<div class="sov-stack-sm sov-mb-sm">',
       `<label class="sov-label">Client ID<input id="sov-acl-client-id" data-testid="acl-client-id" class="sov-input sov-full" value="${escapeHtml(activeClientId)}"/></label>`,
       '<label class="sov-label">Access Tier<select id="sov-acl-tier" data-testid="acl-tier-select" class="sov-select sov-full"><option value="standard">Standard Firm</option><option value="assigned_only">Assigned-Team Only</option><option value="partner_only">Partner-Only / VIP Restricted</option></select></label>',
-      '<label class="sov-label">Assigned Seat IDs (comma-separated)<input id="sov-acl-assigned" data-testid="acl-assigned-input" class="sov-input sov-full" placeholder="seat-prep-1, seat-rev-1"/></label>',
+      '<label class="sov-label">Assigned team member IDs (separated by commas)<input id="sov-acl-assigned" data-testid="acl-assigned-input" class="sov-input sov-full" placeholder="Enter team member IDs"/></label>',
       '<button type="button" id="sov-acl-save-btn" data-testid="btn-acl-save-policy" class="sov-btn sov-btn-primary">Save Client ACL Policy</button>',
       '</div>',
       '<hr/>',

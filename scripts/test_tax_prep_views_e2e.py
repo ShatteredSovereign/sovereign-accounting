@@ -377,7 +377,7 @@ class FeedbackSubmissionTests(unittest.TestCase):
         def collect(root, max_depth=16):
             return "\n".join(c.Name for c in root.children)
 
-        summary = {"version": "0.2.9"}
+        summary = {"version": "0.2.10"}
         with tempfile.TemporaryDirectory() as tmp:
             feedback.submit_feedback_reports(
                 win, lambda name, ok, detail: checks.update({name: ok}), lambda name: None,

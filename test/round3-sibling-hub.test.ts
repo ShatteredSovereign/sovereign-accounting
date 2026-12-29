@@ -129,8 +129,8 @@ describe('Round 3 — Sibling UI Hub & Loopback Reverse Proxy', () => {
     assert.equal(rewriteSiblingHtml(withHead, 'payroll'), withHead);
     assert.equal(rewriteSiblingHtml('<div>NoHead</div>', 'eforms'), '<base href="/hub/eforms/"><div>NoHead</div>');
     const desc = getSiblingAppDescriptor('tax-prep')!;
-    const offline = renderSiblingOfflinePage(desc, null, 'Not running');
-    assert.ok(offline.includes('stax ui --port 3101'));
+    const offline = renderSiblingOfflinePage(desc);
+    assert.ok(offline.includes('is currently unavailable'));
   });
 
   it('probes invalid URLs fail-closed without throwing', async () => {
@@ -164,7 +164,7 @@ describe('Round 3 — Sibling UI Hub & Loopback Reverse Proxy', () => {
 
       const unconfigured = await fetch(`${ui.url}/hub/tax-prep/`);
       assert.equal(unconfigured.status, 503);
-      assert.ok((await unconfigured.text()).includes('stax ui --port 3101'));
+      assert.ok((await unconfigured.text()).includes('is currently unavailable'));
 
       const saveRes = await fetch(`${ui.url}/api/hub/siblings`, {
         method: 'POST',

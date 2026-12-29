@@ -117,26 +117,16 @@ export function rewriteSiblingHtml(html: string, slug: SiblingAppSlug): string {
 }
 
 /** Renders an actionable local fallback page when a sibling UI is not configured or not running. */
-export function renderSiblingOfflinePage(
-  desc: SiblingAppDescriptor,
-  endpointUrl: string | null,
-  reason: string,
-): string {
-  const cmd = `${desc.cliBin} ui --port ${String(desc.defaultPort)}`;
-  const endpointLine = endpointUrl === null
-    ? 'No loopback endpoint is registered for this sibling module yet.'
-    : `Configured loopback endpoint: <code>${escapeHtml(endpointUrl)}</code>`;
+export function renderSiblingOfflinePage(desc: SiblingAppDescriptor): string {
   return [
     '<!doctype html><html lang="en"><head><meta charset="utf-8">',
-    `<title>${escapeHtml(desc.name)} — Sovereign Hub</title>`,
+    `<title>${escapeHtml(desc.name)} — Sovereign Suite</title>`,
     '<link rel="stylesheet" href="/assets/sovereign.css">',
     '</head><body class="sov-offline-body"><main class="sov-card">',
-    `<h2>${escapeHtml(desc.name)} (${escapeHtml(desc.packageName)}) is offline</h2>`,
+    `<h2>${escapeHtml(desc.name)} is currently unavailable</h2>`,
     `<p>${escapeHtml(desc.description)}</p>`,
-    `<p>${endpointLine}</p>`,
-    `<p><strong>Status:</strong> ${escapeHtml(reason)}</p>`,
-    `<p>Start the local module UI with: <code>${escapeHtml(cmd)}</code></p>`,
-    '<p>Then register its loopback URL on the <a href="/hub" target="_top">Sibling UI Hub</a> screen.</p>',
+    '<p>Close and reopen Sovereign Suite, then try again. If this continues, send a bug report.</p>',
+    '<p><a href="/hub" target="_top">Return to connected modules</a></p>',
     '</main></body></html>',
   ].join('');
 }
@@ -178,9 +168,8 @@ function sendOfflineFallback(
   res: ServerResponse,
   status: number,
   desc: SiblingAppDescriptor,
-  details: { readonly endpointUrl: string | null; readonly reason: string },
 ): void {
-  const html = renderSiblingOfflinePage(desc, details.endpointUrl, details.reason);
+  const html = renderSiblingOfflinePage(desc);
   res.writeHead(status, { ...PROXY_SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8' });
   res.end(html);
 }
@@ -213,9 +202,9 @@ function sendProxyJson(res: ServerResponse, status: number, error: string): void
   res.end(JSON.stringify({ error }));
 }
 
-function sendGatewayError(res: ServerResponse, spec: ForwardSpec, reason: string): void {
+function sendGatewayError(res: ServerResponse, spec: ForwardSpec): void {
   if (res.headersSent) return;
-  sendOfflineFallback(res, HTTP_BAD_GATEWAY, spec.desc, { endpointUrl: spec.target.origin, reason });
+  sendOfflineFallback(res, HTTP_BAD_GATEWAY, spec.desc);
 }
 
 function attachUpstreamResponse(
@@ -232,14 +221,14 @@ function attachUpstreamResponse(
     if (total <= spec.maxResponseBytes) { chunks.push(chunk); return; }
     overflowed = true;
     upRes.destroy();
-    sendGatewayError(res, spec, 'Upstream response exceeded size cap');
+    sendGatewayError(res, spec);
     done();
   });
   upRes.on('end', () => {
     if (!overflowed) finishUpstreamResponse(upRes, chunks, spec, res);
     done();
   });
-  upRes.on('error', (err: Error) => { sendGatewayError(res, spec, err.message); done(); });
+  upRes.on('error', () => { sendGatewayError(res, spec); done(); });
 }
 
 function forwardToUpstream(spec: ForwardSpec, res: ServerResponse): Promise<void> {
@@ -257,8 +246,8 @@ function forwardToUpstream(spec: ForwardSpec, res: ServerResponse): Promise<void
       },
       (upRes) => { attachUpstreamResponse(upRes, spec, res, done); },
     );
-    upReq.on('timeout', () => { upReq.destroy(); sendGatewayError(res, spec, 'Upstream request timed out'); done(); });
-    upReq.on('error', (err: Error) => { sendGatewayError(res, spec, err.message); done(); });
+    upReq.on('timeout', () => { upReq.destroy(); sendGatewayError(res, spec); done(); });
+    upReq.on('error', () => { sendGatewayError(res, spec); done(); });
     if (spec.body.byteLength > 0) upReq.write(spec.body);
     upReq.end();
   });
@@ -273,7 +262,7 @@ function resolveConfiguredTarget(
   if (desc === undefined) return null;
   const record = loadSiblingEndpoints(dataDir).get(slug);
   if (record === undefined) {
-    sendOfflineFallback(res, HTTP_SERVICE_UNAVAILABLE, desc, { endpointUrl: null, reason: 'Endpoint not configured' });
+    sendOfflineFallback(res, HTTP_SERVICE_UNAVAILABLE, desc);
     return null;
   }
   return { desc, target: new URL(validateLoopbackEndpointUrl(record.baseUrl)) };

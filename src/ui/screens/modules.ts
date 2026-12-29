@@ -27,13 +27,13 @@ export function renderModulesScreen(session: UiWorkspaceSession): string {
   const modules = listModulesWithState(session.dataDir);
   const rows = modules.map(renderModuleRow).join('');
   const tableHtml = [
-    '<p class="sov-metric-sub">Contract: <code>sovereign.module.v1</code>. Turning a module OFF hides its UI and navigation only — your SQLite books, schedules, payroll runs, and documents on disk are never deleted or modified.</p>',
+    '<p class="sov-metric-sub">Turning a module off only hides it from the menu. Your books, schedules, payroll runs, and documents are never deleted or modified.</p>',
     '<div class="sov-table-wrap"><table class="sov-table"><thead><tr><th>Module</th><th>Status</th><th>Action</th></tr></thead>',
     `<tbody>${rows}</tbody></table></div>`,
     '<div id="sov-modules-status" data-testid="modules-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
   ].join('');
   return [
-    '<div><h1 class="sov-h1">Modules &amp; Add-Ons</h1><p class="sov-metric-sub">Enable or hide bolted-in Sovereign modules non-destructively.</p></div>',
-    renderCard({ title: 'Installed Suite Modules (sovereign.module.v1)', bodyHtml: tableHtml }),
+    '<div><h1 class="sov-h1">Modules &amp; Add-Ons</h1><p class="sov-metric-sub">Choose which modules appear in the menu.</p></div>',
+    renderCard({ title: 'Installed Suite Modules', bodyHtml: tableHtml }),
   ].join('\n');
 }
