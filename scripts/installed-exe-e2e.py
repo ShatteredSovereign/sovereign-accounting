@@ -199,7 +199,7 @@ try:
     welcome_txt = collect_all_text(win)
     check("wf1_welcome_zero_context", "Books & Accounting" in welcome_txt and "Tax Prep" in welcome_txt, "Welcome capability grid visible in installed EXE")
 
-    click_btn(win, "Continue")
+    click_btn(win, "Start setup")
     time.sleep(0.7)
     cb = find_control(win, "CheckBoxControl", timeout=10)
     if cb is None:
@@ -219,7 +219,7 @@ try:
     if not edits:
         raise RuntimeError("Data folder EditControl not found")
     set_edit_text(edits[0], str(DATA_DIR))
-    click_btn(win, "Save")
+    click_btn(win, "Use this folder")
     time.sleep(0.7)
 
     # Test invalid SOV1 license rejection first
