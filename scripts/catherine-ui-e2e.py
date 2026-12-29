@@ -433,6 +433,17 @@ def collect_visible_text(root, max_chars=8000) -> str:
     return " | ".join(parts)[:max_chars]
 
 
+
+def open_module(win, mod_name: str):
+    click_btn(win, mod_name, exact=False, timeout=15)
+    time.sleep(1.5)
+    try:
+        btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Open module workspace", timeout=3)
+        click_ctrl(btn)
+        time.sleep(1.5)
+    except Exception:
+        pass
+
 def find_module_doc(win, keyword: str, timeout=35):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -568,7 +579,7 @@ def main():
     v2 = VideoRecorder("02-accounting-bookkeeping-v029.mp4")
     v2.start()
     try:
-        click_btn(win, "Sovereign Accounting", exact=False)
+        open_module(win, "Sovereign Accounting")
         sa = find_module_doc(win, "Terms of Use", timeout=40)
         time.sleep(1.0)
 
@@ -750,7 +761,7 @@ def main():
     v3 = VideoRecorder("03-payroll-v029.mp4")
     v3.start()
     try:
-        click_btn(win, "Sovereign Payroll", exact=False)
+        open_module(win, "Sovereign Payroll")
         sp = find_module_doc(win, "Company Setup", timeout=40)
         time.sleep(1.2)
 
@@ -884,7 +895,7 @@ def main():
         shot("11-v0210-home-after-upgrade.png")
 
         # Verify Sovereign Accounting Reports on screen after upgrade
-        click_btn(win, "Sovereign Accounting", exact=False, timeout=15)
+        open_module(win, "Sovereign Accounting")
         sa = find_module_doc(win, "Reports", timeout=40)
         click_btn(sa, "Reports", exact=False, timeout=15, types=("HyperlinkControl", "ButtonControl"))
         time.sleep(1.8)
@@ -895,7 +906,7 @@ def main():
         record("v0210_acct_preserved_on_screen", "1000" in tb_after and "Trial Balance" in tb_after, "Trial Balance preserved on screen in 0.2.10")
 
         # Verify Sovereign Payroll on screen after upgrade
-        click_btn(win, "Sovereign Payroll", exact=False, timeout=15)
+        open_module(win, "Sovereign Payroll")
         sp = find_module_doc(win, "Bayou Timber Supply LLC", timeout=40)
         time.sleep(1.2)
         sp_after = collect_visible_text(sp, 6000)
