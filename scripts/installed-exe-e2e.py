@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from _ctypes import COMError
 from PIL import ImageGrab
 import uiautomation as auto
 from tax_prep_views_e2e import verify_tax_prep_views
@@ -195,7 +196,10 @@ def collect_all_text(ctrl, max_depth=16):
     def walk(c, d):
         if d > max_depth:
             return
-        name = (c.Name or "").strip()
+        try:
+            name = (c.Name or "").strip()
+        except COMError:
+            return
         if name:
             parts.append(name)
         try:
@@ -220,8 +224,12 @@ def find_control(root, control_type=None, name_sub=None, exact_name=None, timeou
             nonlocal found
             if found is not None or d > max_depth:
                 return
-            ct = c.ControlTypeName
-            nm = (c.Name or "").strip()
+            try:
+                ct = c.ControlTypeName
+                nm = (c.Name or "").strip()
+            except COMError:
+                # WebView2 can remove an accessibility node during a re-render.
+                return
             ok_type = (control_type is None or ct == control_type)
             ok_name = True
             if exact_name is not None:
@@ -247,7 +255,11 @@ def find_all_controls(root, control_types, max_depth=18):
     def walk(c, d):
         if d > max_depth:
             return
-        if c.ControlTypeName in control_types:
+        try:
+            ct = c.ControlTypeName
+        except COMError:
+            return
+        if ct in control_types:
             hits.append(c)
         try:
             for child in c.GetChildren():

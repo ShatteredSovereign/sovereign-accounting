@@ -149,5 +149,34 @@ class TaxPrepViewsTest(unittest.TestCase):
         self.assertFalse(summary["checks"]["mod_tax_prep_worksheets"][0])
 
 
+
+class FormWheelScrollingTest(unittest.TestCase):
+    def test_scrolls_inner_form_when_pane_has_no_accessibility_scroll_pattern(self):
+        doc = Node(kind="DocumentControl", x=320, y=170, width=646, height=485, content=1800)
+        pane = Node(kind="GroupControl", x=357, y=280, width=565, height=360, content=2800, parent=doc)
+        doc.offset = 10
+        content = Node(kind="GroupControl", x=369, y=16, width=526, height=2978, parent=pane)
+        mast = Node(views.MASTHEAD, y=50, parent=content, x=400)
+        status = Node("Filing Status", y=380, parent=content, x=400)
+        end = Node("Estimated tax penalty (see instructions)", y=2700, parent=content, x=400)
+        pane.GetScrollPattern = lambda: None
+        self.assertTrue(views._same(views._form_pane(end, doc), pane))
+
+        def wheel(x, y, notches):
+            pane.offset = max(0, min(2800, pane.offset + notches * 100))
+
+        with patch.object(views.time, "sleep"), patch.object(views, "_wheel", side_effect=wheel):
+            for target in (status, end):
+                label = target.Name
+                shown = views._show(doc, label, SimpleNamespace())
+                self.assertTrue(views._same(shown, target))
+                self.assertGreaterEqual(target.BoundingRectangle.top, pane.BoundingRectangle.top)
+                self.assertLessEqual(target.BoundingRectangle.bottom, pane.BoundingRectangle.bottom)
+                self.assertLessEqual(abs(pane.BoundingRectangle.top - views._content_top(doc, views._nodes(doc))), 10)
+            views._show(doc, views.MASTHEAD, SimpleNamespace(), start_of_form=True)
+            self.assertEqual(pane.offset, 0)
+            self.assertGreater(mast.BoundingRectangle.top, pane.BoundingRectangle.top)
+
+
 if __name__ == "__main__":
     unittest.main()

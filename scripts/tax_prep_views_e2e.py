@@ -110,7 +110,7 @@ def _scroll_by(container, delta):
     travel = height * (100.0 / view - 1.0)
     target = max(0.0, min(100.0, current + delta * 100.0 / travel))
     pat.SetScrollPercent(-1, target)
-    time.sleep(0.3)
+    time.sleep(0.5)
     return True
 
 
@@ -128,11 +128,100 @@ def _content_top(doc, nodes):
     top = doc.BoundingRectangle.top
     bottoms = []
     for ctrl, name in nodes:
-        if name == "Paper-Light" and ctrl.ControlTypeName == "ButtonControl":
+        if name in ("Paper-Light", "Quick Jump Ctrl+K") and ctrl.ControlTypeName == "ButtonControl":
             r = ctrl.BoundingRectangle
             if top <= r.bottom <= top + 160:
-                bottoms.append(r.bottom)
-    return (max(bottoms) + 10) if bottoms else top + 98
+                bottoms.append(r.bottom + 2)
+                # Use the actual bottom of the sticky header, including its padding.
+                node = ctrl
+                for _ in range(3):
+                    try:
+                        node = node.GetParentControl()
+                        if node is None or node.ControlTypeName == "DocumentControl":
+                            break
+                        h = node.BoundingRectangle
+                        if abs(h.top - top) <= 3 and h.height() < 180 and h.width() >= doc.BoundingRectangle.width() * .8:
+                            bottoms.append(h.bottom)
+                            break
+                    except Exception:
+                        break
+    return max(bottoms) if bottoms else top + 98
+
+
+def _form_pane(target, doc):
+    """WebView2 may clip the form in a scrollable group without exposing UIA scrolling."""
+    child = target
+    for _ in range(45):
+        try:
+            parent = child.GetParentControl()
+            if parent is None or parent.ControlTypeName == "DocumentControl":
+                return None
+            pr, cr = parent.BoundingRectangle, child.BoundingRectangle
+            if (parent.ControlTypeName == "GroupControl" and pr.height() > 180
+                    and cr.height() > pr.height() + 40 and pr.width() >= cr.width()):
+                return parent
+            child = parent
+        except Exception:
+            return None
+    return None
+
+
+def _wheel(x, y, notches):
+    import ctypes
+    os_move(x, y)
+    ctypes.windll.user32.mouse_event(0x0001, 0, 0, 0, 0)
+    for _ in range(abs(notches)):
+        delta = -120 if notches > 0 else 120
+        ctypes.windll.user32.mouse_event(0x0800, 0, 0, ctypes.c_ulong(delta & 0xFFFFFFFF), 0)
+        time.sleep(0.04)
+    time.sleep(0.3)
+
+
+def _scroll_form(pane, target, doc, outer, top, start_of_form):
+    if outer is not None:
+        _align(outer, pane, top)
+    pixels_per_notch = 100.0
+    stalled = 0
+    for _ in range(70):
+        p = pane.BoundingRectangle
+        before = target.BoundingRectangle.top - p.top
+        if start_of_form:
+            children = pane.GetChildren()
+            content_top = min((c.BoundingRectangle.top for c in children), default=target.BoundingRectangle.top)
+            if content_top >= p.top:
+                break
+            delta = before - 84
+            sign = -1
+        else:
+            delta = before - 30
+            sign = 1 if delta > 0 else -1
+            fully_visible = before >= 4 and before + target.BoundingRectangle.height() <= p.height() - 8
+            if fully_visible and abs(delta) <= max(18, pixels_per_notch * .85):
+                break
+
+        count = 1
+        if abs(delta) > pixels_per_notch * 2.5:
+            count = min(6, int(abs(delta) / pixels_per_notch) - 1)
+        d = doc.BoundingRectangle
+        upper = max(p.top, top)
+        lower = min(p.bottom, d.bottom - 18)
+        x = (max(p.left, d.left) + min(p.right, d.right)) // 2
+        y = (upper + lower) // 2
+        _wheel(x, y, sign * count)
+        after = target.BoundingRectangle.top - pane.BoundingRectangle.top
+        moved = before - after
+        if abs(moved) < 2:
+            stalled += 1
+            if stalled >= 2:
+                break
+        else:
+            stalled = 0
+            pixels_per_notch = max(20.0, abs(moved) / count)
+        if outer is not None:
+            _align(outer, pane, top)
+    if outer is not None:
+        _align(outer, pane, top)
+
 
 
 def _visible(ctrl, doc, top=None):
@@ -202,6 +291,14 @@ def _show(doc, label, auto, exact=True, start_of_form=False):
             inner = container
         else:
             outer = container
+
+    if inner is None and _find(nodes, MASTHEAD) is not None:
+        pane = _form_pane(target, doc)
+        if pane is not None:
+            _scroll_form(pane, target, doc, outer, top, start_of_form)
+            _reset_horizontal(doc)
+            time.sleep(0.3)
+            return target
 
     if inner is not None:
         if start_of_form:
@@ -310,10 +407,16 @@ def _capture(doc, label, filename, ctx, exact=True, start_of_form=False):
     top = _content_top(doc, _nodes(doc))
     ctx["foreground"](ctx["win"])
     d = doc.BoundingRectangle
-    os_move(d.right - 28, d.bottom - 20)
-    time.sleep(0.25)
+    # Move outside the module so hover tooltips do not cover the capture.
+    os_move(max(10, d.left - 60), d.top + 20)
+    time.sleep(0.5)
     ctx["shot"](filename)
     visible = _visible(target, doc, top - 12)
+    if label != WS_HEADING:
+        pane = _form_pane(target, doc)
+        if pane is not None:
+            pr, tr = pane.BoundingRectangle, target.BoundingRectangle
+            visible = visible and tr.top >= pr.top - 2 and tr.bottom <= pr.bottom + 2
     r = target.BoundingRectangle
     ctx["evidence"][filename] = {
         "target": label,
