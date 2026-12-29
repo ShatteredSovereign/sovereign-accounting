@@ -22,18 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download and verify v0.2.9 and v0.2.10 installers
+      - name: Download and verify v0.2.10 and v0.2.11 installers
         shell: pwsh
         run: |
-          $url029 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.9/Sovereign-Suite-Setup-0.2.9.exe"
-          $out029 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.9.exe"
-          Invoke-WebRequest -Uri $url029 -OutFile $out029 -UseBasicParsing
-          $hash029 = (Get-FileHash -Algorithm SHA256 -Path $out029).Hash.ToLowerInvariant()
-          Write-Host "v0.2.9 SHA-256: $hash029"
-          if ($hash029 -ne "7446b40c658263d0c1725af79639006c6c76aa1bad73a3d531f5105a5bb921ce") {
-            throw "v0.2.9 SHA-256 mismatch: $hash029"
-          }
-
           $url0210 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.10/Sovereign-Suite-Setup-0.2.10.exe"
           $out0210 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.10.exe"
           Invoke-WebRequest -Uri $url0210 -OutFile $out0210 -UseBasicParsing
@@ -43,68 +34,29 @@ jobs:
             throw "v0.2.10 SHA-256 mismatch: $hash0210"
           }
 
-      - name: Verify in-place upgrade 0.2.9 -> 0.2.10 preserves Data Folder byte-for-byte
+          $url0211 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.11/Sovereign-Suite-Setup-0.2.11.exe"
+          $out0211 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.11.exe"
+          Invoke-WebRequest -Uri $url0211 -OutFile $out0211 -UseBasicParsing
+          $hash0211 = (Get-FileHash -Algorithm SHA256 -Path $out0211).Hash.ToLowerInvariant()
+          Write-Host "v0.2.11 SHA-256: $hash0211"
+          if ($hash0211 -ne "433794884f72ee102e41e32142bb4e2e9b9b297a6a436d8bc8044911ee5df73b") {
+            throw "v0.2.11 SHA-256 mismatch: $hash0211"
+          }
+
+      - name: Install v0.2.10 (the version customers update from)
         shell: pwsh
         run: |
-          $inst029 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.9.exe"
-          $p1 = Start-Process -FilePath $inst029 -ArgumentList "/S" -Wait -PassThru
-          if ($p1.ExitCode -ne 0) { throw "v0.2.9 installer exited with code $($p1.ExitCode)" }
-
-          $sentinelDir = Join-Path $env:USERPROFILE "SovereignSuiteUpgradeSentinel"
-          New-Item -ItemType Directory -Force -Path (Join-Path $sentinelDir "books") | Out-Null
-          Set-Content -Path (Join-Path $sentinelDir "firm.json") -Value '{"firm":"Dupuis CPA","version":"0.2.9"}' -Encoding utf8
-          Set-Content -Path (Join-Path $sentinelDir "license.key") -Value 'SOV1.SENTINEL.KEY' -Encoding utf8
-          Set-Content -Path (Join-Path $sentinelDir "books\general-ledger.json") -Value '{"entries":[{"id":1,"debit":10000,"credit":10000}]}' -Encoding utf8
-
-          $before = @{}
-          foreach ($rel in @("firm.json", "license.key", "books\general-ledger.json")) {
-            $before[$rel] = (Get-FileHash -Algorithm SHA256 -Path (Join-Path $sentinelDir $rel)).Hash.ToLowerInvariant()
-          }
-
           $inst0210 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.10.exe"
-          $p2 = Start-Process -FilePath $inst0210 -ArgumentList "/S" -Wait -PassThru
-          if ($p2.ExitCode -ne 0) { throw "v0.2.10 upgrade installer exited with code $($p2.ExitCode)" }
-
-          $installed = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter "sovereign-suite-desktop.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $installed) { throw "sovereign-suite-desktop.exe not found after upgrade" }
-          $deadline = (Get-Date).AddSeconds(45)
-          do {
-            $bytes = [System.IO.File]::ReadAllBytes($installed.FullName)
-            $text = [System.Text.Encoding]::ASCII.GetString($bytes)
-            $has0210 = $text.Contains("0.2.10")
-            if ($has0210) { break }
-            Start-Sleep -Seconds 2
-          } while ((Get-Date) -lt $deadline)
-          if (-not $has0210) {
-            Write-Host "Installed EXE did not contain 0.2.10; rerunning the 0.2.10 installer"
-            $p3 = Start-Process -FilePath $inst0210 -ArgumentList "/S" -Wait -PassThru
-            if ($p3.ExitCode -ne 0) { throw "v0.2.10 reinstall exited with code $($p3.ExitCode)" }
-            $bytes = [System.IO.File]::ReadAllBytes($installed.FullName)
-            $text = [System.Text.Encoding]::ASCII.GetString($bytes)
-            $has0210 = $text.Contains("0.2.10")
-          }
-          if (-not $has0210) { throw "Installed sovereign-suite-desktop.exe is not version 0.2.10" }
-          Write-Host "Installed EXE contains version 0.2.10"
-
-          $after = @{}
-          foreach ($rel in @("firm.json", "license.key", "books\general-ledger.json")) {
-            $fp = Join-Path $sentinelDir $rel
-            if (-not (Test-Path $fp)) { throw "Upgrade deleted sentinel file: $rel" }
-            $h = (Get-FileHash -Algorithm SHA256 -Path $fp).Hash.ToLowerInvariant()
-            $after[$rel] = $h
-            if ($h -ne $before[$rel]) { throw "Upgrade modified sentinel file $rel ($h != $($before[$rel]))" }
-          }
-
+          $p1 = Start-Process -FilePath $inst0210 -ArgumentList "/S" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "v0.2.10 installer exited with code $($p1.ExitCode)" }
           $hit = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter "sovereign-suite-desktop.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $hit) { throw "sovereign-suite-desktop.exe not found after upgrade" }
-          Write-Host "Upgraded EXE: $($hit.FullName)"
+          if (-not $hit) { throw "sovereign-suite-desktop.exe not found after installing 0.2.10" }
+          $ver = $hit.VersionInfo.ProductVersion
+          Write-Host "Installed EXE: $($hit.FullName) ProductVersion $ver"
+          if ($ver -notlike "0.2.10*") { throw "Installed sovereign-suite-desktop.exe is not version 0.2.10 (found $ver)" }
           "SOVEREIGN_EXE_PATH=$($hit.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
           $outDir = Join-Path $env:GITHUB_WORKSPACE "installed-exe-e2e-out"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          @{ ok = $true; from = "0.2.9"; to = "0.2.10"; sentinelDir = $sentinelDir; before = $before; after = $after } |
-            ConvertTo-Json -Depth 4 |
-            Set-Content -Path (Join-Path $outDir "upgrade-preservation.json") -Encoding utf8
 
       - name: Ensure ffmpeg and Python UIA are ready
         shell: pwsh
@@ -126,10 +78,113 @@ jobs:
         run: |
           python scripts/installed-exe-e2e.py
 
+      - name: Prepare Data Folder snapshot helpers
+        shell: pwsh
+        run: |
+          $helpers = Join-Path $env:RUNNER_TEMP "snapshot-helpers.ps1"
+          @'
+          function Get-DataRoots {
+            $roots = [ordered]@{}
+            $roots["data-folder"] = Join-Path $env:USERPROFILE "SovereignSuiteE2EData"
+            $roots["desktop-setup"] = Join-Path $env:APPDATA "org.infinitesystems.sovereign-suite\SovereignSuite"
+            return $roots
+          }
+          function Get-Snapshot {
+            $snap = [ordered]@{}
+            foreach ($entry in (Get-DataRoots).GetEnumerator()) {
+              if (-not (Test-Path -LiteralPath $entry.Value)) { continue }
+              Get-ChildItem -LiteralPath $entry.Value -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
+                $rel = $_.FullName.Substring($entry.Value.Length).TrimStart("\")
+                $snap["$($entry.Key)/$rel"] = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+              }
+            }
+            return $snap
+          }
+          function Compare-Snapshot($before, $after) {
+            $diffs = New-Object System.Collections.Generic.List[string]
+            foreach ($k in $before.Keys) {
+              if (-not $after.Contains($k)) { $diffs.Add("missing: $k") }
+              elseif ($after[$k] -ne $before[$k]) { $diffs.Add("changed: $k") }
+            }
+            foreach ($k in $after.Keys) { if (-not $before.Contains($k)) { $diffs.Add("added: $k") } }
+            return ,$diffs
+          }
+          '@ | Set-Content -Path $helpers -Encoding utf8
+          "SNAPSHOT_HELPERS=$helpers" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Snapshot Data Folder, books and license on 0.2.10 and click Check for Updates
+        shell: pwsh
+        run: |
+          . $env:SNAPSHOT_HELPERS
+          Get-Process -Name "sovereign-suite-desktop", "node" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "installed-exe-e2e-out"
+          $before = Get-Snapshot
+          $before | ConvertTo-Json | Set-Content -Path (Join-Path $outDir "update-data-before.json") -Encoding utf8
+          $dataFiles = @($before.Keys | Where-Object { $_ -like "data-folder/*" })
+          Write-Host "Snapshot before update: $($before.Count) files ($($dataFiles.Count) in the Data Folder)"
+          $before.GetEnumerator() | ForEach-Object { Write-Host "  $($_.Key) $($_.Value)" }
+          if ($dataFiles.Count -lt 1) { throw "Data Folder is empty before the update; nothing to verify" }
+          python scripts/check-for-updates-e2e.py --exe "$env:SOVEREIGN_EXE_PATH" --expect-version 0.2.10 --expect-offer 0.2.11 --label check-updates-before-0210 --out (Join-Path $outDir "update-check")
+          if ($LASTEXITCODE -ne 0) { throw "Check for Updates on 0.2.10 failed" }
+          Start-Sleep -Seconds 3
+          $afterCheck = Get-Snapshot
+          $diffs = Compare-Snapshot $before $afterCheck
+          if ($diffs.Count -ne 0) { throw "Check for Updates on 0.2.10 changed user data: $($diffs -join '; ')" }
+          Write-Host "Check for Updates on 0.2.10 left all $($before.Count) files byte-identical"
+
+      - name: Apply the 0.2.11 update and verify Data Folder, books and license stay byte-identical
+        shell: pwsh
+        run: |
+          . $env:SNAPSHOT_HELPERS
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "installed-exe-e2e-out"
+          $before = Get-Content -Raw (Join-Path $outDir "update-data-before.json") | ConvertFrom-Json -AsHashtable
+          $inst0211 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.11.exe"
+          $p = Start-Process -FilePath $inst0211 -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "v0.2.11 update installer exited with code $($p.ExitCode)" }
+          Start-Sleep -Seconds 3
+          $hit = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter "sovereign-suite-desktop.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $hit) { throw "sovereign-suite-desktop.exe not found after updating to 0.2.11" }
+          $ver = $hit.VersionInfo.ProductVersion
+          Write-Host "Updated EXE: $($hit.FullName) ProductVersion $ver"
+          if ($ver -notlike "0.2.11*") { throw "Installed sovereign-suite-desktop.exe is not version 0.2.11 after update (found $ver)" }
+          "SOVEREIGN_EXE_PATH=$($hit.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $after = Get-Snapshot
+          $after | ConvertTo-Json | Set-Content -Path (Join-Path $outDir "update-data-after.json") -Encoding utf8
+          $diffs = Compare-Snapshot $before $after
+          $books = @($before.Keys | Where-Object { $_ -like "data-folder/*" -and $_ -match "books|\.sqlite|journal|ledger" })
+          $license = @($before.Keys | Where-Object { $_ -match "license" })
+          $result = [ordered]@{
+            ok = ($diffs.Count -eq 0 -and $before.Count -gt 0)
+            from = "0.2.10"; to = "0.2.11"; installedVersion = $ver
+            filesCompared = $before.Count
+            booksFiles = $books
+            licenseFiles = $license
+            diffs = @($diffs)
+            before = $before; after = $after
+          }
+          $result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $outDir "update-preservation-0.2.10-to-0.2.11.json") -Encoding utf8
+          if ($diffs.Count -ne 0) { throw "Update 0.2.10 -> 0.2.11 changed user data: $($diffs -join '; ')" }
+          Write-Host "PASS: $($before.Count) Data Folder files byte-identical after 0.2.10 -> 0.2.11 (books: $($books -join ', '); license: $($license -join ', '))"
+
+      - name: Reopen 0.2.11 and click Check for Updates, then re-verify user data
+        shell: pwsh
+        run: |
+          . $env:SNAPSHOT_HELPERS
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "installed-exe-e2e-out"
+          python scripts/check-for-updates-e2e.py --exe "$env:SOVEREIGN_EXE_PATH" --expect-version 0.2.11 --label check-updates-after-0211 --out (Join-Path $outDir "update-check")
+          if ($LASTEXITCODE -ne 0) { throw "Reopening 0.2.11 or its Check for Updates failed" }
+          Start-Sleep -Seconds 3
+          $before = Get-Content -Raw (Join-Path $outDir "update-data-before.json") | ConvertFrom-Json -AsHashtable
+          $final = Get-Snapshot
+          $diffs = Compare-Snapshot $before $final
+          if ($diffs.Count -ne 0) { throw "Reopening 0.2.11 changed user data: $($diffs -join '; ')" }
+          Write-Host "PASS: user data still byte-identical after reopening 0.2.11"
+
       - name: Upload videos, screenshots, and summary
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: installed-exe-e2e-v0210
+          name: installed-exe-e2e-v0211-update
           path: installed-exe-e2e-out
           retention-days: 7
