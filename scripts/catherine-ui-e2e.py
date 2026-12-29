@@ -993,7 +993,7 @@ def main():
         with urllib.request.urlopen("https://infinitesystems.org/api/updates/latest", timeout=20) as r:
             manifest = json.loads(r.read().decode("utf-8"))
         exe0210_setup = temp_dir / "Sovereign-Suite-Setup-0.2.10.exe"
-        download_verified(manifest["installerUrl"], exe0210_setup, V0210_SHA)
+        download_verified(manifest["downloadUrl"], exe0210_setup, V0210_SHA)
 
         kill_app()
         run_nsis_installer_ui(exe0210_setup, "0.2.10")
