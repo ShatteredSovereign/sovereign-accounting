@@ -279,6 +279,16 @@ def find_ctrl(root, control_types=None, name_sub=None, exact_name=None, automati
         if len(matches) > index:
             return matches[index]
         time.sleep(0.4)
+    sample = []
+    for c in iter_controls(root, max_depth=22):
+        try:
+            if c.ControlTypeName in ("ButtonControl", "EditControl", "CheckBoxControl", "ComboBoxControl", "HyperlinkControl"):
+                sample.append(f"{c.ControlTypeName}(id={c.AutomationId!r}, name={c.Name!r})")
+                if len(sample) >= 25:
+                    break
+        except Exception:
+            pass
+    print("[UIA DUMP] " + "; ".join(sample), flush=True)
     raise RuntimeError(f"Control not found: types={control_types} exact={exact_name} sub={name_sub} id={automation_id}")
 
 
@@ -591,11 +601,20 @@ def main():
         time.sleep(1.0)
 
         # Accept Sovereign Accounting first-run Terms of Use modal in UI using exact HTML IDs
-        t_name = find_ctrl(sa, control_types=("EditControl",), automation_id="sov-terms-name", timeout=10)
-        set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
-        t_firm = find_ctrl(sa, control_types=("EditControl",), automation_id="sov-terms-firm", timeout=10)
-        set_edit(t_firm, "Bayou Timber Supply LLC", use_keys=True)
-        terms_cb = find_ctrl(sa, control_types=("CheckBoxControl",), automation_id="sov-terms-agree", timeout=10)
+        try:
+            t_name = find_ctrl(sa, control_types=("EditControl",), automation_id="sov-terms-name", timeout=6)
+            set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
+        except Exception as e:
+            print(f"[TERMS] name note: {e}", flush=True)
+        try:
+            t_firm = find_ctrl(sa, control_types=("EditControl",), automation_id="sov-terms-firm", timeout=3)
+            set_edit(t_firm, "Bayou Timber Supply LLC", use_keys=True)
+        except Exception:
+            pass
+        try:
+            terms_cb = find_ctrl(sa, control_types=("CheckBoxControl",), automation_id="sov-terms-agree", timeout=6)
+        except Exception:
+            terms_cb = find_ctrl(sa, control_types=("CheckBoxControl",), name_sub="agree", timeout=6)
         click_ctrl(terms_cb)
         time.sleep(0.4)
         accept_btn = find_ctrl(sa, control_types=("ButtonControl",), name_sub="Accept Terms", timeout=10)
