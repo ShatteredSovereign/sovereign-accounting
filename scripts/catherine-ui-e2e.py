@@ -1050,7 +1050,6 @@ def main():
         record("v0210_acct_preserved_on_screen", "1000" in tb_after and "Trial Balance" in tb_after, "Trial Balance preserved on screen in 0.2.10")
 
         # POST NEW FEBRUARY ENTRY IN 0.2.10 ACCOUNTING UI!
-        click_btn(win, "Sovereign Accounting", exact=False, timeout=15)
         sa = find_module_doc(win, "Transactions", timeout=40)
         click_btn(sa, "Transactions", exact=False, timeout=15, types=("HyperlinkControl", "ButtonControl"))
         time.sleep(1.5)
@@ -1087,6 +1086,12 @@ def main():
         open_module(win, "Sovereign Payroll")
         sp = find_module_doc(win, "Bayou Timber Supply LLC", timeout=40)
         time.sleep(1.2)
+        try:
+            skip_tut = find_ctrl(win, control_types=("ButtonControl",), exact_name="Skip", timeout=3)
+            click_ctrl(skip_tut)
+            time.sleep(0.5)
+        except Exception:
+            pass
         sp_after = collect_visible_text(sp, 6000)
         summary["after"]["payrollText"] = sp_after[:2000]
         scroll_pane_top()
@@ -1094,7 +1099,6 @@ def main():
         record("v0210_payroll_preserved_on_screen", "Catherine Dupuis" in sp_after and "2026-01" in sp_after, "3 employees & Jan payroll preserved on screen in 0.2.10")
 
         # POST SECOND FEBRUARY PAYROLL RUN IN 0.2.10 PAYROLL UI!
-        click_btn(win, "Sovereign Payroll", exact=False, timeout=15)
         sp = find_module_doc(win, "Run Payroll", timeout=40)
         try:
             skip_tut = find_ctrl(win, control_types=("ButtonControl",), exact_name="Skip", timeout=3)
