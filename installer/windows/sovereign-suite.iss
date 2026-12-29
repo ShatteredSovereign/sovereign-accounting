@@ -11,11 +11,14 @@
 #ifndef InstallerTag
   #define InstallerTag "installer-v0.2.0"
 #endif
+#ifndef InstallerVersion
+  #define InstallerVersion "0.2.0"
+#endif
 
 [Setup]
 AppId={{8F3C2A91-6B47-4E1D-9C55-A1B2C3D4E5F6}
 AppName=Sovereign Suite
-AppVersion=0.2.0
+AppVersion={#InstallerVersion}
 AppPublisher=Infinite Systems LLC
 DefaultDirName={localappdata}\SovereignSuite
 DefaultGroupName=Sovereign Suite
@@ -24,7 +27,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=commandline
 DisableStartupPrompt=yes
 OutputDir={#OutputDirPath}
-OutputBaseFilename=Sovereign-Suite-Setup-0.2.0
+OutputBaseFilename=Sovereign-Suite-Setup-{#InstallerVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
@@ -51,7 +54,7 @@ Name: "{autoprograms}\Sovereign Suite"; Filename: "{sys}\wscript.exe"; Parameter
 Name: "{autodesktop}\Sovereign Suite"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\SovereignSuite.vbs"""; WorkingDir: "{app}"; Comment: "Open Sovereign Suite"; IconFilename: "{app}\runtime\node.exe"
 
 [Run]
-Filename: "{app}\runtime\node.exe"; Parameters: """{app}\post-install.mjs"" --install-root ""{app}"" --local-app ""{localappdata}\SovereignSuite"" --tag ""{#InstallerTag}"" --version ""0.2.0"" --mode ""{code:SetupMode}"" --shared-folder ""{code:SharedFolder}"""; Flags: runhidden waituntilterminated
+Filename: "{app}\runtime\node.exe"; Parameters: """{app}\post-install.mjs"" --install-root ""{app}"" --local-app ""{localappdata}\SovereignSuite"" --tag ""{#InstallerTag}"" --version ""{#InstallerVersion}"" --mode ""{code:SetupMode}"" --shared-folder ""{code:SharedFolder}"""; Flags: runhidden waituntilterminated
 Filename: "{app}\START-HERE.txt"; Description: "Show START-HERE.txt"; Flags: postinstall shellexec nowait skipifsilent
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\SovereignSuite.vbs"""; Description: "Open Sovereign Suite"; Flags: postinstall nowait skipifsilent unchecked
 
@@ -141,7 +144,7 @@ begin
   Payload :=
     '{' + #13#10 +
     '  "tag": "{#InstallerTag}",' + #13#10 +
-    '  "version": "0.2.0",' + #13#10 +
+    '  "version": "{#InstallerVersion}",' + #13#10 +
     '  "installedAt": "' + GetDateTimeString('yyyy-mm-dd hh:nn:ss', '-', ':') + '"' + #13#10 +
     '}' + #13#10;
   SaveStringToFile(ExpandConstant('{app}\installer-version.json'), Payload, False);

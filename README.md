@@ -140,7 +140,7 @@ npx sa verify
 
 ### Windows installer (Clean Alpha)
 
-A self-contained Windows setup file is built from `installer/windows/`. Double-click `Sovereign-Suite-Setup-0.2.0.exe`. It installs for the current user only. Then open Sovereign Suite from the desktop. On Windows 10/11 the launcher opens a dedicated Edge or Chrome app window (no tabs or URL bar) at 1360×860, and uses the default browser only when neither is installed. If Windows says it protected your PC, click More info, then Run anyway. See `installer/windows/START-HERE.txt`.
+A self-contained Windows setup file is built from `installer/windows/`. Double-click `Sovereign-Suite-Setup-<version>.exe` for the version you downloaded. It installs for the current user only. Then open Sovereign Suite from the desktop. On Windows 10/11 the launcher opens a dedicated Edge or Chrome app window (no tabs or URL bar) at 1360×860, and uses the default browser only when neither is installed. If Windows says it protected your PC, click More info, then Run anyway. See `installer/windows/START-HERE.txt`.
 
 ### Start your own books
 

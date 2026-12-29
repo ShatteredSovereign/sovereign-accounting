@@ -34,4 +34,10 @@ Until those external certificates/profiles are provisioned in the release enviro
 
 ## Clean Alpha Windows `.exe`
 
-`installer/windows/` holds the self-contained Sovereign Suite installer: pinned module lockfile, hidden launcher, `START-HERE.txt`, and the Inno Setup script. `.github/workflows/build-windows-installer.yml` builds `Sovereign-Suite-Setup-0.2.0.exe` on `windows-latest` for `workflow_dispatch` and `installer-v*` tags. The existing `npm run package:installer` staging path is unchanged.
+`installer/windows/` holds the self-contained Sovereign Suite installer: pinned module lockfile, hidden launcher, `START-HERE.txt`, and the Inno Setup script. `.github/workflows/build-windows-installer.yml` builds the installer on `windows-latest` for pull requests, `workflow_dispatch`, and `installer-v*` tags.
+
+For a tag `installer-vX.Y.Z`, the workflow builds `Sovereign-Suite-Setup-X.Y.Z.exe`, records that version inside the installer, and generates `SHA256SUMS.txt` from the built executable. Only numeric `X.Y.Z` tags are accepted. A tag reference takes precedence for both tag pushes and manual runs. Manual runs from a branch use the `release_tag` input. Pull request builds and runs without a selected tag default to 0.2.0. A local compile without parameters also uses 0.2.0.
+
+The public `installer-v*` releases also mirror the native desktop installer. If the release already contains the executable for its version, publishing preserves that executable and verifies its existing checksum files. The workflow adds a checksum generated from that existing executable only if the release has no checksum. It never overwrites an existing installer. If the release contains another version's installer or a conflicting checksum, the job fails without changing the release; remove or correct those assets manually before rerunning. Existing older releases are not changed by this workflow automatically. The existing `npm run package:installer` staging path is unchanged.
+
+Mirrored releases must be published with their installer attached before, or as, the tag is created. If only a bare tag is pushed, this workflow creates a prerelease containing the Inno Setup installer built from this repository.
