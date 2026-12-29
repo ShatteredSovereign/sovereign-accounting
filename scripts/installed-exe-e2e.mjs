@@ -103,6 +103,7 @@ const appProc = spawn(EXE_PATH, [], {
   env: {
     ...process.env,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222",
+    WEBVIEW2_USER_DATA_FOLDER: path.join(OUT_DIR, "wv2-profile"),
   },
   stdio: "ignore",
   detached: false,
@@ -110,7 +111,16 @@ const appProc = spawn(EXE_PATH, [], {
 
 let browser;
 try {
-  const targets = await waitForCdp("http://127.0.0.1:9222/json", 45000);
+  let targets;
+  try {
+    targets = await waitForCdp("http://127.0.0.1:9222/json", 35000);
+  } catch (e) {
+    console.log("CDP timeout diagnostics:");
+    console.log("appProc exitCode:", appProc.exitCode);
+    console.log("tasklist:", spawnSync("tasklist", [], { encoding: "utf8" }).stdout.split("\n").filter(l => /sovereign|webview|edge/i.test(l)).join("\n"));
+    console.log("netstat 9222:", spawnSync("netstat", ["-ano"], { encoding: "utf8" }).stdout.split("\n").filter(l => l.includes("9222")).join("\n"));
+    throw e;
+  }
   check("webview2_cdp_connected", true, `Connected to ${targets.length} target(s): ${targets[0]?.url}`);
 
   browser = await chromium.connectOverCDP("http://127.0.0.1:9222");

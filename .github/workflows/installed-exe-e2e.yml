@@ -63,6 +63,8 @@ jobs:
           NODE_PATH: ${{ runner.temp }}\pw-e2e\node_modules
           E2E_OUT_DIR: ${{ github.workspace }}\installed-exe-e2e-out
         run: |
+          New-Item -Path "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments" -Force | Out-Null
+          New-ItemProperty -Path "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments" -Name "*" -Value "--remote-debugging-port=9222" -PropertyType String -Force | Out-Null
           Copy-Item scripts/installed-exe-e2e.mjs "$env:RUNNER_TEMP\pw-e2e\installed-exe-e2e.mjs"
           node "$env:RUNNER_TEMP\pw-e2e\installed-exe-e2e.mjs"
 
