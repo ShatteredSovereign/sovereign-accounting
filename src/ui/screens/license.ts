@@ -4,7 +4,6 @@
  * gated on local EULA/indemnity acceptance, and activated offline with Ed25519 keys.
  */
 import { BUNDLED_TERMS_TEXT, TERMS_VERSION, checkTermsStatus, getActiveLicenseStatus } from '../../compliance/index.ts';
-import { EMBEDDED_LICENSE_PUBLIC_KEY } from '../../support/license-public-key.ts';
 import { buildBillingLinks, PERPETUAL_FALLBACK_NOTICE } from '../../support/billing-links.ts';
 import { escapeHtml, renderBadge, renderCard } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
@@ -15,9 +14,9 @@ function renderLicenseStatusSummary(session: UiWorkspaceSession): string {
   const links = buildBillingLinks('sovereign-accounting');
   return [
     `<p>Current Status: ${renderBadge(status.status.toUpperCase(), badgeTone)} · Tier: <strong>${escapeHtml(status.tier)}</strong> · Type: <strong>${escapeHtml(status.licenseType)}</strong></p>`,
-    `<p class="sov-metric-sub">Entitled Through: ${escapeHtml(status.entitledThrough ?? 'Perpetual / Community')} · Key Fingerprint: <code>${escapeHtml(status.keyFingerprint ?? 'none')}</code></p>`,
+    `<p class="sov-metric-sub">Updates through: ${escapeHtml(status.entitledThrough ?? 'No paid update period')}</p>`,
     `<p class="sov-metric-sub" data-testid="license-perpetual-notice">${escapeHtml(status.notice || PERPETUAL_FALLBACK_NOTICE)}</p>`,
-    `<p class="sov-metric-sub" data-testid="license-public-key">Embedded production Ed25519 verification key: <code>${escapeHtml(session.licensePublicKey || EMBEDDED_LICENSE_PUBLIC_KEY)}</code></p>`,
+    `<p class="sov-metric-sub" data-testid="license-public-key">Your license can be checked on this computer without an internet connection.</p>`,
     '<div class="sov-inline-row">',
     `<a class="sov-btn" href="${escapeHtml(links.manageSubscriptionUrl)}" target="_blank" rel="noopener noreferrer">Manage or Cancel Renewal</a> `,
     `<a class="sov-btn" href="${escapeHtml(links.pricingUrl)}" target="_blank" rel="noopener noreferrer">Published Pricing</a>`,
@@ -45,10 +44,10 @@ function renderCheckoutAndActivationBody(): string {
     '<div class="sov-stack">',
     '<label>Scale Tier <select id="sov-checkout-scale" class="sov-select"><option value="personal">Personal</option><option value="business">Business</option><option value="practice" selected>Solo CPA / Practice</option><option value="firm">Firm</option></select></label>',
     '<label>Billing Cycle <select id="sov-checkout-cycle" class="sov-select"><option value="upfront" selected>Upfront Perpetual</option><option value="annual">Annual Updates</option><option value="monthly">Monthly Updates</option></select></label>',
-    '<div><button type="button" class="sov-btn sov-btn-primary" data-action="license-build-checkout" data-testid="license-checkout-btn">Generate User-Initiated Checkout Link</button></div>',
+    '<div><button type="button" class="sov-btn sov-btn-primary" data-action="license-build-checkout" data-testid="license-checkout-btn">Open license checkout</button></div>',
     '<div id="sov-checkout-output" class="sov-metric-sub" role="status"></div>',
     '<hr/>',
-    '<label>Paste Signed Ed25519 License Key (<code>SOV1...</code>)<textarea id="sov-license-key-input" class="sov-input" rows="3" placeholder="SOV1.<payload>.<signature>"></textarea></label>',
+    '<label>Paste your license key<textarea id="sov-license-key-input" class="sov-input" rows="3" placeholder="Paste your license key"></textarea></label>',
     '<div><button type="button" class="sov-btn sov-btn-primary" data-action="license-activate" data-testid="license-activate-btn">Activate Key Offline</button> <button type="button" class="sov-btn" data-action="license-deactivate">Revert to Community</button> <span id="sov-activate-status" class="sov-metric-sub" role="status"></span></div>',
     '</div>',
   ].join('');

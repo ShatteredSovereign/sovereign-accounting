@@ -45,13 +45,23 @@ export function renderTopBar(input: {
 /** Renders the persistent left navigation rail with optional section groupings. */
 export function renderLeftNav(items: readonly LeftNavItem[]): string {
   const parts: string[] = ['<nav class="sov-nav" aria-label="Primary">'];
+  const primary = new Set(['home', 'transactions', 'reconcile', 'reports']);
+  const activeSecondary = items.find((item) => item.active === true && !primary.has(item.id));
+  if (activeSecondary !== undefined) primary.delete('reports');
+  if (items.length > 5) {
+    parts.push('<input class="sov-nav-expand" id="sov-nav-expand" type="checkbox" aria-label="Show all accounting sections, support, and billing" />');
+    parts.push('<label class="sov-nav-more" for="sov-nav-expand"><span class="sov-more-closed">More sections ▾</span><span class="sov-more-open">Fewer sections ▴</span></label>');
+  }
+
   let lastGroup: string | undefined;
   for (const item of items) {
     if (item.group !== undefined && item.group !== lastGroup) {
       parts.push(`<div class="sov-nav-group">${escapeHtml(item.group)}</div>`);
       lastGroup = item.group;
     }
-    const cls = item.active === true ? ' class="sov-active"' : '';
+    const classes = item.active === true ? ['sov-active'] : [];
+    if (items.length > 5 && !primary.has(item.id) && item.active !== true) classes.push('sov-nav-secondary');
+    const cls = classes.length > 0 ? ' class="' + classes.join(' ') + '"' : '';
     const badge = item.badge === undefined ? '' : `<span class="sov-badge sov-badge-neutral">${escapeHtml(item.badge)}</span>`;
     parts.push(`<a href="${sanitizeHref(item.href)}" data-nav-id="${escapeHtml(item.id)}" data-testid="nav-${escapeHtml(item.id)}"${cls}><span>${escapeHtml(item.label)}</span>${badge}</a>`);
   }

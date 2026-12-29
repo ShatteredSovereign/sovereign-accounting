@@ -149,7 +149,8 @@ describe('P1 interactive UI, entity-profile init, and tax-handoff schema', () =>
 
       const licensePage = await fetch(`${base}license`, { headers: { host: headers.host } });
       const licenseHtml = await licensePage.text();
-      assert.match(licenseHtml, new RegExp(EMBEDDED_LICENSE_PUBLIC_KEY));
+      assert.equal(licenseHtml.includes(EMBEDDED_LICENSE_PUBLIC_KEY), false);
+      assert.match(licenseHtml, /Your license can be checked on this computer without an internet connection\./);
       assert.match(licenseHtml, /Check for Updates/);
 
       const unbalanced = await fetch(`${base}api/journal`, {

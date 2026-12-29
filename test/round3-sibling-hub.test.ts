@@ -160,7 +160,7 @@ describe('Round 3 — Sibling UI Hub & Loopback Reverse Proxy', () => {
       const hubPage = await fetch(`${ui.url}/hub`);
       assert.equal(hubPage.status, 200);
       assert.ok((hubPage.headers.get('content-security-policy') ?? '').includes("frame-src 'self'"));
-      assert.ok((await hubPage.text()).includes('Sibling Suite UI Hub'));
+      assert.ok((await hubPage.text()).includes('Other Sovereign Suite modules'));
 
       const unconfigured = await fetch(`${ui.url}/hub/tax-prep/`);
       assert.equal(unconfigured.status, 503);

@@ -22,18 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download and verify v0.2.7 and v0.2.8 installers
+      - name: Download and verify v0.2.8 and v0.2.9 installers
         shell: pwsh
         run: |
-          $url027 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.7/Sovereign-Suite-Setup-0.2.7.exe"
-          $out027 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.7.exe"
-          Invoke-WebRequest -Uri $url027 -OutFile $out027 -UseBasicParsing
-          $hash027 = (Get-FileHash -Algorithm SHA256 -Path $out027).Hash.ToLowerInvariant()
-          Write-Host "v0.2.7 SHA-256: $hash027"
-          if ($hash027 -ne "03ae6c4e9d126071ec143896e9b6b207d329f428f4f2ad643dbd6d0c28b661bf") {
-            throw "v0.2.7 SHA-256 mismatch: $hash027"
-          }
-
           $url028 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.8/Sovereign-Suite-Setup-0.2.8.exe"
           $out028 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.8.exe"
           Invoke-WebRequest -Uri $url028 -OutFile $out028 -UseBasicParsing
@@ -43,16 +34,25 @@ jobs:
             throw "v0.2.8 SHA-256 mismatch: $hash028"
           }
 
-      - name: Verify in-place upgrade 0.2.7 -> 0.2.8 preserves Data Folder byte-for-byte
+          $url029 = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.9/Sovereign-Suite-Setup-0.2.9.exe"
+          $out029 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.9.exe"
+          Invoke-WebRequest -Uri $url029 -OutFile $out029 -UseBasicParsing
+          $hash029 = (Get-FileHash -Algorithm SHA256 -Path $out029).Hash.ToLowerInvariant()
+          Write-Host "v0.2.9 SHA-256: $hash029"
+          if ($hash029 -ne "7446b40c658263d0c1725af79639006c6c76aa1bad73a3d531f5105a5bb921ce") {
+            throw "v0.2.9 SHA-256 mismatch: $hash029"
+          }
+
+      - name: Verify in-place upgrade 0.2.8 -> 0.2.9 preserves Data Folder byte-for-byte
         shell: pwsh
         run: |
-          $inst027 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.7.exe"
-          $p1 = Start-Process -FilePath $inst027 -ArgumentList "/S" -Wait -PassThru
-          if ($p1.ExitCode -ne 0) { throw "v0.2.7 installer exited with code $($p1.ExitCode)" }
+          $inst028 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.8.exe"
+          $p1 = Start-Process -FilePath $inst028 -ArgumentList "/S" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "v0.2.8 installer exited with code $($p1.ExitCode)" }
 
           $sentinelDir = Join-Path $env:USERPROFILE "SovereignSuiteUpgradeSentinel"
           New-Item -ItemType Directory -Force -Path (Join-Path $sentinelDir "books") | Out-Null
-          Set-Content -Path (Join-Path $sentinelDir "firm.json") -Value '{"firm":"Dupuis CPA","version":"0.2.7"}' -Encoding utf8
+          Set-Content -Path (Join-Path $sentinelDir "firm.json") -Value '{"firm":"Dupuis CPA","version":"0.2.8"}' -Encoding utf8
           Set-Content -Path (Join-Path $sentinelDir "license.key") -Value 'SOV1.SENTINEL.KEY' -Encoding utf8
           Set-Content -Path (Join-Path $sentinelDir "books\general-ledger.json") -Value '{"entries":[{"id":1,"debit":10000,"credit":10000}]}' -Encoding utf8
 
@@ -61,9 +61,9 @@ jobs:
             $before[$rel] = (Get-FileHash -Algorithm SHA256 -Path (Join-Path $sentinelDir $rel)).Hash.ToLowerInvariant()
           }
 
-          $inst028 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.8.exe"
-          $p2 = Start-Process -FilePath $inst028 -ArgumentList "/S" -Wait -PassThru
-          if ($p2.ExitCode -ne 0) { throw "v0.2.8 upgrade installer exited with code $($p2.ExitCode)" }
+          $inst029 = Join-Path $env:RUNNER_TEMP "Sovereign-Suite-Setup-0.2.9.exe"
+          $p2 = Start-Process -FilePath $inst029 -ArgumentList "/S" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "v0.2.9 upgrade installer exited with code $($p2.ExitCode)" }
 
           $installed = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter "sovereign-suite-desktop.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $installed) { throw "sovereign-suite-desktop.exe not found after upgrade" }
@@ -71,20 +71,20 @@ jobs:
           do {
             $bytes = [System.IO.File]::ReadAllBytes($installed.FullName)
             $text = [System.Text.Encoding]::ASCII.GetString($bytes)
-            $has028 = $text.Contains("0.2.8")
-            if ($has028) { break }
+            $has029 = $text.Contains("0.2.9")
+            if ($has029) { break }
             Start-Sleep -Seconds 2
           } while ((Get-Date) -lt $deadline)
-          if (-not $has028) {
-            Write-Host "Installed EXE did not contain 0.2.8; rerunning the 0.2.8 installer"
-            $p3 = Start-Process -FilePath $inst028 -ArgumentList "/S" -Wait -PassThru
-            if ($p3.ExitCode -ne 0) { throw "v0.2.8 reinstall exited with code $($p3.ExitCode)" }
+          if (-not $has029) {
+            Write-Host "Installed EXE did not contain 0.2.9; rerunning the 0.2.9 installer"
+            $p3 = Start-Process -FilePath $inst029 -ArgumentList "/S" -Wait -PassThru
+            if ($p3.ExitCode -ne 0) { throw "v0.2.9 reinstall exited with code $($p3.ExitCode)" }
             $bytes = [System.IO.File]::ReadAllBytes($installed.FullName)
             $text = [System.Text.Encoding]::ASCII.GetString($bytes)
-            $has028 = $text.Contains("0.2.8")
+            $has029 = $text.Contains("0.2.9")
           }
-          if (-not $has028) { throw "Installed sovereign-suite-desktop.exe is not version 0.2.8" }
-          Write-Host "Installed EXE contains version 0.2.8"
+          if (-not $has029) { throw "Installed sovereign-suite-desktop.exe is not version 0.2.9" }
+          Write-Host "Installed EXE contains version 0.2.9"
 
           $after = @{}
           foreach ($rel in @("firm.json", "license.key", "books\general-ledger.json")) {
@@ -102,7 +102,7 @@ jobs:
 
           $outDir = Join-Path $env:GITHUB_WORKSPACE "installed-exe-e2e-out"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          @{ ok = $true; from = "0.2.7"; to = "0.2.8"; sentinelDir = $sentinelDir; before = $before; after = $after } |
+          @{ ok = $true; from = "0.2.8"; to = "0.2.9"; sentinelDir = $sentinelDir; before = $before; after = $after } |
             ConvertTo-Json -Depth 4 |
             Set-Content -Path (Join-Path $outDir "upgrade-preservation.json") -Encoding utf8
 
@@ -130,6 +130,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: installed-exe-e2e-v028
+          name: installed-exe-e2e-v029
           path: installed-exe-e2e-out
           retention-days: 7

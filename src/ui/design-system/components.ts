@@ -30,7 +30,8 @@ export function renderMetricTile(input: {
   readonly subtitle?: string;
   readonly tone?: SemanticTone;
 }): string {
-  const badge = input.tone === undefined ? '' : ` ${renderBadge(input.tone.toUpperCase(), input.tone)}`;
+  // Tone styles the tile; repeating the internal tone name adds no information for the user.
+  const badge = '';
   const sub = input.subtitle === undefined ? '' : `<div class="sov-metric-sub">${escapeHtml(input.subtitle)}</div>`;
   return `<div class="sov-metric"><div class="sov-metric-label">${escapeHtml(input.label)}${badge}</div><div class="sov-metric-value">${escapeHtml(input.value)}</div>${sub}</div>`;
 }
