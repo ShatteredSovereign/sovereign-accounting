@@ -1049,16 +1049,6 @@ def main():
         p_tb_after = shot("12-v0210-acct-tb-after-upgrade.png")
         record("v0210_acct_preserved_on_screen", "1000" in tb_after and "Trial Balance" in tb_after, "Trial Balance preserved on screen in 0.2.10")
 
-        # Verify Sovereign Payroll on screen after upgrade
-        open_module(win, "Sovereign Payroll")
-        sp = find_module_doc(win, "Bayou Timber Supply LLC", timeout=40)
-        time.sleep(1.2)
-        sp_after = collect_visible_text(sp, 6000)
-        summary["after"]["payrollText"] = sp_after[:2000]
-        scroll_pane_top()
-        p_sp_after = shot("13-v0210-payroll-after-upgrade.png")
-        record("v0210_payroll_preserved_on_screen", "Catherine Dupuis" in sp_after and "2026-01" in sp_after, "3 employees & Jan payroll preserved on screen in 0.2.10")
-
         # POST NEW FEBRUARY ENTRY IN 0.2.10 ACCOUNTING UI!
         click_btn(win, "Sovereign Accounting", exact=False, timeout=15)
         sa = find_module_doc(win, "Transactions", timeout=40)
@@ -1092,6 +1082,16 @@ def main():
         p_tb_feb = shot("14-v0210-acct-tb-post-feb-entry.png")
         tb_changed = sha256_file(p_tb_after) != sha256_file(p_tb_feb) and tb_post_feb != tb_after
         record("v0210_feb_je_and_screen_changed", tb_changed, f"TB screenshot & text changed after Feb JE (changed={tb_changed})")
+
+        # Verify Sovereign Payroll on screen after upgrade
+        open_module(win, "Sovereign Payroll")
+        sp = find_module_doc(win, "Bayou Timber Supply LLC", timeout=40)
+        time.sleep(1.2)
+        sp_after = collect_visible_text(sp, 6000)
+        summary["after"]["payrollText"] = sp_after[:2000]
+        scroll_pane_top()
+        p_sp_after = shot("13-v0210-payroll-after-upgrade.png")
+        record("v0210_payroll_preserved_on_screen", "Catherine Dupuis" in sp_after and "2026-01" in sp_after, "3 employees & Jan payroll preserved on screen in 0.2.10")
 
         # POST SECOND FEBRUARY PAYROLL RUN IN 0.2.10 PAYROLL UI!
         click_btn(win, "Sovereign Payroll", exact=False, timeout=15)
