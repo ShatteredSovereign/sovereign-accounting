@@ -1,8 +1,15 @@
 #Requires -Version 5.1
+param(
+  [string]$InstallerVersion = '0.2.0'
+)
+
+if ($InstallerVersion -cnotmatch '\A(?:0|[1-9][0-9]{0,4})\.(?:0|[1-9][0-9]{0,4})\.(?:0|[1-9][0-9]{0,4})\z') {
+  throw "Invalid installer version: $InstallerVersion"
+}
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$SetupExe = Join-Path $RepoRoot 'dist-installer\Sovereign-Suite-Setup-0.2.0.exe'
+$SetupExe = Join-Path $RepoRoot ("dist-installer\Sovereign-Suite-Setup-$InstallerVersion.exe")
 if (-not (Test-Path $SetupExe)) { throw "Missing installer: $SetupExe" }
 
 $TempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
@@ -55,6 +62,10 @@ if (-not (Test-Path $launcher)) { throw "suite-launcher.mjs missing at $launcher
 if (-not (Test-Path $desktopWindow)) { throw "desktop-window.mjs missing at $desktopWindow" }
 if (-not (Test-Path $postInstall)) { throw "post-install.mjs missing at $postInstall" }
 if (-not (Test-Path $versionFile)) { throw "installer-version.json missing at $versionFile" }
+$installedVersion = Get-Content -Raw -LiteralPath $versionFile | ConvertFrom-Json
+if ($installedVersion.version -cne $InstallerVersion -or $installedVersion.tag -cne "installer-v$InstallerVersion") {
+  throw "Installed version does not match installer-v$InstallerVersion"
+}
 
 $port = 4173
 Write-Host "Starting launcher headless on port $port"

@@ -292,6 +292,6 @@ describe('Windows Sovereign Suite installer sources', () => {
     assert.equal(workflow.includes('publish-prerelease:'), true);
     assert.equal(workflow.includes('contents: write'), true);
     assert.equal(workflow.includes('GH_REPO: ${{ github.repository }}'), true);
-    assert.equal(workflow.includes('--repo "${{ github.repository }}"'), true);
+    assert.equal(workflow.includes('node installer/windows/release-assets.mjs publish dist-installer'), true);
   });
 });
