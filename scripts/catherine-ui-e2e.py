@@ -416,30 +416,40 @@ def set_date_edit(ctrl, yyyy_mm_dd: str):
 def select_combo_option(combo, option_sub: str):
     scroll_into_view(combo)
     try:
-        ep = combo.GetExpandCollapsePattern()
-        if ep:
-            ep.Expand()
-            time.sleep(0.3)
+        vp = combo.GetValuePattern()
+        if vp and option_sub.lower() in (vp.Value or "").lower():
+            return
     except Exception:
-        click_ctrl(combo)
-        time.sleep(0.3)
-    # Search for ListItemControl matching option_sub inside combo or root
-    for search_root in (combo, auto.GetRootControl()):
-        for c in iter_controls(search_root, max_depth=8):
+        pass
+    for attempt in range(2):
+        if attempt == 0:
             try:
-                if c.ControlTypeName == "ListItemControl" and option_sub.lower() in (c.Name or "").lower():
-                    try:
-                        c.GetSelectionItemPattern().Select()
-                    except Exception:
-                        click_ctrl(c)
-                    time.sleep(0.25)
-                    try:
-                        combo.GetExpandCollapsePattern().Collapse()
-                    except Exception:
-                        pass
-                    return
+                ep = combo.GetExpandCollapsePattern()
+                if ep:
+                    ep.Expand()
+                    time.sleep(0.4)
             except Exception:
-                continue
+                click_ctrl(combo)
+                time.sleep(0.4)
+        else:
+            click_ctrl(combo)
+            time.sleep(0.5)
+        for search_root in (combo, auto.GetRootControl()):
+            for c in iter_controls(search_root, max_depth=12):
+                try:
+                    if c.ControlTypeName == "ListItemControl" and option_sub.lower() in (c.Name or "").lower():
+                        try:
+                            c.GetSelectionItemPattern().Select()
+                        except Exception:
+                            click_ctrl(c)
+                        time.sleep(0.25)
+                        try:
+                            combo.GetExpandCollapsePattern().Collapse()
+                        except Exception:
+                            pass
+                        return
+                except Exception:
+                    continue
     raise RuntimeError(f"Combo option '{option_sub}' not found")
 
 
