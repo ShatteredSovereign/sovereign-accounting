@@ -362,7 +362,7 @@ def _open(doc, tab, required, ctx):
         and r.top >= top and r.bottom <= d.bottom - 16
     )
     method = "mouse"
-    if fully_inside and not button.IsOffscreen:
+    if fully_inside and not button.IsOffscreen and not ctx.get("invoke_only"):
         button.Click(simulateMove=True)
         time.sleep(0.8)
     else:

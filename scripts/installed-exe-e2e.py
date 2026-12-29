@@ -22,6 +22,7 @@ from _ctypes import COMError
 from PIL import ImageGrab
 import uiautomation as auto
 from tax_prep_views_e2e import verify_tax_prep_views
+from tax_prep_sizes_e2e import verify_tax_prep_sizes
 
 user32 = ctypes.windll.user32
 user32.SetWindowPos.argtypes = [
@@ -913,6 +914,16 @@ try:
     data_entries = [p.name for p in DATA_DIR.iterdir()]
     check("wf4_data_folder_populated", len(data_entries) > 0, f"Data Folder entries: {', '.join(data_entries)}")
     rec4.stop()
+
+    # Reopen Tax Prep after recording so display changes cannot interrupt the videos.
+    click_btn(win, "Sovereign Tax Prep")
+    time.sleep(0.6)
+    reopen = find_control(win, control_type="ButtonControl", name_sub="Open module workspace", timeout=3)
+    if reopen is not None:
+        safe_click(reopen)
+        time.sleep(2.0)
+    verify_tax_prep_sizes(win, auto, check, ensure_app_foreground, click_btn,
+                          find_module_iframe_doc, SHOTS_DIR, summary)
 
 finally:
     kill_stray_browsers()
