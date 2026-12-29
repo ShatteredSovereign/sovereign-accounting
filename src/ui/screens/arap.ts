@@ -10,12 +10,12 @@ function renderAgingCard(title: string, report: AgingReport): string {
   const table = renderDataTable({
     columns: [{ label: 'Bucket' }, { label: 'Open Amount', numeric: true }],
     rows: [
-      [{ text: 'Current' }, { text: formatMoney(b.currentCents), numeric: true }],
-      [{ text: '1–30 Days' }, { text: formatMoney(b.days1to30Cents), numeric: true }],
-      [{ text: '31–60 Days' }, { text: formatMoney(b.days31to60Cents), numeric: true }],
-      [{ text: '61–90 Days' }, { text: formatMoney(b.days61to90Cents), numeric: true }],
-      [{ text: '90+ Days' }, { text: formatMoney(b.over90Cents), numeric: true }],
-      [{ text: 'Total Open' }, { text: formatMoney(b.totalOpenCents), numeric: true }],
+      [{ text: 'Current' }, { text: formatMoney(b.currentCents, { grouping: true }), numeric: true }],
+      [{ text: '1–30 Days' }, { text: formatMoney(b.days1to30Cents, { grouping: true }), numeric: true }],
+      [{ text: '31–60 Days' }, { text: formatMoney(b.days31to60Cents, { grouping: true }), numeric: true }],
+      [{ text: '61–90 Days' }, { text: formatMoney(b.days61to90Cents, { grouping: true }), numeric: true }],
+      [{ text: '90+ Days' }, { text: formatMoney(b.over90Cents, { grouping: true }), numeric: true }],
+      [{ text: 'Total Open' }, { text: formatMoney(b.totalOpenCents, { grouping: true }), numeric: true }],
     ],
   });
   return renderCard({ title, bodyHtml: table });
@@ -42,7 +42,7 @@ function render1099Card(session: UiWorkspaceSession): string {
   const compliance = evaluate1099Compliance(collectVendorProfiles(session), payments, form1099NecThresholdCents(taxYear), taxYear);
   const rows = compliance.map((row) => [
     { text: row.name },
-    { text: formatMoney(row.totalPaidCents), numeric: true },
+    { text: formatMoney(row.totalPaidCents, { grouping: true }), numeric: true },
     { text: row.reportable1099 ? '1099 Required' : 'Below Threshold', tone: row.reportable1099 ? ('warn' as const) : ('neutral' as const) },
     { text: row.missingW9 ? 'Missing W-9' : 'W-9 Ready', tone: row.missingW9 ? ('danger' as const) : ('ok' as const) },
   ]);

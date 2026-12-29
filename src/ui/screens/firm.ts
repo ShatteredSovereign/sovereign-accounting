@@ -83,9 +83,9 @@ function renderSalyCard(proforma: ProformaPackage, books: Books, year: number): 
     ],
     rows: saly.rows.slice(0, 10).map((row) => [
       { text: `${row.account} ${row.name}` },
-      { text: formatMoney(row.priorBalanceCents), numeric: true },
-      { text: formatMoney(row.currentBalanceCents), numeric: true },
-      { text: formatMoney(row.varianceCents), numeric: true },
+      { text: formatMoney(row.priorBalanceCents, { grouping: true }), numeric: true },
+      { text: formatMoney(row.currentBalanceCents, { grouping: true }), numeric: true },
+      { text: formatMoney(row.varianceCents, { grouping: true }), numeric: true },
     ]),
     emptyMessage: 'Post entries to compare prior-year SALY blue numbers against current year.',
   });

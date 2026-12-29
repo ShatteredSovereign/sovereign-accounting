@@ -70,7 +70,7 @@ describe('v2 assistant, reports, banner, and ingestion polish', () => {
       assert.match(reports, /Total Equity/);
       assert.match(reports, /Total Liabilities &amp; Equity/);
       assert.match(reports, /data-testid="bs-total-assets"/);
-      assert.match(reports, /10650\.00/);
+      assert.match(reports, /10,650\.00/);
     } finally {
       await srv.close();
     }

@@ -24,7 +24,7 @@ function renderDrillTable(lines: readonly StatementLine[], emptyMsg: string): st
   const rows = lines
     .map(
       (line) =>
-        `<tr><td><button type="button" class="sov-btn sov-drill-btn" data-testid="drill-account-${escapeHtml(line.account)}" data-action="drill-account" data-account="${escapeHtml(line.account)}">${escapeHtml(line.account)} — ${escapeHtml(line.name)}</button></td><td class="sov-num">${escapeHtml(formatMoney(line.amountCents))}</td></tr>`,
+        `<tr><td><button type="button" class="sov-btn sov-drill-btn" data-testid="drill-account-${escapeHtml(line.account)}" data-action="drill-account" data-account="${escapeHtml(line.account)}">${escapeHtml(line.account)} — ${escapeHtml(line.name)}</button></td><td class="sov-num">${escapeHtml(formatMoney(line.amountCents, { grouping: true }))}</td></tr>`,
     )
     .join('');
   return `<div class="sov-table-wrap"><table class="sov-table sov-reports-table"><thead><tr><th>Account (Click to Drill Down)</th><th class="sov-num">Amount</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -54,11 +54,11 @@ function renderExportBar(isCpa: boolean): string {
 function renderLiveTrialBalanceCard(books: Books): string {
   const tb = books.trialBalance();
   const rows = tb.rows
-    .map((r) => `<tr><td>${escapeHtml(r.account)} ${escapeHtml(r.name)}</td><td class="sov-num">${escapeHtml(formatMoney(r.debitCents))}</td><td class="sov-num">${escapeHtml(formatMoney(r.creditCents))}</td></tr>`)
+    .map((r) => `<tr><td>${escapeHtml(r.account)} ${escapeHtml(r.name)}</td><td class="sov-num">${escapeHtml(formatMoney(r.debitCents, { grouping: true }))}</td><td class="sov-num">${escapeHtml(formatMoney(r.creditCents, { grouping: true }))}</td></tr>`)
     .join('');
   const body = tb.rows.length === 0
     ? '<div class="sov-empty">Post at least one transaction to populate the Trial Balance.</div>'
-    : `<div class="sov-table-wrap"><table class="sov-table sov-reports-table" data-testid="reports-trial-balance"><thead><tr><th>Account</th><th class="sov-num">Debit</th><th class="sov-num">Credit</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Totals</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalDebitCents))}</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalCreditCents))}</td></tr></tfoot></table></div>`;
+    : `<div class="sov-table-wrap"><table class="sov-table sov-reports-table" data-testid="reports-trial-balance"><thead><tr><th>Account</th><th class="sov-num">Debit</th><th class="sov-num">Credit</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Totals</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalDebitCents, { grouping: true }))}</td><td class="sov-num">${escapeHtml(formatMoney(tb.totalCreditCents, { grouping: true }))}</td></tr></tfoot></table></div>`;
   const badge = tb.balanced ? renderBadgeSafe('Balanced $0.00') : renderBadgeSafe('Out of balance');
   return renderCard({ title: 'Trial Balance', actionsHtml: badge, bodyHtml: body });
 }
@@ -79,12 +79,12 @@ function renderBalanceSheetTable(bs: ReturnType<typeof buildBalanceSheet>): stri
   const drill = lines.length === 0 ? '' : renderDrillTable(lines, '');
   const ni = bs.currentNetIncomeCents === 0n
     ? ''
-    : statementRow('Current Period Net Income', formatMoney(bs.currentNetIncomeCents), 'bs-current-net-income');
+    : statementRow('Current Period Net Income', formatMoney(bs.currentNetIncomeCents, { grouping: true }), 'bs-current-net-income');
   const totalEquity = bs.totalEquityCents + bs.currentNetIncomeCents;
   const summary = [
-    statementRow('Total Assets', formatMoney(bs.totalAssetsCents), 'bs-total-assets'),
-    statementRow('Total Equity', formatMoney(totalEquity), 'bs-total-equity'),
-    statementRow('Total Liabilities & Equity', formatMoney(bs.totalLiabilitiesAndEquityCents), 'bs-total-liabilities-equity'),
+    statementRow('Total Assets', formatMoney(bs.totalAssetsCents, { grouping: true }), 'bs-total-assets'),
+    statementRow('Total Equity', formatMoney(totalEquity, { grouping: true }), 'bs-total-equity'),
+    statementRow('Total Liabilities & Equity', formatMoney(bs.totalLiabilitiesAndEquityCents, { grouping: true }), 'bs-total-liabilities-equity'),
   ].join('');
   return `${drill}<div class="sov-table-wrap"><table class="sov-table sov-reports-table" data-testid="reports-balance-sheet"><tbody>${ni}${summary}</tbody></table></div>`;
 }
@@ -101,10 +101,10 @@ function renderSixColTbCard(books: Books): string {
     ],
     rows: six.rows.map((r) => [
       { text: `${r.account} ${r.name}` },
-      { text: formatMoney(r.unadjustedCents), numeric: true },
-      { text: formatMoney(r.ajeCents), numeric: true },
-      { text: formatMoney(r.adjustedCents), numeric: true },
-      { text: formatMoney(r.taxCents), numeric: true },
+      { text: formatMoney(r.unadjustedCents, { grouping: true }), numeric: true },
+      { text: formatMoney(r.ajeCents, { grouping: true }), numeric: true },
+      { text: formatMoney(r.adjustedCents, { grouping: true }), numeric: true },
+      { text: formatMoney(r.taxCents, { grouping: true }), numeric: true },
     ]),
     emptyMessage: 'Post at least one transaction to populate the 6-Column Trial Balance.',
   });
@@ -125,16 +125,16 @@ export function renderReportsScreen(session: UiWorkspaceSession, books: Books): 
     : '';
 
   const pnlCard = renderCard({
-    title: `Profit & Loss (Net: ${formatMoney(pnl.netIncomeCents)})`,
+    title: `Profit & Loss (Net: ${formatMoney(pnl.netIncomeCents, { grouping: true })})`,
     bodyHtml: renderDrillTable([...pnl.revenue, ...pnl.expenses], 'No posted revenue or expense entries yet.'),
   });
   const bsCard = renderCard({
-    title: `Balance Sheet (Assets: ${formatMoney(bs.totalAssetsCents)})`,
+    title: `Balance Sheet (Assets: ${formatMoney(bs.totalAssetsCents, { grouping: true })})`,
     bodyHtml: renderBalanceSheetTable(bs),
   });
   const drillPanel = renderCard({
     title: '3-Hop Drill-Down Inspector (Report Line -> Ledger -> Source)',
-    bodyHtml: `<div class="sov-row sov-mb-sm"><label><input type="checkbox" id="sov-basis-toggle" data-testid="report-basis-toggle"/> Show Cash-Basis Summary</label><span class="sov-metric-sub">Direct Cash Flow Ending: ${formatMoney(cashFlow.endingCashCents)}</span></div><div id="sov-drill-output" data-testid="drill-output" class="sov-metric-sub">Click any account button above to inspect its posted ledger lines and source provenance.</div>`,
+    bodyHtml: `<div class="sov-row sov-mb-sm"><label><input type="checkbox" id="sov-basis-toggle" data-testid="report-basis-toggle"/> Show Cash-Basis Summary</label><span class="sov-metric-sub">Direct Cash Flow Ending: ${formatMoney(cashFlow.endingCashCents, { grouping: true })}</span></div><div id="sov-drill-output" data-testid="drill-output" class="sov-metric-sub">Click any account button above to inspect its posted ledger lines and source provenance.</div>`,
   });
 
   const sections = [

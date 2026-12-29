@@ -13,10 +13,10 @@ function renderBridgeSummary(cmp: ReturnType<typeof computeLensComparison>): str
   const b = cmp.bookToTaxBridge;
   return [
     '<div class="sov-row sov-mt-sm" data-testid="book-to-tax-bridge">',
-    `<span class="sov-metric-sub">Book NI: <strong>${escapeHtml(formatMoney(b.bookNetIncomeCents))}</strong></span>`,
-    `<span class="sov-metric-sub">Permanent: <strong>${escapeHtml(formatMoney(b.totalPermanentCents))}</strong></span>`,
-    `<span class="sov-metric-sub">Temporary: <strong>${escapeHtml(formatMoney(b.totalTemporaryCents))}</strong></span>`,
-    `<span class="sov-metric-sub">Taxable Income: <strong>${escapeHtml(formatMoney(b.taxableIncomeCents))}</strong></span>`,
+    `<span class="sov-metric-sub">Book NI: <strong>${escapeHtml(formatMoney(b.bookNetIncomeCents, { grouping: true }))}</strong></span>`,
+    `<span class="sov-metric-sub">Permanent: <strong>${escapeHtml(formatMoney(b.totalPermanentCents, { grouping: true }))}</strong></span>`,
+    `<span class="sov-metric-sub">Temporary: <strong>${escapeHtml(formatMoney(b.totalTemporaryCents, { grouping: true }))}</strong></span>`,
+    `<span class="sov-metric-sub">Taxable Income: <strong>${escapeHtml(formatMoney(b.taxableIncomeCents, { grouping: true }))}</strong></span>`,
     '</div>',
   ].join('');
 }
@@ -53,8 +53,8 @@ function renderComparisonTable(cmp: ReturnType<typeof computeLensComparison>): s
     ],
     rows: cmp.projections.map((p) => [
       { text: `${p.lens.name} (${p.lens.id})` },
-      { text: formatMoney(p.incomeStatement.netIncomeCents), numeric: true },
-      { text: formatMoney(p.balanceSheet.totalAssetsCents), numeric: true },
+      { text: formatMoney(p.incomeStatement.netIncomeCents, { grouping: true }), numeric: true },
+      { text: formatMoney(p.balanceSheet.totalAssetsCents, { grouping: true }), numeric: true },
       { text: String(p.adjustmentsApplied.length), numeric: true },
       { text: p.trialBalance.balanced ? 'Balanced' : 'Unbalanced' },
     ]),

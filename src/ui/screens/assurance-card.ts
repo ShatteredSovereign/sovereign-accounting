@@ -37,12 +37,12 @@ function renderProfileHeader(profile: AssuranceEngagementProfile | null): string
   if (profile === null) {
     return '<p class="sov-metric-sub" data-testid="assurance-profile-summary">Select Compilation (AR-C 80), Review (AR-C 90), or Audit (AU-C) and set materiality thresholds.</p>';
   }
-  return `<p class="sov-metric-sub" data-testid="assurance-profile-summary">FY${profile.engagementYear} ${escapeHtml(profile.standardCode)} | Overall: <strong>${escapeHtml(formatMoney(profile.materiality.overallMaterialityCents))}</strong> | Performance: <strong>${escapeHtml(formatMoney(profile.materiality.performanceMaterialityCents))}</strong> | Trivial: <strong>${escapeHtml(formatMoney(profile.materiality.trivialThresholdCents))}</strong></p>`;
+  return `<p class="sov-metric-sub" data-testid="assurance-profile-summary">FY${profile.engagementYear} ${escapeHtml(profile.standardCode)} | Overall: <strong>${escapeHtml(formatMoney(profile.materiality.overallMaterialityCents, { grouping: true }))}</strong> | Performance: <strong>${escapeHtml(formatMoney(profile.materiality.performanceMaterialityCents, { grouping: true }))}</strong> | Trivial: <strong>${escapeHtml(formatMoney(profile.materiality.trivialThresholdCents, { grouping: true }))}</strong></p>`;
 }
 
 function renderSumBlock(sum: SumEvaluation | null): string {
   if (sum === null) return '';
-  return `<div class="sov-mt-sm" data-testid="assurance-sum-summary"><p class="sov-metric-sub"><strong>AU-C 450 SUM:</strong> ${escapeHtml(sum.summary)} | Rollover: ${escapeHtml(formatMoney(sum.rolloverTotalIncomeCents))} | Iron-Curtain: ${escapeHtml(formatMoney(sum.ironCurtainTotalIncomeCents))} | Items: ${sum.items.length}</p></div>`;
+  return `<div class="sov-mt-sm" data-testid="assurance-sum-summary"><p class="sov-metric-sub"><strong>AU-C 450 SUM:</strong> ${escapeHtml(sum.summary)} | Rollover: ${escapeHtml(formatMoney(sum.rolloverTotalIncomeCents, { grouping: true }))} | Iron-Curtain: ${escapeHtml(formatMoney(sum.ironCurtainTotalIncomeCents, { grouping: true }))} | Items: ${sum.items.length}</p></div>`;
 }
 
 function renderProfileControls(): string {

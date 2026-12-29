@@ -65,10 +65,10 @@ export function renderHomeScreen(session: UiWorkspaceSession, books: Books): str
 
   const kpis = [
     '<div class="sov-grid" data-testid="home-kpi-grid">',
-    renderMetricTile({ label: 'Cash & Bank', value: formatMoney(cashCents), subtitle: 'Verified ledger balance', tone: cashCents >= 0n ? 'ok' : 'warn' }),
-    renderMetricTile({ label: 'Total Income', value: formatMoney(pnl.totalRevenueCents), subtitle: 'Posted revenue', tone: 'ok' }),
-    renderMetricTile({ label: 'Total Expenses', value: formatMoney(pnl.totalExpenseCents), subtitle: 'Posted expenses' }),
-    renderMetricTile({ label: 'Net Income', value: formatMoney(pnl.netIncomeCents), subtitle: `Tier: ${escapeHtml(session.activeTier)}`, tone: pnl.netIncomeCents >= 0n ? 'ok' : 'danger' }),
+    renderMetricTile({ label: 'Cash & Bank', value: formatMoney(cashCents, { grouping: true }), subtitle: 'Verified ledger balance', tone: cashCents >= 0n ? 'ok' : 'warn' }),
+    renderMetricTile({ label: 'Total Income', value: formatMoney(pnl.totalRevenueCents, { grouping: true }), subtitle: 'Posted revenue', tone: 'ok' }),
+    renderMetricTile({ label: 'Total Expenses', value: formatMoney(pnl.totalExpenseCents, { grouping: true }), subtitle: 'Posted expenses' }),
+    renderMetricTile({ label: 'Net Income', value: formatMoney(pnl.netIncomeCents, { grouping: true }), subtitle: `Tier: ${escapeHtml(session.activeTier)}`, tone: pnl.netIncomeCents >= 0n ? 'ok' : 'danger' }),
     '</div>',
   ].join('');
 
