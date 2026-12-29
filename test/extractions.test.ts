@@ -155,6 +155,7 @@ describe('upgrading P0 books', () => {
     db.exec('DROP TABLE txn_packets');
     db.exec('DROP TABLE milestone_snapshots');
     db.exec('DROP TABLE accrual_reversal_links');
+    db.exec('DROP INDEX journal_by_type_ref');
     db.exec('DELETE FROM migrations WHERE id >= 2');
     db.exec("CREATE TRIGGER migrations_no_delete BEFORE DELETE ON migrations BEGIN SELECT RAISE(ABORT, 'append-only: migrations'); END");
     db.close();
@@ -164,7 +165,7 @@ describe('upgrading P0 books', () => {
     assert.equal(reopened.verify().ok, true);
     reopened.close();
     const check = new DatabaseSync(path);
-    assert.deepEqual(check.prepare('SELECT id, name FROM migrations ORDER BY id').all().map((m) => [Number(m.id), m.name]), [[1, 'p0-bookkeeping-core'], [2, 'p1-intake-extractions'], [3, 'p2-period-lock-events'], [4, 'p3-account-renames'], [5, 'p4-close-packets']]);
+    assert.deepEqual(check.prepare('SELECT id, name FROM migrations ORDER BY id').all().map((m) => [Number(m.id), m.name]), [[1, 'p0-bookkeeping-core'], [2, 'p1-intake-extractions'], [3, 'p2-period-lock-events'], [4, 'p3-account-renames'], [5, 'p4-close-packets'], [6, 'p5-journal-type-ref-index']]);
     check.close();
   });
 });
