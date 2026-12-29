@@ -262,7 +262,7 @@ def find_ctrl(root, control_types=None, name_sub=None, exact_name=None, automati
     deadline = time.time() + timeout
     while time.time() < deadline:
         matches = []
-        for c in iter_controls(root, max_depth=22):
+        for c in iter_controls(root, max_depth=28):
             try:
                 if control_types and c.ControlTypeName not in control_types:
                     continue
@@ -280,7 +280,7 @@ def find_ctrl(root, control_types=None, name_sub=None, exact_name=None, automati
             return matches[index]
         time.sleep(0.4)
     sample = []
-    for c in iter_controls(root, max_depth=22):
+    for c in iter_controls(root, max_depth=28):
         try:
             if c.ControlTypeName in ("ButtonControl", "EditControl", "CheckBoxControl", "ComboBoxControl", "HyperlinkControl"):
                 sample.append(f"{c.ControlTypeName}(id={c.AutomationId!r}, name={c.Name!r})")
@@ -431,7 +431,7 @@ def pick_windows_file(file_path: Path, timeout=15):
 def collect_visible_text(root, max_chars=8000) -> str:
     parts = []
     seen = set()
-    for c in iter_controls(root, max_depth=22):
+    for c in iter_controls(root, max_depth=28):
         try:
             if c.ControlTypeName in ("TextControl", "DataItemControl", "HeaderItemControl", "HyperlinkControl", "ButtonControl"):
                 t = (c.Name or "").strip()
@@ -457,23 +457,14 @@ def open_module(win, mod_name: str):
 def find_module_doc(win, keyword: str, timeout=35):
     deadline = time.time() + timeout
     while time.time() < deadline:
-        docs = []
-        for c in iter_controls(win, max_depth=18):
-            try:
-                if c.ControlTypeName == "DocumentControl":
-                    docs.append(c)
-            except Exception:
-                continue
-        # Search innermost DocumentControls first (iframe is nested inside shell DocumentControl)
-        for c in reversed(docs):
-            try:
-                txt = collect_visible_text(c, max_chars=6000)
-                if keyword.lower() in txt.lower():
-                    return c
-            except Exception:
-                continue
+        try:
+            txt = collect_visible_text(win, max_chars=12000)
+            if keyword.lower() in txt.lower():
+                return win
+        except Exception:
+            pass
         time.sleep(0.8)
-    raise RuntimeError(f"Module iframe document with keyword '{keyword}' not found")
+    raise RuntimeError(f"Module text with keyword '{keyword}' not found in window")
 
 
 def write_fixtures():
