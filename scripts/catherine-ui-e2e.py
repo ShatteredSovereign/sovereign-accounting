@@ -630,13 +630,10 @@ def main():
         # Complete "Welcome to Sovereign Accounting" Step 1 of 1 wizard to create Bayou Timber Supply LLC!
         sa = find_module_doc(win, "Create Books", timeout=25)
         time.sleep(0.8)
-        # Find the two EditControls in the setup form: Name your books or client entity, and Your name (human approver)
-        setup_edits = [c for c in iter_controls(win, max_depth=28) if c.ControlTypeName == "EditControl"]
-        print(f"[SA SETUP] Found {len(setup_edits)} EditControls: {[e.Name for e in setup_edits[:6]]}", flush=True)
-        # Fill client entity name & approver name
-        name_edit = next((e for e in setup_edits if "entity" in (e.Name or "").lower() or "bayou" in (e.Name or "").lower() or "name your books" in (e.Name or "").lower()), setup_edits[0])
+        # Look up each setup EditControl fresh by its accessible label
+        name_edit = find_ctrl(win, control_types=("EditControl",), name_sub="Name your books", timeout=10)
         set_edit(name_edit, "Bayou Timber Supply LLC", use_keys=True)
-        owner_edit = next((e for e in setup_edits if "approver" in (e.Name or "").lower() or "your name" in (e.Name or "").lower()), setup_edits[1] if len(setup_edits) > 1 else setup_edits[0])
+        owner_edit = find_ctrl(win, control_types=("EditControl",), name_sub="Your name", timeout=10)
         set_edit(owner_edit, "Catherine L. Dupuis, CPA", use_keys=True)
         time.sleep(0.5)
         click_btn(win, "Create Books & Open Workspace", exact=False, timeout=10)
