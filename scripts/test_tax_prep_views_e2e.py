@@ -226,6 +226,8 @@ class TaxPrepWindowSizesTest(unittest.TestCase):
                 (sizes, "_client", {"side_effect": lambda *args: state["client"]}),
                 (sizes, "_capture_window", {"side_effect": capture}),
                 (sizes, "check_form_columns", {"return_value": {}}),
+                (sizes, "check_workspace_fit", {"return_value": {}}),
+                (sizes, "check_worksheet_columns", {"return_value": {}}),
                 (views, "_open", {"side_effect": open_view}),
                 (views, "_show", {"return_value": Node(y=350)}),
                 (views, "os_move", {}),
@@ -241,16 +243,16 @@ class TaxPrepWindowSizesTest(unittest.TestCase):
 
     def test_captures_both_window_sizes_after_opening_workspace_once(self):
         summary = self.run_sizes()
-        self.assertEqual(len(summary["checks"]), 2)
+        self.assertEqual(len(summary["checks"]), 3)
         for name, (ok, detail) in summary["checks"].items():
             self.assertTrue(ok, f"{name}: {detail}")
-        self.assertEqual(len(summary["screenshots"]), 8)
-        for size, expected in (("default", [1400, 900]), ("minimum", [1100, 720])):
+        self.assertEqual(len(summary["screenshots"]), 12)
+        for size, expected in (("default", [1400, 900]), ("minimum", [1100, 720]), ("runner", [1024, 768])):
             self.assertEqual(summary["taxPrepWindowSizes"][size]["client"], expected)
 
     def test_fails_both_window_sizes_when_workspace_cannot_open(self):
         summary = self.run_sizes(allow_open=False)
-        self.assertEqual(len(summary["checks"]), 2)
+        self.assertEqual(len(summary["checks"]), 3)
         for ok, detail in summary["checks"].values():
             self.assertFalse(ok)
             self.assertIn("Could not activate Open module workspace", detail)
@@ -293,47 +295,32 @@ class FormColumnAlignmentTest(unittest.TestCase):
             sizes.check_form_columns(Node(kind="DocumentControl"))
 
 
-    def test_scrolls_desktop_shell_until_entire_module_is_visible(self):
-        import tax_prep_sizes_e2e as sizes
+    def test_workspace_must_fill_window_without_outer_scrolling(self):
+        import workspace_fit_e2e as fit
 
-        shell = Node(kind="GroupControl", x=280, y=70, width=1100, height=850, content=1200)
-        win = SimpleNamespace(BoundingRectangle=SimpleNamespace(top=0, bottom=939))
-        doc = Node(kind="DocumentControl", parent=shell, x=330, y=340, width=1000, height=690)
-        positions = []
+        win = Node(kind="WindowControl", x=0, y=0, width=1024, height=730)
+        Node(kind="DocumentControl", parent=win, x=0, y=30, width=1024, height=700)
+        doc = Node(kind="DocumentControl", x=240, y=123, width=763, height=588)
+        toggle = Node("Import options", kind="ButtonControl", x=850, y=65, width=120, height=30)
+        find = lambda *args, **kwargs: toggle
+        result = fit.check_workspace_fit(win, doc, find)
+        self.assertEqual(result["module"], [240, 123, 1003, 711])
 
-        def scroll(horizontal, vertical):
-            positions.append(vertical)
-            shell.offset = 230 * vertical / 100
+        doc.y = 415
+        doc.height = 510
+        with self.assertRaisesRegex(RuntimeError, "outside the desktop shell"):
+            fit.check_workspace_fit(win, doc, find)
 
-        shell.SetScrollPercent = scroll
-        sizes._reveal_module(win, doc)
-        self.assertEqual(positions, [100])
-        self.assertEqual(doc.BoundingRectangle.bottom, 870)
-        sizes._reveal_module(win, doc)
-        self.assertEqual(positions, [100])
+    def test_rejects_worksheet_header_cut_off_at_right_edge(self):
+        import workspace_fit_e2e as fit
 
-    def test_uses_shell_margin_wheel_and_fails_if_module_remains_clipped(self):
-        import tax_prep_sizes_e2e as sizes
-
-        win = SimpleNamespace(ControlTypeName="WindowControl", BoundingRectangle=SimpleNamespace(left=0, top=0, right=1116, bottom=759),
-                              GetParentControl=lambda: None, GetRuntimeId=lambda: [-1])
-        doc = Node(kind="DocumentControl", x=330, y=415, width=730, height=510)
-        doc.GetParentControl = lambda: win
-        api = SimpleNamespace(GetSystemMetrics=lambda i: (1680, 1050)[i])
-
-        def wheel(x, y, notches):
-            self.assertLess(x, doc.x)
-            self.assertLess(y, win.BoundingRectangle.bottom)
-            doc.y = max(140, doc.y - 120 * notches)
-
-        with patch.object(sizes, "_api", return_value=api), patch.object(sizes.time, "sleep"):
-            with patch.object(views, "_wheel", side_effect=wheel):
-                sizes._reveal_module(win, doc)
-            self.assertLessEqual(doc.BoundingRectangle.bottom, win.BoundingRectangle.bottom)
-            doc.y = 415
-            with patch.object(views, "_wheel"):
-                with self.assertRaisesRegex(RuntimeError, "entire Tax Prep module"):
-                    sizes._reveal_module(win, doc)
+        doc = Node(kind="DocumentControl", x=0, y=0, width=650, height=500)
+        names = ("Form / Line", "Description", "Computed", "Override", "Final Total", "Review")
+        headers = [Node(name, parent=doc, x=10 + i * 100, y=100, width=90) for i, name in enumerate(names)]
+        self.assertEqual(set(fit.check_worksheet_columns(doc)), set(names))
+        headers[-1].x = 630
+        with self.assertRaisesRegex(RuntimeError, "outside the module"):
+            fit.check_worksheet_columns(doc)
 
 
 if __name__ == "__main__":

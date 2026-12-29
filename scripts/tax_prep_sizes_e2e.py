@@ -7,8 +7,9 @@ import time
 from PIL import Image, ImageGrab
 
 import tax_prep_views_e2e as views
+from workspace_fit_e2e import check_workspace_fit, check_worksheet_columns
 
-SIZES = (("default", 1400, 900), ("minimum", 1100, 720))
+SIZES = (("default", 1400, 900), ("minimum", 1100, 720), ("runner", 1024, 768))
 
 
 class DEVMODEW(ctypes.Structure):
@@ -284,62 +285,6 @@ def _open_tax_prep(win, click_btn, find_control, safe_click, find_doc):
     return doc
 
 
-def _module_outside(win, doc):
-    w, d = win.BoundingRectangle, doc.BoundingRectangle
-    return d.bottom > w.bottom - 4 or d.top < w.top
-
-
-def _reveal_module(win, doc):
-    """Scroll the desktop shell beneath the module's import controls into view."""
-    if not _module_outside(win, doc):
-        return
-    ctrl = doc
-    for _ in range(30):
-        try:
-            ctrl = ctrl.GetParentControl()
-        except Exception:
-            break
-        if ctrl is None:
-            break
-        try:
-            pat = views._pattern(ctrl, "GetScrollPattern")
-            if pat is not None and pat.VerticallyScrollable:
-                pat.SetScrollPercent(-1, 100)
-                time.sleep(0.5)
-                print(f"[TAX PREP] Scrolled shell container {ctrl.ControlTypeName}", flush=True)
-                if not _module_outside(win, doc):
-                    return
-        except Exception as exc:
-            print(f"[TAX PREP] Shell scroll pattern failed: {exc}", flush=True)
-        if ctrl.ControlTypeName == "WindowControl" or views._same(ctrl, win):
-            break
-
-    # The margin between the sidebar and the module belongs to the outer .content panel.
-    u = _api()
-    for _ in range(12):
-        if not _module_outside(win, doc):
-            return
-        w, d = win.BoundingRectangle, doc.BoundingRectangle
-        x = d.left - 10
-        y = min(u.GetSystemMetrics(1) - 60, w.bottom - 80)
-        before = d.top
-        views._wheel(x, y, 1)
-        time.sleep(0.2)
-        if abs(doc.BoundingRectangle.top - before) < 2:
-            time.sleep(0.4)
-            if abs(doc.BoundingRectangle.top - before) < 2:
-                break
-    if _module_outside(win, doc):
-        item = views._pattern(doc, "GetScrollItemPattern")
-        if item is not None:
-            item.ScrollIntoView()
-            time.sleep(0.4)
-    w, d = win.BoundingRectangle, doc.BoundingRectangle
-    print(f"[TAX PREP] Module bounds {[d.left, d.top, d.right, d.bottom]}, window {[w.left, w.top, w.right, w.bottom]}", flush=True)
-    if _module_outside(win, doc):
-        raise RuntimeError("Could not scroll the desktop shell to show the entire Tax Prep module")
-
-
 def _ancestors(doc, target):
     rows = []
     for start in (target,):
@@ -384,16 +329,37 @@ def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, sho
             info = {"requested": [width, height], "screenshots": []}
             results[size] = info
             try:
-                info["client"] = list(_resize(u, hwnd, width, height))
+                if size == "runner":
+                    try:
+                        info["client"] = list(_resize(u, hwnd, width, height))
+                        info["sizing"] = "client"
+                    except RuntimeError:
+                        # The app's configured minimum is 1100x720. On the runner's
+                        # smaller display, the same app is used as a maximized window.
+                        if changed:
+                            u.ChangeDisplaySettingsW(None, 0)
+                            time.sleep(1)
+                        display = [u.GetSystemMetrics(0), u.GetSystemMetrics(1)]
+                        if display != [1024, 768]:
+                            raise RuntimeError(f"Could not create 1024x768 window or display: {display}")
+                        u.ShowWindow(hwnd, 3)
+                        time.sleep(1)
+                        info["client"] = list(_client(u, hwnd))
+                        info["sizing"] = "maximized on 1024x768 display"
+                        info["display"] = display
+                else:
+                    info["client"] = list(_resize(u, hwnd, width, height))
                 foreground(win)
                 doc = find_doc(win, timeout=10)
                 if doc is None:
                     raise RuntimeError("Tax Prep module did not load")
 
+                info["fit"] = check_workspace_fit(win, doc, find_control)
+
                 def save(name):
-                    d = doc.BoundingRectangle
+                    w = win.BoundingRectangle
                     screen_w, screen_h = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
-                    views.os_move(min(screen_w - 2, max(10, d.left - 60)), min(screen_h - 50, max(10, d.top + 20)))
+                    views.os_move(min(screen_w - 2, max(10, w.left + 180)), min(screen_h - 50, max(10, w.top + 16)))
                     time.sleep(0.4)
                     image, method = _capture_window(u, hwnd)
                     image.save(shots_dir / name)
@@ -419,13 +385,13 @@ def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, sho
                 def capture(label, name, first=False):
                     try:
                         foreground(win)
-                        _reveal_module(win, doc)
+                        check_workspace_fit(win, doc, find_control)
                         target = views._show(doc, label, auto, start_of_form=first)
-                        _reveal_module(win, doc)
+                        check_workspace_fit(win, doc, find_control)
                         if not visibility(target, label):
                             time.sleep(0.6)
                             target = views._show(doc, label, auto, start_of_form=first)
-                            _reveal_module(win, doc)
+                            check_workspace_fit(win, doc, find_control)
                         save(name)
                         r = target.BoundingRectangle
                         if not visibility(target, label):
@@ -433,8 +399,6 @@ def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, sho
                             failures.append(f"{name}: {label!r} not fully visible at {[r.left, r.top, r.right, r.bottom]}")
                     except Exception as exc:
                         failures.append(f"{name}: {exc}")
-
-                _reveal_module(win, doc)
 
                 views._open(doc, views.GOV_TAB, views.GOV_REQUIRED, {
                     "foreground": foreground, "win": win, "clicked": [],
@@ -451,6 +415,10 @@ def verify_tax_prep_sizes(win, auto, check, foreground, click_btn, find_doc, sho
                     "foreground": foreground, "win": win, "clicked": [],
                 })
                 capture(views.WS_HEADING, f"mod-02-tax-prep-{size}-worksheets.png")
+                try:
+                    info["worksheetColumns"] = check_worksheet_columns(doc)
+                except Exception as exc:
+                    failures.append(f"Worksheet columns: {exc}")
                 if _client(u, hwnd) != tuple(info["client"]):
                     failures.append(f"Window changed size during capture: {_client(u, hwnd)}")
                 a = shots_dir / f"mod-02-tax-prep-{size}-1040.png"

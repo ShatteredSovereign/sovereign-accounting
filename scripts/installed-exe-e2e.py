@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Real installed Sovereign Suite v0.2.6 Windows desktop (.exe) full-coverage click-through E2E.
+Real installed Sovereign Suite v0.2.7 Windows desktop (.exe) full-coverage click-through E2E.
 - Verifies dark navy native Windows title bar via pixel sampling + screenshots
 - Walks fresh onboarding, license rejection, evaluation mode, partner 2FA TOTP, Assistant & BYOK
 - Performs REAL Windows Explorer OLE drag-and-drop (side-by-side non-overlapping windows) for all 10 supported file types + .exe rejection
@@ -19,10 +19,17 @@ import sys
 import time
 from pathlib import Path
 from _ctypes import COMError
+
+# Windows consoles default to a legacy code page; module labels can contain any Unicode character.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
 from PIL import ImageGrab
 import uiautomation as auto
 from tax_prep_views_e2e import verify_tax_prep_views
 from tax_prep_sizes_e2e import verify_tax_prep_sizes
+from workspace_fit_e2e import check_workspace_fit
 
 user32 = ctypes.windll.user32
 user32.SetWindowPos.argtypes = [
@@ -83,7 +90,7 @@ if not EXE_PATH or not Path(EXE_PATH).exists():
 (FIXTURES_DIR / "blocked-script.exe").write_bytes(b"MZfake-exe")
 
 summary = {
-    "version": "0.2.6",
+    "version": "0.2.7",
     "exe": EXE_PATH,
     "dataDir": str(DATA_DIR),
     "titlebarRgb": None,
@@ -515,7 +522,18 @@ def walk_module_workspace(win, mod_id: str, mod_name: str, shot_prefix: str, spe
     raw_json_error = low_initial.strip().startswith("{") and "error" in low_initial
     blocked = ("refused to connect" in low_initial) or ("cross-origin request blocked" in low_initial) or placeholder or raw_json_error or ("blocked" in low_initial and len(initial_text) < 200)
     non_empty = len(initial_text.strip()) >= 25
+    w = win.BoundingRectangle
+    views_cursor = (max(10, w.left + 180), max(10, w.top + 16))
+    user32.SetCursorPos(*views_cursor)
+    time.sleep(0.2)
     shot(f"{shot_prefix}.png")
+    try:
+        summary.setdefault("moduleWorkspaceFit", {})[mod_id] = {
+            "ok": True, **check_workspace_fit(win, iframe_doc, find_control)
+        }
+    except Exception as exc:
+        summary.setdefault("moduleWorkspaceFit", {})[mod_id] = {"ok": False, "error": str(exc)}
+        print(f"[WORKSPACE FIT] {mod_id}: {exc}", flush=True)
     check(
         f"mod_{mod_id}_loaded",
         non_empty and not blocked and (matched_kw is not None),
@@ -666,7 +684,7 @@ try:
     time.sleep(1.5)
 
     shell_txt = collect_all_text(win)
-    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.6" in shell_txt, "Main Suite shell loaded with v0.2.6, Partner, and 11 modules")
+    check("wf1_shell_home_reached", "Catherine L. Dupuis, CPA" in shell_txt and "11 modules" in shell_txt and "0.2.7" in shell_txt, "Main Suite shell loaded with v0.2.7, Partner, and 11 modules")
     shot("05-shell-home-dark-titlebar.png")
     rec1.stop()
 
@@ -879,15 +897,15 @@ try:
     for mid, mname, sprefix in remaining_modules:
         walk_module_workspace(win, mid, mname, sprefix)
 
-    # Check for Updates (live manifest -> 0.2.6)
+    # Check for Updates (live manifest -> 0.2.7)
     ensure_app_foreground(win)
     click_btn(win, "Check for Updates")
     time.sleep(2.5)
     upd_txt = collect_all_text(win)
     check(
-        "wf4_check_for_updates_live_025",
-        ("0.2.6" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
-        "Live native Check for Updates returned v0.2.6",
+        "wf4_check_for_updates_live_027",
+        ("0.2.7" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()) and "could not" not in upd_txt.lower(),
+        "Live native Check for Updates returned v0.2.7",
     )
     shot("12-check-for-updates-025.png")
 
@@ -911,6 +929,13 @@ try:
         loaded_mods == 11 and not zero_controls,
         f"{loaded_mods}/11 module workspaces loaded live with verified module-specific content, {total_controls} inner controls/tabs walked, zero-control modules: {zero_controls or 'none'}",
     )
+    fits = summary.get("moduleWorkspaceFit", {})
+    bad_fits = {m: fits.get(m, {"error": "not captured"}) for m in MODULE_KEYWORDS if not fits.get(m, {}).get("ok")}
+    check(
+        "wf4_all_11_modules_fill_window",
+        not bad_fits,
+        "All 11 modules fill the visible window without outer scrolling" if not bad_fits else str(bad_fits),
+    )
     data_entries = [p.name for p in DATA_DIR.iterdir()]
     check("wf4_data_folder_populated", len(data_entries) > 0, f"Data Folder entries: {', '.join(data_entries)}")
     rec4.stop()
@@ -931,4 +956,4 @@ finally:
 if summary["errors"]:
     print("E2E FAILURES:", summary["errors"], flush=True)
     sys.exit(1)
-print("ALL INSTALLED-EXE v0.2.6 FULL-COVERAGE UIA E2E WORKFLOWS PASSED!", flush=True)
+print("ALL INSTALLED-EXE v0.2.7 FULL-COVERAGE UIA E2E WORKFLOWS PASSED!", flush=True)
