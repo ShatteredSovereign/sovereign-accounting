@@ -2,7 +2,7 @@
  * /onboarding UI screen: 5-step Guided Onboarding, Read-Only Legacy Archive Mapping,
  * and Mandatory IRC §7216 Cloud-AI Archive Consent Gate.
  */
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { getBusinessPreset, listBusinessPresets, loadOnboardingState } from '../../onboarding/index.ts';
 import { escapeHtml, renderBadge, renderCard, renderDataTable } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
@@ -15,7 +15,7 @@ function renderPresetStep(currentPresetId: string): string {
   return renderCard({
     title: 'Step 1: Business-Type Preset',
     bodyHtml: [
-      `<p class="sov-metric-sub">${escapeHtml(active.description)} Recommended modules: <code>${escapeHtml(active.recommendedModules.join(', '))}</code>.</p>`,
+      `<p class="sov-metric-sub">${escapeHtml(active.description)} Recommended modules: ${escapeHtml(active.recommendedModules.map((m) => MODULE_NAMES.get(m) ?? m).join(', '))}.</p>`,
       '<div class="sov-row sov-mt-sm">',
       `<select id="sov-onb-preset" data-testid="onb-preset-select" class="sov-select">${options}</select>`,
       '<button type="button" class="sov-btn sov-btn-primary" data-testid="btn-onb-save-preset" data-action="onb-save">Save Onboarding Settings</button>',
@@ -24,11 +24,16 @@ function renderPresetStep(currentPresetId: string): string {
   });
 }
 
+const MODULE_NAMES = new Map([
+  ['tax-export', 'Tax Export'], ['tax-prep', 'Tax Prep'],
+  ['time-billing', 'Time & Billing'], ['local-payroll', 'Payroll'],
+]);
+
 function renderStorageAndSigningSteps(dataDir: string, backupDir: string, signingKeyId: string): string {
   const storageCard = renderCard({
-    title: 'Step 2: Data Directory & Nightly Backup Path (Zero DPAPI)',
+    title: 'Step 2: Data folder and nightly backups',
     bodyHtml: [
-      `<p class="sov-metric-sub">Plain folder: <code>${escapeHtml(resolve(dataDir))}</code>. Zero Windows DPAPI or registry state — copy this folder to a new PC for drop-in recovery.</p>`,
+      `<p class="sov-metric-sub">Your data folder: ${escapeHtml(resolve(dataDir))}. Copy this folder to a new computer to restore your data.</p>`,
       '<div class="sov-row sov-mt-sm">',
       `<input id="sov-onb-backup-dir" data-testid="onb-backup-dir-input" class="sov-input" placeholder="Nightly backup folder path" value="${escapeHtml(backupDir)}" />`,
       '<button type="button" class="sov-btn" data-testid="btn-onb-test-snapshot" data-action="create-snapshot">Test Snapshot</button>',
@@ -37,11 +42,11 @@ function renderStorageAndSigningSteps(dataDir: string, backupDir: string, signin
     ].join(''),
   });
   const signingCard = renderCard({
-    title: 'Step 3: Optional Portable Ed25519 Preparer Key',
+    title: 'Step 3: Optional preparer signing key',
     bodyHtml: [
-      `<p class="sov-metric-sub">Current key ID: <code>${escapeHtml(signingKeyId || 'Not configured (optional)')}</code>. Manage keys & sign-off ledger on <a href="/firm">/firm</a>.</p>`,
+      `<p class="sov-metric-sub">Signing key ID: ${escapeHtml(signingKeyId || 'Not configured (optional)')}. Manage signing keys and approvals in <a href="/firm">Firm settings</a>.</p>`,
       '<div class="sov-row sov-mt-sm">',
-      `<input id="sov-onb-signing-key" data-testid="onb-signing-key-input" class="sov-input" placeholder="Optional Ed25519 keyId" value="${escapeHtml(signingKeyId)}" />`,
+      `<input id="sov-onb-signing-key" data-testid="onb-signing-key-input" class="sov-input" placeholder="Optional signing key name" value="${escapeHtml(signingKeyId)}" />`,
       '<button type="button" class="sov-btn" data-testid="btn-onb-skip-key" data-action="onb-skip-key">Skip For Now</button>',
       '</div>',
     ].join(''),
@@ -51,15 +56,15 @@ function renderStorageAndSigningSteps(dataDir: string, backupDir: string, signin
 
 function renderArchiveStep(mapping: ReturnType<typeof loadOnboardingState>['archiveMapping']): string {
   const archiveSummary = mapping === undefined
-    ? 'No legacy archive mapped yet. Folder scanning is strictly read-only and never follows symlinks.'
+    ? 'No previous client folders have been added yet. Scanning does not change any files and does not follow folder shortcuts.'
     : `Mapped ${mapping.archiveRootDir} (read-only): ${String(mapping.matchedFolders.length)} matched, ${String(mapping.ambiguousFolders.length)} ambiguous, ${String(mapping.unmatchedFolders.length)} unmatched.`;
   return renderCard({
     title: 'Step 4: Read-Only Legacy Client / Job Archive Mapping',
     bodyHtml: [
       `<p class="sov-metric-sub">${escapeHtml(archiveSummary)}</p>`,
       '<div class="sov-row sov-mt-sm">',
-      `<input id="sov-onb-archive-dir" data-testid="onb-archive-dir-input" class="sov-input" placeholder="/path/to/legacy-client-folders" value="${escapeHtml(mapping?.archiveRootDir ?? '')}" />`,
-      '<input id="sov-onb-archive-pattern" data-testid="onb-archive-pattern-input" class="sov-input" placeholder="Optional regex e.g. ^(\\d{4})" />',
+      `<input id="sov-onb-archive-dir" data-testid="onb-archive-dir-input" class="sov-input" placeholder="Location of your previous client folders" value="${escapeHtml(mapping?.archiveRootDir ?? '')}" />`,
+      '<input id="sov-onb-archive-pattern" data-testid="onb-archive-pattern-input" class="sov-input" placeholder="Optional pattern for finding client numbers" />',
       '<button type="button" class="sov-btn" data-testid="btn-onb-map-archive" data-action="onb-map-archive">Scan Read-Only</button>',
       '</div>',
       '<div id="sov-onb-archive-status" data-testid="onb-archive-status" class="sov-metric-sub sov-mt-sm" role="status"></div>',
@@ -102,9 +107,8 @@ function renderSection7216Step(state: ReturnType<typeof loadOnboardingState>): s
 /** Renders the 5-step Guided Onboarding & IRC §7216 Gate screen at `/onboarding`. */
 export function renderOnboardingScreen(session: UiWorkspaceSession): string {
   const state = loadOnboardingState(session.dataDir);
-  const configPath = join(resolve(session.dataDir), 'onboarding.json');
   return [
-    `<div data-testid="onboarding-screen"><h1 class="sov-h1">Guided Onboarding &amp; IRC §7216 Archive Gate</h1><p class="sov-metric-sub">Plain JSON state: <code>${escapeHtml(configPath)}</code> · Completed steps: ${escapeHtml(state.completedSteps.join(', ') || 'none')} · <a href="/help">Offline Help Wiki</a></p></div>`,
+    `<div data-testid="onboarding-screen"><h1 class="sov-h1">Guided Setup &amp; Client Privacy</h1><p class="sov-metric-sub">Your setup is saved on this computer · Completed steps: ${String(state.completedSteps.length)} · <a href="/help">Help guides</a></p></div>`,
     renderPresetStep(state.presetId),
     renderStorageAndSigningSteps(session.dataDir, state.backupDir ?? '', state.signingKeyId ?? ''),
     renderArchiveStep(state.archiveMapping),

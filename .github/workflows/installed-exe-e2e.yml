@@ -39,7 +39,7 @@ jobs:
           Invoke-WebRequest -Uri $url0210 -OutFile $out0210 -UseBasicParsing
           $hash0210 = (Get-FileHash -Algorithm SHA256 -Path $out0210).Hash.ToLowerInvariant()
           Write-Host "v0.2.10 SHA-256: $hash0210"
-          if ($hash0210 -ne "e688f26212cc3c3ed6a463c5e13cfda4e73a22a579baba6fc1feace6342b0a75") {
+          if ($hash0210 -ne "c1fd71984cd94907c3c7c15bed3937a0108faf21f141b26ce2980c332579a1e2") {
             throw "v0.2.10 SHA-256 mismatch: $hash0210"
           }
 

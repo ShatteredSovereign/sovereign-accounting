@@ -41,7 +41,7 @@ export function renderDashboardSection(books: Books): string {
     ['Posted Entries', escapeHtml(String(s.entries))],
     ['Open Proposals', escapeHtml(String(s.openProposals))],
     ['Source Documents', escapeHtml(String(s.sources))],
-    ['Journal Head', `<code>#${escapeHtml(String(s.head.seq))} ${escapeHtml(s.head.hash.slice(0, 16))}</code>`],
+    ['Latest journal entry', `<code>#${escapeHtml(String(s.head.seq))} ${escapeHtml(s.head.hash.slice(0, 16))}</code>`],
   ];
   return `<section id="dashboard"><h2>Dashboard</h2>${htmlTable(['Metric', 'Value'], rows)}</section>`;
 }
