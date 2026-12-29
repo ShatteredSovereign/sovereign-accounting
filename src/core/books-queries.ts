@@ -167,8 +167,8 @@ export function listSignoffs(
 /** True when a recode journal event replaced this proposal. */
 export function proposalIsSuperseded(store: Store, proposalId: number): boolean {
   const row = store.get(
-    `SELECT seq FROM journal WHERE type = 'proposal.superseded' AND json_extract(payload, '$.proposalId') = ? LIMIT 1`,
-    proposalId,
+    `SELECT seq FROM journal WHERE type = 'proposal.superseded' AND ref = ? LIMIT 1`,
+    `proposal:${proposalId}`,
   );
   return row !== undefined;
 }
