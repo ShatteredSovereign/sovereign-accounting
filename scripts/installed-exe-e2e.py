@@ -632,18 +632,11 @@ try:
     after_close_txt = collect_all_text(win)
     check("wf2_assistant_drawer_closed", "Bring Your Own AI Key" not in after_close_txt, "Assistant drawer closed cleanly before drag-and-drop")
 
-    # Arrange Sovereign Suite (LEFT 58%) and Windows Explorer (RIGHT 42%) side-by-side with ZERO overlap!
+    # Keep Sovereign Suite MAXIMIZED (sidebar x=0..240 and dropzone y=150..295 stay 100% visible)
+    # and position Windows Explorer cleanly at the bottom-right (y=350..720) with ZERO overlap!
     scr_w = user32.GetSystemMetrics(0) or 1024
     scr_h = (user32.GetSystemMetrics(1) or 768) - 48
-    left_w = int(scr_w * 0.58)
-    right_w = scr_w - left_w
 
-    user32.ShowWindow(app_hwnd, SW_RESTORE)
-    time.sleep(0.3)
-    user32.MoveWindow(app_hwnd, 0, 0, left_w, scr_h, True)
-    time.sleep(0.4)
-
-    # Open Sovereign Accounting first so dropzone is visible on the left
     click_btn(win, "Sovereign Accounting")
     time.sleep(0.4)
 
@@ -656,7 +649,11 @@ try:
         exp_hwnd = wintypes.HWND(exp_win.NativeWindowHandle)
         user32.ShowWindow(exp_hwnd, SW_RESTORE)
         time.sleep(0.2)
-        user32.MoveWindow(exp_hwnd, left_w, 0, right_w, scr_h, True)
+        exp_x = max(270, int(scr_w * 0.42))
+        exp_y = max(350, int(scr_h * 0.49))
+        exp_w = scr_w - exp_x - 8
+        exp_h = scr_h - exp_y
+        user32.SetWindowPos(exp_hwnd, HWND_TOPMOST, exp_x, exp_y, exp_w, exp_h, SWP_SHOWWINDOW)
         time.sleep(0.6)
         exp_win.SetActive()
         time.sleep(0.3)
@@ -688,8 +685,8 @@ try:
                 mod_btn.Click(simulateMove=True)
                 time.sleep(0.35)
             tx, ty = find_dropzone_center(win)
-            # Clamp target strictly inside left window
-            tx = max(210, min(left_w - 40, tx))
+            # Ensure target lands clearly in the uncovered top dropzone above Explorer
+            ty = min(ty, exp_y - 45)
 
             exp_win.SetActive()
             time.sleep(0.2)
@@ -733,6 +730,7 @@ try:
 
         # Close Explorer window cleanly
         try:
+            user32.SetWindowPos(exp_hwnd, HWND_NOTOPMOST, exp_x, exp_y, exp_w, exp_h, SWP_SHOWWINDOW)
             exp_win.SetActive()
             time.sleep(0.2)
             auto.SendKeys("{Alt}{F4}")
