@@ -311,6 +311,40 @@ class FormColumnAlignmentTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "outside the desktop shell"):
             fit.check_workspace_fit(win, doc, find)
 
+    def _banner_fit(self, module_top=231, banner_height=70, with_banner=True, banner_in_module=False):
+        import workspace_fit_e2e as fit
+
+        win = Node(kind="WindowControl", x=0, y=0, width=1400, height=930)
+        shell = Node(kind="DocumentControl", parent=win, x=0, y=30, width=1400, height=900)
+        doc = Node(kind="DocumentControl", parent=shell, x=240, y=module_top - 30, width=1150, height=930 - module_top)
+        if with_banner:
+            parent = doc if banner_in_module else shell
+            banner = Node(kind="GroupControl", parent=parent, x=290, y=50, width=1080, height=banner_height)
+            row = Node(kind="GroupControl", parent=banner, x=300, y=38, width=380, height=30)
+            Node("Download Sovereign-Suite-Setup-0.2.11.exe", kind="ButtonControl", parent=row, x=300, y=0, width=380, height=30)
+        toggle = Node("Import options", kind="ButtonControl", x=1250, y=module_top - 62, width=120, height=30)
+        return fit.check_workspace_fit(win, doc, lambda *args, **kwargs: toggle)
+
+    def test_workspace_fit_accounts_for_visible_update_banner(self):
+        result = self._banner_fit()
+        self.assertEqual(result["module"][1], 231)
+
+    def test_workspace_fit_still_rejects_low_module_without_banner(self):
+        with self.assertRaisesRegex(RuntimeError, "too far below"):
+            self._banner_fit(with_banner=False)
+
+    def test_workspace_fit_ignores_update_controls_inside_module(self):
+        with self.assertRaisesRegex(RuntimeError, "too far below"):
+            self._banner_fit(banner_in_module=True)
+
+    def test_workspace_fit_rejects_excessive_gap_despite_banner(self):
+        with self.assertRaisesRegex(RuntimeError, "too far below"):
+            self._banner_fit(module_top=400)
+
+    def test_workspace_fit_rejects_oversized_update_banner(self):
+        with self.assertRaisesRegex(RuntimeError, "too far below"):
+            self._banner_fit(module_top=500, banner_height=350)
+
     def test_rejects_worksheet_header_cut_off_at_right_edge(self):
         import workspace_fit_e2e as fit
 
