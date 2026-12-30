@@ -211,10 +211,9 @@ def main():
         dismiss_overlays(win)
         theme_ok = False
         try:
-            # Close Feature Request drawer if open (at bottom-right of drawer, y~650)
-            if "Feature Request" in collect_visible_text(win, 6000) and "What happened?" in collect_visible_text(win, 6000):
-                auto.Click(768, 650)
-                time.sleep(0.6)
+            # Close Feature Request drawer unconditionally if open (Close button at x=768, y=650)
+            auto.Click(768, 650)
+            time.sleep(0.6)
             before_t = shot("j1-14a-dark-theme.png")
             click_any(win, "Light theme", timeout=8)
             time.sleep(1.8)

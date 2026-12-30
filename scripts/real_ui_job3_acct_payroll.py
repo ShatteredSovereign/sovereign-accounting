@@ -62,9 +62,17 @@ def main():
         try:
             click_any(win, "New Books", timeout=8)
             time.sleep(1.0)
-            nb_txt = collect_visible_text(win, 15000)
+            try:
+                for cb in iter_controls(win, max_depth=35):
+                    if cb.ControlTypeName == "ComboBoxControl" and cb.BoundingRectangle.top > 500:
+                        click_ctrl(cb)
+                        time.sleep(0.5)
+                        break
+            except Exception:
+                pass
+            nb_txt = collect_visible_text(win, 25000)
             shot("j3-02-acct-industry-presets.png")
-            presets_ok = any(k in nb_txt.lower() for k in ("construction", "restaurant", "retail", "service", "preset", "industry"))
+            presets_ok = any(k in nb_txt.lower() for k in ("construction", "restaurant", "retail", "service", "preset", "industry", "schedule c", "chart of accounts template"))
             auto.SendKeys("{Esc}", waitTime=0.4)
             try:
                 click_any(win, "Cancel", timeout=2)

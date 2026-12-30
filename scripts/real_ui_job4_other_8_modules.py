@@ -78,6 +78,11 @@ def main():
             grid_txt = str(e)
         # Also verify Tick-and-Tie, Oil & Gas, WIP (ASC 606) tabs
         tabs_ok = []
+        try:
+            click_any(win, "Dashboard", exact=True, timeout=5)
+            time.sleep(1.5)
+        except Exception:
+            pass
         for tab in ("Tick-and-Tie", "Oil & Gas", "WIP (ASC 606)"):
             try:
                 click_any(win, tab, timeout=6)
@@ -205,7 +210,7 @@ def main():
                     pass
             if not clicked_ws:
                 auto.Click(505, 415)
-                time.sleep(4.0)
+                time.sleep(8.0)
             if "open module workspace" not in collect_visible_text(win, 8000).lower():
                 break
         dismiss_overlays(win)

@@ -616,9 +616,18 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
     if inspect_onboarding:
         shot("j1-03-license-screen.png")
     if license_key_env and os.environ.get(license_key_env):
+        key_val = os.environ[license_key_env].strip()
         key_edit = find_ctrl(win, control_types=("EditControl", "DocumentControl"), timeout=10)
-        set_edit(key_edit, os.environ[license_key_env].strip(), use_keys=True)
-        time.sleep(0.6)
+        r = key_edit.BoundingRectangle
+        auto.Click(int((r.left + r.right) / 2), int((r.top + r.bottom) / 2))
+        time.sleep(0.25)
+        try:
+            key_edit.GetValuePattern().SetValue(key_val)
+            time.sleep(0.2)
+            auto.SendKeys("{End} {Back}", waitTime=0.3)
+        except Exception:
+            set_edit(key_edit, key_val, use_keys=True)
+        time.sleep(0.5)
         click_any(win, "Activate key", exact=True, timeout=10)
         time.sleep(2.5)
     else:
