@@ -47,17 +47,25 @@ def main():
             "EMP-102,Marcus Fontenot,222-22-2222,salary,104000,biweekly,single,CA"
         )
         auto.MoveTo(600, 500)
-        for _ in range(8):
-            auto.WheelDown(4)
-            time.sleep(0.2)
+        for _ in range(5):
+            auto.WheelUp(5)
+            time.sleep(0.1)
         csv_area = None
-        for c in iter_controls(win, max_depth=35):
-            try:
-                if c.ControlTypeName == "EditControl" and "csv import" in (c.Name or "").lower():
-                    csv_area = c
-                    break
-            except Exception:
-                continue
+        for step in range(8):
+            for c in iter_controls(win, max_depth=35):
+                try:
+                    nm = (c.Name or "").lower()
+                    if c.ControlTypeName == "EditControl" and ("csv import" in nm or "employee_id" in nm or "csv" in nm):
+                        r = c.BoundingRectangle
+                        if r.width() > 50 and r.height() > 20 and r.top > 80 and r.bottom < 740:
+                            csv_area = c
+                            break
+                except Exception:
+                    continue
+            if csv_area:
+                break
+            auto.WheelDown(3)
+            time.sleep(0.2)
         if csv_area:
             set_edit(csv_area, emp_csv_text, use_keys=False)
             time.sleep(0.5)

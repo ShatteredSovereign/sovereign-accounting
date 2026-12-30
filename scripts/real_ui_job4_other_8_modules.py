@@ -111,14 +111,18 @@ def main():
             time.sleep(0.2)
         shot("j4-03-fa-import-card.png")
         try:
-            fa_file_btn = find_ctrl(win, control_types=("ButtonControl",), automation_id="csv-file", timeout=6)
-            click_ctrl(fa_file_btn)
-            pick_windows_file(fa_csv, timeout=8)
-            time.sleep(1.0)
-            click_any(win, "Import CSV", exact=True, timeout=6)
+            for label_match, val in [
+                ("FA-001", "FA-001"),
+                ("Asset Name", "Delivery Truck"),
+                ("YYYY-MM-DD", "2026-01-15"),
+                ("25000.00", "50000.00"),
+            ]:
+                fld = find_ctrl(win, label=label_match, control_types=("EditControl",), timeout=4)
+                set_edit(fld, val)
+            click_any(win, "Add Asset", exact=True, timeout=6)
             time.sleep(2.5)
         except Exception as e:
-            print(f"[FA import] {e}", flush=True)
+            print(f"[FA quick-add] {e}", flush=True)
 
         # Scroll back to top to see ACTIVE ASSETS and TOTAL CURRENT DEPRECIATION
         auto.MoveTo(600, 500)
