@@ -1,4 +1,4 @@
-name: Real-UI Requirements Verification (0.2.12 — 4 Parallel Jobs)
+name: Real-UI Requirements Verification (0.2.13 — 5 Parallel Jobs)
 
 on:
   push:
@@ -25,6 +25,8 @@ jobs:
             script: scripts/real_ui_job3_acct_payroll.py
           - name: job4-other-8-modules
             script: scripts/real_ui_job4_other_8_modules.py
+          - name: job5-license-key-and-upgrade
+            script: scripts/real_ui_job5_license_key_upgrade.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -43,6 +45,7 @@ jobs:
           PYTHONUTF8: '1'
           E2E_OUT_DIR: ${{ github.workspace }}\real-ui-out
           PYTHONPATH: ${{ github.workspace }}\scripts
+          SOVEREIGN_TEST_LICENSE_KEY: ${{ secrets.SOVEREIGN_TEST_LICENSE_KEY }}
         run: python ${{ matrix.script }}
 
       - name: Upload Videos, Screenshots & Summary

@@ -151,8 +151,12 @@ def main():
             try:
                 click_any(win, "Form 1116", timeout=3)
                 time.sleep(1.2)
+                auto.MoveTo(600, 500)
+                for _ in range(4):
+                    auto.WheelDown(4)
+                    time.sleep(0.2)
                 shot("j2-05b-form-1116.png")
-                f1116_ok = "1116" in collect_visible_text(win, 25000)
+                f1116_ok = "1116" in collect_visible_text(win, 30000)
                 try:
                     click_any(win, "Non-Standard Statements", timeout=3)
                     time.sleep(1.0)

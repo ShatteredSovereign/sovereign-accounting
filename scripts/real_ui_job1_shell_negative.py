@@ -72,7 +72,7 @@ def main():
         upd_txt = collect_visible_text(win, 12000)
         shot("j1-06-check-updates.png")
         record("REQ-04", "check_for_updates_ui",
-               any(k in upd_txt.lower() for k in ("up to date", "0.2.12", "latest", "update")),
+               any(k in upd_txt.lower() for k in ("up to date", "0.2.13", "latest", "update")),
                f"Check for Updates UI: {upd_txt[:200]}", "j1-06-check-updates.png")
 
         # REQ-09: Assistant drawer — no-key deterministic quick lookups + 3rd-grade BYOK + paste/save key
@@ -211,7 +211,11 @@ def main():
         dismiss_overlays(win)
         theme_ok = False
         try:
-            click_drawer_close(win, timeout=1.5)
+            try:
+                click_any(win, "Close", exact=True, timeout=2)
+                time.sleep(0.4)
+            except Exception:
+                click_drawer_close(win, timeout=1.5)
             before_t = shot("j1-14a-dark-theme.png")
             click_any(win, "Light theme", timeout=8)
             time.sleep(1.8)
@@ -264,11 +268,14 @@ def main():
         # NEG-7: Double-click spam on sidebar module links (stress stability)
         spam_ok = False
         try:
+            win = find_app_window(timeout=15)
             for mod in ("Sovereign Tax Prep", "Sovereign Payroll", "Sovereign Accounting"):
                 c = find_ctrl(win, control_types=("ButtonControl", "ListItemControl", "TextControl"), exact_name=mod, timeout=8)
-                click_ctrl(c)
+                r = c.BoundingRectangle
+                cx, cy = int((r.left + r.right) / 2), int((r.top + r.bottom) / 2)
+                auto.Click(cx, cy)
                 time.sleep(0.15)
-                click_ctrl(c)
+                auto.Click(cx, cy)
                 time.sleep(0.8)
             time.sleep(1.5)
             win = find_app_window(timeout=15)

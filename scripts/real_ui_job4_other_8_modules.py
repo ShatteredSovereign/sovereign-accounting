@@ -53,6 +53,7 @@ def main():
     v1 = VideoRecorder("j4-01-workpapers-fa-salestax-timebilling.mp4")
     v1.start()
     try:
+        bootstrap_accounting_client(win, "Bayou Timber Supply LLC")
         # REQ-52: Sovereign Workpapers — Custom Sheets -> Open Grid -> Formulas/Tickmarks + Tick-and-Tie + Oil & Gas + WIP
         open_module(win, "Sovereign Workpapers", wait_sec=5.0)
         wait_module_ready(win, ["Custom Sheets", "Tick-and-Tie", "Workpapers"], timeout=35)
@@ -189,6 +190,11 @@ def main():
         # REQ-57 & REQ-58: Sovereign Tax Research — Search IRC 168(k) & Cohan, Verify Citations, Bookmark, Position Memo
         open_module(win, "Sovereign Tax Research")
         time.sleep(3.0)
+        try:
+            click_any(win, "Open module workspace", timeout=8)
+            time.sleep(3.5)
+        except Exception:
+            pass
         dismiss_overlays(win)
         fields = edits_with(win)
         search_box = next((c for c in fields if any(k in (c.Name or "").lower() for k in ("search", "citation", "irc", "query"))), fields[-1] if fields else None)

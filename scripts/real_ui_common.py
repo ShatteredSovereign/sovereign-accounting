@@ -25,7 +25,9 @@ FIXTURES_DIR = OUT_DIR / "fixtures"
 
 V0212_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.12/Sovereign-Suite-Setup-0.2.12.exe"
 V0212_SHA = "047383df50d542550f54c9f00898d758d7f23b8d145cbc495d8b642b089ce53e"
-TARGET_VERSION = "0.2.12"
+V0213_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.13/Sovereign-Suite-Setup-0.2.13.exe"
+V0213_SHA = "4822e9b4a9641b851bdc70113e867bfcc028f36db1181efb6026f31604c43f2d"
+TARGET_VERSION = os.environ.get("SOV_TARGET_VERSION", "0.2.13")
 
 for d in (OUT_DIR, SHOTS_DIR, VIDEOS_DIR, FIXTURES_DIR):
     d.mkdir(parents=True, exist_ok=True)
@@ -550,7 +552,7 @@ def check_numeric_column_alignment(win, context_name: str):
     return ok, f"{context_name}: {len(cells)} numeric cells, max_right_edge_spread={max_spread}px, has_commas={has_commas}, cols={col_details[:5]}"
 
 
-def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", inspect_onboarding: bool = False):
+def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", inspect_onboarding: bool = False, version: str = None, license_key_env: str = None):
     """Clean install 0.2.12 via NSIS GUI and complete exact Desktop 0.2.12 onboarding wizard."""
     kill_app()
     if DATA_DIR.exists():
@@ -563,9 +565,11 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
                 shutil.rmtree(p, ignore_errors=True)
 
     temp_dir = Path(os.environ.get("RUNNER_TEMP", str(OUT_DIR)))
-    exe_setup = temp_dir / "Sovereign-Suite-Setup-0.2.12.exe"
-    download_verified(V0212_URL, exe_setup, V0212_SHA)
-    run_nsis_installer_ui(exe_setup, TARGET_VERSION)
+    ver = version or TARGET_VERSION
+    url, sha = (V0212_URL, V0212_SHA) if ver == "0.2.12" else (V0213_URL, V0213_SHA)
+    exe_setup = temp_dir / f"Sovereign-Suite-Setup-{ver}.exe"
+    download_verified(url, exe_setup, sha)
+    run_nsis_installer_ui(exe_setup, ver)
     exe_path = find_exe()
     if not exe_path.exists():
         raise RuntimeError(f"Installed exe not found at {exe_path}")
@@ -611,7 +615,22 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
     info["lic_txt"] = lic_txt
     if inspect_onboarding:
         shot("j1-03-license-screen.png")
-    click_any(win, "Start evaluation", exact=True, timeout=10)
+    if license_key_env and os.environ.get(license_key_env):
+        key_file = temp_dir / "sov_test_key.txt"
+        key_file.write_text(os.environ[license_key_env].strip(), encoding="utf-8")
+        try:
+            click_any(win, "Import key file...", exact=False, timeout=10)
+            pick_windows_file(key_file, timeout=12)
+            time.sleep(0.8)
+            click_any(win, "Activate key", exact=True, timeout=10)
+            time.sleep(1.2)
+        finally:
+            try:
+                key_file.unlink()
+            except Exception:
+                pass
+    else:
+        click_any(win, "Start evaluation", exact=True, timeout=10)
     time.sleep(0.8)
 
     # Step 6: Partner profile & TOTP 2FA (REQ-13)
@@ -659,20 +678,27 @@ def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC
         print(f"[TERMS] {e}", flush=True)
     dismiss_overlays(win)
     wait_module_ready(win, ["Create Books", "Reports & Tax Packet"], timeout=25)
-    if "Welcome to Sovereign Accounting" in collect_visible_text(win, 12000) or "Create Books" in collect_visible_text(win, 12000):
+    for _attempt in range(2):
+        txt_now = collect_visible_text(win, 12000)
+        if "Welcome to Sovereign Accounting" not in txt_now and "Create Books" not in txt_now:
+            break
         try:
-            # The 2 visible EditControls in the setup card are [0]=Client Name, [1]=Reviewer Name
-            vis_edits = [c for c in iter_controls(win, max_depth=32) if c.ControlTypeName == "EditControl" and is_visible_in_desktop(c) and c.BoundingRectangle.left > 220 and c.BoundingRectangle.top > 250]
+            vis_edits = [c for c in iter_controls(win, max_depth=38) if c.ControlTypeName == "EditControl" and is_visible_in_desktop(c) and c.BoundingRectangle.left > 220 and c.BoundingRectangle.top > 300]
             vis_edits.sort(key=lambda c: c.BoundingRectangle.top)
             if vis_edits:
-                set_edit(vis_edits[0], client_name, use_keys=True)
+                e0 = vis_edits[0]
+                r0 = e0.BoundingRectangle
+                auto.Click(int((r0.left + r0.right) / 2), int((r0.top + r0.bottom) / 2))
+                time.sleep(0.25)
+                auto.SendKeys("{Ctrl}a{Back}", waitTime=0.2)
+                auto.SendKeys(client_name, waitTime=0.3)
                 time.sleep(0.4)
             auto.MoveTo(520, 420)
-            for _ in range(5):
-                auto.WheelDown(4)
+            for _ in range(6):
+                auto.WheelDown(5)
                 time.sleep(0.2)
             click_any(win, "Create Books & Open Workspace", timeout=10)
-            time.sleep(3.5)
+            time.sleep(4.0)
         except Exception as e:
-            print(f"[SA WIZARD] {e}", flush=True)
+            print(f"[SA WIZARD attempt {_attempt}] {e}", flush=True)
     dismiss_overlays(win)
