@@ -193,16 +193,13 @@ def hash_data_dir(root: Path) -> dict:
 
 
 def hash_setup_pointers() -> dict:
-    """Hash the desktop setup pointer files outside the Data Folder (APPDATA/LOCALAPPDATA)."""
+    """Hash the desktop setup pointer (APPDATA/org.infinitesystems.sovereign-suite/SovereignSuite/desktop-setup.json).
+    Only this file: the sibling EBWebView folder holds locked WebView2 cache files (run 52676004534 crashed
+    with PermissionError hashing them)."""
     files = {}
-    for env_var in ("APPDATA", "LOCALAPPDATA"):
-        base = Path(os.environ.get(env_var, ""))
-        for sub in ("org.infinitesystems.sovereign-suite", "sovereign-suite-desktop"):
-            root = base / sub
-            if root.exists():
-                for p in sorted(root.rglob("*")):
-                    if p.is_file():
-                        files[f"{env_var}/{sub}/" + str(p.relative_to(root)).replace(chr(92), "/")] = {"sha256": sha256_file(p), "size": p.stat().st_size}
+    p = Path(os.environ.get("APPDATA", "")) / "org.infinitesystems.sovereign-suite" / "SovereignSuite" / "desktop-setup.json"
+    if p.is_file():
+        files["APPDATA/org.infinitesystems.sovereign-suite/SovereignSuite/desktop-setup.json"] = {"sha256": sha256_file(p), "size": p.stat().st_size}
     return files
 
 
