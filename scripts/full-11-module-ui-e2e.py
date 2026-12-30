@@ -716,10 +716,15 @@ def wf_tax_prep(win):
     for b in boxes[:14]:
         try:
             r = b.BoundingRectangle
-            double_click_at((r.left + r.right) // 2, (r.top + r.bottom) // 2)
+            try:
+                b.DoubleClick(simulateMove=True)
+            except Exception:
+                double_click_at((r.left + r.right) // 2, (r.top + r.bottom) // 2)
             time.sleep(1.5)
             after = collect_visible_text(win, 16000)
-            if ("Glass-Box Workpaper" in after and "Double-click a government-form box" not in after) or "Source document (1-to-1 pass-through)" in after:
+            # The hidden drawer heading is always "Glass-Box Workpaper", so require content that only
+            # exists after a box is opened: the workpaper grid columns or the source pass-through view.
+            if ("Save Override Adjustment" in after) or ("AUTO-FLOW" in after.upper() and "DELTA" in after.upper()) or ("Source document (1-to-1 pass-through)" in after) or ("Glass-Box Workpaper ·" in after) or ("Glass-Box Workpaper \u00b7" in after):
                 drilled = True
                 drill_detail = f"double-clicked box '{(b.Name or '').strip()}'"
                 break
