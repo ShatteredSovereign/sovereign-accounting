@@ -1,0 +1,54 @@
+name: Real-UI Requirements Verification (0.2.12 — 4 Parallel Jobs)
+
+on:
+  push:
+    branches:
+      - test/real-ui-requirements
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-ui-verify:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: job1-shell-and-negative
+            script: scripts/real_ui_job1_shell_negative.py
+          - name: job2-tax-prep-deep
+            script: scripts/real_ui_job2_tax_prep.py
+          - name: job3-accounting-and-payroll
+            script: scripts/real_ui_job3_acct_payroll.py
+          - name: job4-other-8-modules
+            script: scripts/real_ui_job4_other_8_modules.py
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Python UIA + Pillow and verify ffmpeg
+        shell: pwsh
+        run: |
+          python -m pip install --quiet uiautomation pillow
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --no-progress -y | Out-Null
+          }
+          ffmpeg -version | Select-Object -First 1
+
+      - name: Run ${{ matrix.name }}
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+          E2E_OUT_DIR: ${{ github.workspace }}\real-ui-out
+          PYTHONPATH: ${{ github.workspace }}\scripts
+        run: python ${{ matrix.script }}
+
+      - name: Upload Videos, Screenshots & Summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: real-ui-reqs-${{ matrix.name }}
+          path: real-ui-out
+          retention-days: 7
