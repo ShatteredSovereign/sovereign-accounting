@@ -12,8 +12,10 @@
  * see docs/security-model.md for what that does and does not protect against.
  */
 import type { KeyObject } from 'node:crypto';
-import { rmSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { basename as basenamePath, dirname, join as joinPath, resolve } from 'node:path';
 import type { Json } from './canonical.ts';
 import { toHex } from './hash.ts';
 import { fail } from './errors.ts';
@@ -31,6 +33,7 @@ import {
   type ProposalSupersededPayload, type SignRole,
 } from './events.ts';
 import { num, str, Store } from './store.ts';
+import { DatabaseSync } from 'node:sqlite';
 import * as v from './validate.ts';
 
 export type { Account, Actor, BooksOptions, EntryDraft, Extraction, PostedEntry, Proposal, Signoff, SourceDoc } from './books-queries.ts';
@@ -81,6 +84,34 @@ export class Books {
       fail('SCHEMA', `${path} is not a sovereign-accounting books file (empty journal)`);
     }
     return new Books(path, store, clock, options.closeGuardrails ?? {});
+  }
+
+  /**
+   * Explicit backup-and-migrate step. Copies books.sqlite (plus any -wal/-shm sidecars) into
+   * backupDir, verifies each copy by SHA-256, then applies deferred migrations (see
+   * DEFERRED_FROM_MIGRATION). Opening books never does this, so updates leave books byte-identical.
+   */
+  static migrateSchemaWithBackup(path: string, backupDir: string, options: BooksOptions = {}): SchemaMigrationReport {
+    if (!existsSync(path)) fail('NOT_FOUND', `no books file at ${path}`);
+    mkdirSync(backupDir, { recursive: true });
+    const sha = (f: string): string => createHash('sha256').update(readFileSync(f)).digest('hex');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backups: { file: string; backup: string; sha256: string }[] = [];
+    for (const suffix of ['', '-wal', '-shm']) {
+      const src = path + suffix;
+      if (!existsSync(src)) continue;
+      const dest = joinPath(backupDir, `${basenamePath(path)}${suffix}.before-migrate-${stamp}`);
+      if (existsSync(dest)) fail('DUPLICATE', `backup already exists: ${dest}`);
+      copyFileSync(src, dest);
+      const a = sha(src);
+      if (sha(dest) !== a) fail('SCHEMA', `backup copy of ${src} does not match the original`);
+      backups.push({ file: src, backup: dest, sha256: a });
+    }
+    const before = appliedMigrationIds(path);
+    const store = new Store(path, { ...busy(options), applyDeferredMigrations: true });
+    store.close();
+    const after = appliedMigrationIds(path);
+    return { books: path, appliedBefore: before, appliedAfter: after, migrated: after.length > before.length, backups };
   }
 
   close(): void {
@@ -413,4 +444,21 @@ function defaultClock(): string {
 
 function busy(options: BooksOptions): { busyTimeoutMs?: number } {
   return options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
+}
+
+export interface SchemaMigrationReport {
+  books: string;
+  appliedBefore: number[];
+  appliedAfter: number[];
+  migrated: boolean;
+  backups: { file: string; backup: string; sha256: string }[];
+}
+
+function appliedMigrationIds(path: string): number[] {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    return db.prepare('SELECT id FROM migrations ORDER BY id').all().map((r) => Number(r['id']));
+  } finally {
+    db.close();
+  }
 }

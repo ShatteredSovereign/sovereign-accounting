@@ -2,6 +2,9 @@
  * Extended CLI subcommands (templates, statements, reconcile, review-queue,
  * backup/restore, proforma/SALY, airgapped stdio MCP server, KG, Multi-Book & Assurance).
  */
+import { resolve } from 'node:path';
+import { Books } from '../core/books.ts';
+import { need, print } from './context.ts';
 import type { Ctx } from './context.ts';
 import { ADVANCED_COMMANDS, ROUND5_NO_BOOKS } from './advancedCli.ts';
 import {
@@ -17,6 +20,19 @@ import { importGlBatchCommand, ingestNoBooksCommand, searchBinderCommand, suiteS
 export { ROUND5_NO_BOOKS, ingestNoBooksCommand, suiteStatusNoBooksCommand };
 export { CLOSE_HELP, CLOSE_OPTIONS } from './advancedCli.ts';
 
+/** `sa migrate-schema --backup-dir <dir>`: explicit backup-and-migrate step for deferred schema migrations. */
+function migrateSchemaCommand(c: Ctx): number {
+  const dir = resolve(need(c, 'backup-dir', '<backup-dir>'));
+  const booksPath = resolve(c.opts.books);
+  c.books.close();
+  const report = Books.migrateSchemaWithBackup(booksPath, dir);
+  return print(
+    c,
+    report,
+    () => `${report.migrated ? 'Applied' : 'No pending'} deferred schema migrations for ${report.books} (migrations ${report.appliedBefore.join(',')} -> ${report.appliedAfter.join(',')})\nBackup: ${report.backups.map((b) => b.backup).join(', ')}`,
+  );
+}
+
 /** Map of extended CLI subcommands merged into COMMANDS. */
 export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<number>> = {
   'templates list': templatesListCommand,
@@ -27,6 +43,7 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'forensic scan': async (c) => (await import('./reportCli.ts')).forensicScanCommand(c),
   'forensic draft': async (c) => (await import('./reportCli.ts')).forensicDraftCommand(c),
   backup: backupCommand,
+  'migrate-schema': migrateSchemaCommand,
   'verify-backup': () => 0,
   restore: () => 0,
   'proforma export': proformaExportCommand,

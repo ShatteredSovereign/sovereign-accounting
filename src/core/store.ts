@@ -8,7 +8,7 @@
 import { existsSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue, type SQLOutputValue, type StatementSync } from 'node:sqlite';
 import { fail, SaError } from './errors.ts';
-import { BOOTSTRAP_SQL, MIGRATIONS } from './schema.ts';
+import { BOOTSTRAP_SQL, DEFERRED_FROM_MIGRATION, MIGRATIONS } from './schema.ts';
 
 export type Row = Record<string, SQLOutputValue>;
 
@@ -20,6 +20,13 @@ export interface StoreOptions {
   busyTimeoutMs?: number;
   /** Timestamp used when recording applied migrations. */
   now?: () => string;
+  /**
+   * Apply migrations that are deferred for existing books files (see DEFERRED_FROM_MIGRATION).
+   * Only the explicit backup-and-migrate step sets this. Opening books never does.
+   */
+  applyDeferredMigrations?: boolean;
+  /** Build only the schema recorded by migrations up to this id (verify's scratch copy). */
+  schemaThroughMigration?: number;
 }
 
 /** Thin transactional wrapper around Node 24's built-in SQLite DatabaseSync. */
@@ -44,7 +51,7 @@ export class Store {
       this.db.exec('PRAGMA journal_mode = WAL');
       this.db.exec('PRAGMA synchronous = FULL');
     }
-    this.migrate(options.now ?? (() => new Date().toISOString()));
+    this.migrate(options.now ?? (() => new Date().toISOString()), options.create === true || path === ':memory:', options.applyDeferredMigrations === true, options.schemaThroughMigration);
   }
 
   /** A cached prepared statement that reads integers as bigint. */
@@ -114,7 +121,7 @@ export class Store {
     if (this.db.isOpen) this.db.close();
   }
 
-  private migrate(now: () => string): void {
+  private migrate(now: () => string, fresh: boolean, applyDeferred: boolean, through?: number): void {
     this.db.exec(BOOTSTRAP_SQL);
     const applied = this.all('SELECT id, name, sha256 FROM migrations ORDER BY id');
     for (const row of applied) {
@@ -122,7 +129,13 @@ export class Store {
       if (!known) fail('SCHEMA', `books file has migration ${String(row.id)}, which this version does not know; upgrade sovereign-accounting`);
       if (known.sha256 !== row.sha256) fail('SCHEMA', `migration ${known.id} in the books file does not match this version's schema`);
     }
+    // An existing books file is never rewritten just because it was opened. Deferred migrations
+    // (performance-only schema additions such as the journal(type, ref) index) wait for the explicit
+    // backup-and-migrate step, so an update or launch leaves books.sqlite byte-identical.
+    const defer = !fresh && !applyDeferred;
     for (const m of MIGRATIONS.slice(applied.length)) {
+      if (defer && m.id >= DEFERRED_FROM_MIGRATION) break;
+      if (through !== undefined && m.id > through) break;
       try {
         this.tx(() => {
           this.db.exec(m.sql);
