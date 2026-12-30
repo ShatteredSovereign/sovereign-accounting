@@ -35,10 +35,13 @@ VIDEOS_DIR = OUT_DIR / "videos"
 DATA_DIR = Path(os.environ.get("CATHERINE_DATA_DIR", str(Path.home() / "CatherineDupuisCPA")))
 FIXTURES_DIR = OUT_DIR / "fixtures"
 
-V0210_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.10/Sovereign-Suite-Setup-0.2.10.exe"
-V0210_SHA = "c1fd71984cd94907c3c7c15bed3937a0108faf21f141b26ce2980c332579a1e2"
-V0211_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.11/Sovereign-Suite-Setup-0.2.11.exe"
-V0211_SHA = "433794884f72ee102e41e32142bb4e2e9b9b297a6a436d8bc8044911ee5df73b"
+# Base install is the previously shipped 0.2.11; the upgrade target is 0.2.12.
+V0210_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.11/Sovereign-Suite-Setup-0.2.11.exe"
+V0210_SHA = "433794884f72ee102e41e32142bb4e2e9b9b297a6a436d8bc8044911ee5df73b"
+V0211_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.12/Sovereign-Suite-Setup-0.2.12.exe"
+V0211_SHA = "047383df50d542550f54c9f00898d758d7f23b8d145cbc495d8b642b089ce53e"
+BASE_VERSION = "0.2.11"
+TARGET_VERSION = "0.2.12"
 
 for d in (OUT_DIR, SHOTS_DIR, VIDEOS_DIR, FIXTURES_DIR):
     d.mkdir(parents=True, exist_ok=True)
@@ -68,7 +71,7 @@ def _dismiss_system_dialogs():
     """Close stray Windows dialogs (e.g. the runner's 'System Properties' paging-file notice)."""
     try:
         for w in auto.GetRootControl().GetChildren():
-            if (w.Name or "") == "System Properties":
+            if (w.Name or "") in ("System Properties", "Performance Options"):
                 try:
                     w.GetWindowPattern().Close()
                 except Exception:
@@ -186,6 +189,20 @@ def hash_data_dir(root: Path) -> dict:
         if p.is_file():
             rel = str(p.relative_to(root)).replace("\\", "/")
             files[rel] = {"sha256": sha256_file(p), "size": p.stat().st_size}
+    return files
+
+
+def hash_setup_pointers() -> dict:
+    """Hash the desktop setup pointer files outside the Data Folder (APPDATA/LOCALAPPDATA)."""
+    files = {}
+    for env_var in ("APPDATA", "LOCALAPPDATA"):
+        base = Path(os.environ.get(env_var, ""))
+        for sub in ("org.infinitesystems.sovereign-suite", "sovereign-suite-desktop"):
+            root = base / sub
+            if root.exists():
+                for p in sorted(root.rglob("*")):
+                    if p.is_file():
+                        files[f"{env_var}/{sub}/" + str(p.relative_to(root)).replace(chr(92), "/")] = {"sha256": sha256_file(p), "size": p.stat().st_size}
     return files
 
 
@@ -754,17 +771,20 @@ def wf_tax_prep(win):
             aid = c.AutomationId or ""
             if not is_visible_in_desktop(c):
                 continue
-            if c.ControlTypeName == "DataItemControl" or re.fullmatch(r"-?\(?\$?\d{1,3}(,\d{3})*(\.\d{2})?\)?", nm or "x") and ("," in nm or "." in nm):
+            # Only 1040 amount boxes (currency like $82,000.00). Run 52670468753 double-clicked the first
+            # 14 DataItems, which were name/SSN/address cells, so the Glass-Box drawer never opened.
+            if re.fullmatch(r"-?\(?\$-?\d{1,3}(,\d{3})*\.\d{2}\)?", nm) and re.search(r"[1-9]", nm):
                 r = c.BoundingRectangle
                 if r.width() >= 6 and r.height() >= 6:
                     boxes.append(c)
         except Exception:
             continue
     # Prefer boxes that carry an amount over blank ones
-    boxes.sort(key=lambda c: 0 if re.search(r"\d", c.Name or "") else 1)
+    boxes.sort(key=lambda c: c.BoundingRectangle.top)
     drilled = False
     drill_detail = ""
-    for b in boxes[:14]:
+    tried = []
+    for b in boxes[:10]:
         try:
             r = b.BoundingRectangle
             # Always use a real, fast OS double-click (two press/release pairs ~60 ms apart).
@@ -786,10 +806,12 @@ def wf_tax_prep(win):
             proof = [k for k in ("Save Override Adjustment", "Glass-Box Workpaper ·", "Source document (1-to-1 pass-through)", "Add Row") if k in after]
             if proof:
                 drilled = True
-                drill_detail = f"double-clicked box '{(b.Name or '').strip()}'; drawer proof={proof}"
+                drill_detail = f"double-clicked amount box '{(b.Name or '').strip()}'; drawer proof={proof}"
                 break
         except Exception as e:
             drill_detail = str(e)
+        tried.append((b.Name or '').strip())
+    print("[TAXPREP DRILL] amount boxes=" + repr([(c.Name or '').strip() for c in boxes]) + " tried=" + repr(tried), flush=True)
     shot("31-taxprep-glassbox-drilldown.png")
     if not drilled:
         drill_detail += f"; candidate boxes={len(boxes)}"
@@ -973,7 +995,7 @@ def main():
                 shutil.rmtree(p, ignore_errors=True)
 
     temp_dir = Path(os.environ.get("RUNNER_TEMP", str(OUT_DIR)))
-    exe0210_setup = temp_dir / "Sovereign-Suite-Setup-0.2.10.exe"
+    exe0210_setup = temp_dir / "Sovereign-Suite-Setup-0.2.11.exe"
     if not exe0210_setup.exists():
         download_verified(V0210_URL, exe0210_setup, V0210_SHA)
 
@@ -983,7 +1005,7 @@ def main():
     v1 = VideoRecorder("01-install-and-onboard-v0210.mp4")
     v1.start()
     try:
-        run_nsis_installer_ui(exe0210_setup, "0.2.10")
+        run_nsis_installer_ui(exe0210_setup, BASE_VERSION)
         exe_path = find_exe()
         record("install_0210", exe_path.exists(), str(exe_path))
 
@@ -1369,7 +1391,14 @@ def main():
         v3.stop()
 
     # Hash Data Folder BEFORE upgrade
+    # Evaluation onboarding writes no license file; seed the same synthetic license sentinel the
+    # installer upgrade smoke uses so the license file is part of the byte-identical comparison.
+    lic = DATA_DIR / "license.sov1"
+    if not lic.exists():
+        lic.write_text("SOV1.synthetic-e2e-license-sentinel-not-a-real-key.signature", encoding="utf-8")
+        summary["nonUiSteps"].append("Seeded synthetic license.sov1 sentinel in the Data Folder before the upgrade")
     summary["before"]["dataFolderHashes"] = hash_data_dir(DATA_DIR)
+    summary["before"]["setupPointerHashes"] = hash_setup_pointers()
     (OUT_DIR / "before-ui.json").write_text(json.dumps(summary["before"], indent=2), encoding="utf-8")
     record("before_data_hashes", len(summary["before"]["dataFolderHashes"]) > 0, f"{len(summary['before']['dataFolderHashes'])} files hashed")
 
@@ -1389,31 +1418,33 @@ def main():
                 manifest_ver = manifest.get("version", "0.2.10")
         except Exception:
             manifest = {}
-        upd_ok = ("0.2.11" in upd_txt) or (manifest_ver == "0.2.10" and ("0.2.10" in upd_txt or "up to date" in upd_txt.lower() or "latest" in upd_txt.lower()))
-        record("check_updates_ui", upd_ok, f"Check for Updates UI responded (manifest={manifest_ver}): {upd_txt[:160]}")
+        upd_ok = TARGET_VERSION in upd_txt and manifest_ver == TARGET_VERSION
+        record("check_updates_ui", upd_ok, f"Check for Updates UI offered {TARGET_VERSION} (manifest={manifest_ver}): {upd_txt[:160]}")
         shot("10-v0210-check-for-updates.png")
 
-        if "0.2.11" in upd_txt:
+        if TARGET_VERSION in upd_txt:
             try:
-                click_btn(win, "Download Sovereign-Suite-Setup-0.2.11.exe", exact=False, timeout=8)
+                click_btn(win, f"Download Sovereign-Suite-Setup-{TARGET_VERSION}.exe", exact=False, timeout=8)
                 time.sleep(2.0)
-                summary["uiDrivenSteps"].append("Clicked Check for Updates and Download Sovereign-Suite-Setup-0.2.11.exe in UI")
+                summary["uiDrivenSteps"].append("Clicked Check for Updates and Download Sovereign-Suite-Setup-{TARGET_VERSION}.exe in UI")
             except Exception:
                 pass
 
         # Download verified 0.2.11 installer from installer-v0.2.11 release & close 0.2.10
-        exe0211_setup = temp_dir / "Sovereign-Suite-Setup-0.2.11.exe"
+        exe0211_setup = temp_dir / "Sovereign-Suite-Setup-0.2.12.exe"
         download_verified(V0211_URL, exe0211_setup, V0211_SHA)
 
         kill_app()
         subprocess.run(["taskkill", "/F", "/IM", "msedge.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        run_nsis_installer_ui(exe0211_setup, "0.2.11")
+        run_nsis_installer_ui(exe0211_setup, TARGET_VERSION)
 
         # Verify Data Folder byte-for-byte identical after upgrade
         after_hashes = hash_data_dir(DATA_DIR)
         summary["after"]["dataFolderHashes"] = after_hashes
         diffs = [k for k, v in summary["before"]["dataFolderHashes"].items() if k not in after_hashes or after_hashes[k]["sha256"] != v["sha256"]]
-        record("data_folder_preserved_byte_for_byte", len(diffs) == 0, f"{len(summary['before']['dataFolderHashes'])} files compared, {len(diffs)} diffs")
+        ptr_after = hash_setup_pointers()
+        diffs += ["pointer:" + k for k, v in summary["before"]["setupPointerHashes"].items() if ptr_after.get(k, {}).get("sha256") != v["sha256"]]
+        record("data_folder_preserved_byte_for_byte", len(diffs) == 0, f"{len(summary['before']['dataFolderHashes'])} Data Folder files + {len(summary['before']['setupPointerHashes'])} setup pointer files compared, {len(diffs)} diffs {diffs[:5]}")
 
         # Reopen Desktop 0.2.11
         exe_path = find_exe()
@@ -1421,8 +1452,19 @@ def main():
         win = find_app_window(timeout=35)
         time.sleep(2.5)
         home_0211 = collect_visible_text(win, 2500)
-        record("v0211_no_reonboard", "0.2.11" in home_0211 and "Catherine L. Dupuis" in home_0211, "0.2.11 opened directly into Catherine's firm")
+        record("v0212_no_reonboard", TARGET_VERSION in home_0211 and "Catherine L. Dupuis" in home_0211, f"{TARGET_VERSION} opened directly into Catherine's firm (home shows {TARGET_VERSION}: {TARGET_VERSION in home_0211})")
         shot("11-v0211-home-after-upgrade.png")
+
+        # Launch check: opening the upgraded app (and its modules on Home) must not rewrite books or license.
+        time.sleep(3.0)
+        launch_hashes = hash_data_dir(DATA_DIR)
+        launch_ptr = hash_setup_pointers()
+        summary["after"]["dataFolderHashesAfterLaunch"] = launch_hashes
+        ldiffs = [k for k, v in summary["before"]["dataFolderHashes"].items() if k not in launch_hashes or launch_hashes[k]["sha256"] != v["sha256"]]
+        ldiffs += ["pointer:" + k for k, v in summary["before"]["setupPointerHashes"].items() if launch_ptr.get(k, {}).get("sha256") != v["sha256"]]
+        books = [k for k in summary["before"]["dataFolderHashes"] if k.endswith("books.sqlite")]
+        lic = [k for k in summary["before"]["dataFolderHashes"] if "licen" in k.lower() or k.endswith("evaluation.flag")]
+        record("data_folder_preserved_after_launch", len(ldiffs) == 0, f"{len(summary['before']['dataFolderHashes'])} files compared after launching {TARGET_VERSION}, {len(ldiffs)} diffs {ldiffs[:5]}; books={books}; license/eval={lic}; setup pointers={list(summary['before']['setupPointerHashes'])}")
 
         # Verify Sovereign Accounting Reports on screen after upgrade
         open_module(win, "Sovereign Accounting")
@@ -1612,8 +1654,8 @@ def main():
 
         # 5d. Bug Report & Feature Request live submission -> support@infinitesystems.org
         for kind_key, btn_label, tag_title, shot_name in [
-            ("ui_bug_report_sent", "Bug Report", "[E2E-100GATE-0211-BUG] Clean Alpha 0.2.11 E2E Bug Report Delivery Check", "26-v0211-bug-report-sent.png"),
-            ("ui_feature_request_sent", "Feature Request", "[E2E-100GATE-0211-FEATURE] Clean Alpha 0.2.11 E2E Feature Request Delivery Check", "27-v0211-feature-request-sent.png"),
+            ("ui_bug_report_sent", "Bug Report", "[E2E-100GATE-0212-BUG] Clean Alpha 0.2.12 E2E Bug Report Delivery Check", "26-v0211-bug-report-sent.png"),
+            ("ui_feature_request_sent", "Feature Request", "[E2E-100GATE-0212-FEATURE] Clean Alpha 0.2.12 E2E Feature Request Delivery Check", "27-v0211-feature-request-sent.png"),
         ]:
             try:
                 click_btn(win, btn_label, exact=False, timeout=12)
@@ -1622,7 +1664,7 @@ def main():
                 edits = [c for c in iter_controls(drawer, max_depth=10) if c.ControlTypeName == "EditControl"]
                 if len(edits) >= 2:
                     set_edit(edits[0], tag_title, use_keys=True)
-                    set_edit(edits[1], f"Automated Clean Alpha 100/100 0.2.11 E2E delivery check ({tag_title}). Please ignore.", use_keys=True)
+                    set_edit(edits[1], f"Automated Clean Alpha 100/100 0.2.12 E2E delivery check ({tag_title}). Please ignore.", use_keys=True)
                 click_btn(drawer, "Send", exact=True, timeout=8)
                 fb_txt = ""
                 delivered = False
