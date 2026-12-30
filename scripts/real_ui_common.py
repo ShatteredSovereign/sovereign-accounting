@@ -599,6 +599,34 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
     click_any(win, "Set up solo or main firm computer", exact=False, timeout=10)
     time.sleep(0.8)
 
+    # Step 4: Data Folder
+    folder_edit = find_ctrl(win, control_types=("EditControl",), timeout=10)
+    set_edit(folder_edit, str(DATA_DIR), use_keys=True)
+    time.sleep(0.4)
+    click_any(win, "Use this folder", exact=True, timeout=10)
+    time.sleep(0.8)
+
+    # Step 5: License key screen (SOV1)
+    lic_txt = collect_visible_text(win, 12000)
+    info["lic_txt"] = lic_txt
+    if inspect_onboarding:
+        shot("j1-03-license-screen.png")
+    click_any(win, "Start evaluation", exact=True, timeout=10)
+    time.sleep(0.8)
+
+    # Step 6: Partner profile & TOTP 2FA (REQ-13)
+    partner_txt = collect_visible_text(win, 12000)
+    info["partner_txt"] = partner_txt
+    if inspect_onboarding:
+        shot("j1-04-partner-totp.png")
+    partner_edit = find_ctrl(win, control_types=("EditControl",), timeout=10)
+    set_edit(partner_edit, firm_name, use_keys=True)
+    time.sleep(0.4)
+    click_any(win, "Finish setup", exact=True, timeout=10)
+    time.sleep(2.5)
+    return win, exe_path, info
+
+
 def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC"):
     """Open Sovereign Accounting, accept Terms, and create client via exact setup wizard fields."""
     open_module(win, "Sovereign Accounting", wait_sec=5.0)
