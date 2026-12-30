@@ -113,7 +113,7 @@ export function handleExportRoute(session: UiWorkspaceSession, format: string, r
   if (session.activeBooksPath === null) { sendJson(res, HTTP_BAD_REQUEST, { error: 'No active books initialized' }); return; }
   const books = Books.open(session.activeBooksPath);
   try {
-    dispatchExport(session, books, { format, taxYearParam }, res);
+    dispatchExport(session, books, { format, taxYearParam: taxYearParam ?? null }, res);
   } finally {
     books.close();
   }
