@@ -172,8 +172,15 @@ def main():
         imp_ok = False
         try:
             ri_open = find_ctrl(win, control_types=("ButtonControl",), automation_id="ri-open", timeout=8)
+            auto.MoveTo(600, 500)
+            for _ in range(10):
+                rr = ri_open.BoundingRectangle
+                if 100 <= rr.top <= 660:
+                    break
+                auto.WheelDown(4)
+                time.sleep(0.2)
             click_ctrl(ri_open)
-            time.sleep(1.0)
+            time.sleep(1.2)
             # Fill required new payer fields if shown
             payer_vals = {
                 "business name": "Bayou Timber Supply LLC",
@@ -190,6 +197,13 @@ def main():
                         set_edit(e, v, use_keys=True)
                         break
             ri_choose = find_ctrl(win, control_types=("ButtonControl",), automation_id="ri-choose", timeout=6)
+            auto.MoveTo(512, 420)
+            for _ in range(8):
+                rc = ri_choose.BoundingRectangle
+                if 80 <= rc.top <= 660:
+                    break
+                auto.WheelDown(4)
+                time.sleep(0.2)
             click_ctrl(ri_choose)
             pick_windows_file(eforms_csv, timeout=8)
             time.sleep(1.2)
@@ -239,14 +253,14 @@ def main():
         cohan_ok = False
         if search_box:
             set_edit(search_box, "IRC 168(k)", use_keys=True)
-            click_any(win, "Search", timeout=8)
+            click_any(win, "Search", exact=True, timeout=8)
             tr_ok, tr_txt = wait_text(win, ["168(k)", "bonus"], timeout=10)
             shot("j4-11-tax-research-168k.png")
             fields2 = edits_with(win)
             search_box2 = next((c for c in fields2 if any(k in (c.Name or "").lower() for k in ("search", "citation", "irc", "query"))), fields2[-1] if fields2 else None)
             if search_box2:
                 set_edit(search_box2, "Cohan", use_keys=True)
-                click_any(win, "Search", timeout=8)
+                click_any(win, "Search", exact=True, timeout=8)
                 cohan_ok, cohan_txt = wait_text(win, ["Cohan", "39 F.2d"], timeout=10)
             shot("j4-12-tax-research-cohan.png")
         else:

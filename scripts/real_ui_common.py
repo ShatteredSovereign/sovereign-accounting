@@ -211,10 +211,10 @@ def run_nsis_installer_ui(installer_exe: Path, label: str):
             break
         for w in auto.GetRootControl().GetChildren():
             nm = w.Name or ""
-            if "Sovereign Suite" in nm and "Setup" in nm:
+            if "Sovereign Suite" in nm and ("Setup" in nm or "Uninstall" in nm):
                 try:
                     w.SetFocus()
-                    for bname in ("Next >", "I Agree", "Install", "Finish"):
+                    for bname in ("Uninstall", "Next >", "I Agree", "Install", "Close", "Finish"):
                         b = w.ButtonControl(Name=bname, searchDepth=6)
                         if b.Exists(0.3, 0.1) and b.IsEnabled:
                             if bname == "Finish":
@@ -423,14 +423,14 @@ def click_drawer_close(win, timeout: float = 3.0):
     win_top = win.BoundingRectangle.top
     deadline = time.time() + timeout
     while time.time() < deadline:
-        for c in iter_controls(win, max_depth=30):
+        for c in iter_controls(win, max_depth=40):
             try:
                 if c.ControlTypeName == "ButtonControl" and (c.Name or "").strip() == "Close":
                     r = c.BoundingRectangle
-                    if r.top > win_top + 45 and r.width() > 10 and r.height() > 10:
+                    if r.top > win_top + 60 and r.width() > 10 and r.height() > 10:
                         bring_app_front(win)
-                        click_ctrl(c)
-                        time.sleep(0.5)
+                        auto.Click(int((r.left + r.right) / 2), int((r.top + r.bottom) / 2))
+                        time.sleep(0.6)
                         return True
             except Exception:
                 continue

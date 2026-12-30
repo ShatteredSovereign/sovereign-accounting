@@ -211,12 +211,10 @@ def main():
         dismiss_overlays(win)
         theme_ok = False
         try:
-            # Close Feature Request drawer if still open (find actual Close button below titlebar)
+            # Close Feature Request drawer unconditionally before theme toggle
             for _ in range(3):
-                if "what happened?" not in collect_visible_text(win, 8000).lower():
-                    break
                 if not click_drawer_close(win, timeout=2):
-                    auto.SendKeys("{Esc}", waitTime=0.3)
+                    break
                 time.sleep(0.5)
             before_t = shot("j1-14a-dark-theme.png")
             click_any(win, "Light theme", timeout=8)
