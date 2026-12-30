@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "sovereign.tax-handoff.v1",
+  "tier": "business",
+  "entity": {
+    "name": "Harbor Print LLC (SYNTHETIC)",
+    "accountingMethod": "accrual"
+  },
+  "taxYear": 2025,
+  "generatedAt": "2026-01-15T00:00:00.000Z",
+  "booksHeadHash": "47fb14db87716c2d206440295bc2e0c6941dbf3f42ee1a3ddcb27d7c31340dc8",
+  "sixColumnTrialBalance": {
+    "asOf": "2025-12-31",
+    "unadjustedBalanced": true,
+    "adjustedBalanced": true,
+    "taxBalanced": true,
+    "rows": [
+      {
+        "account": "1000",
+        "accountCode": "1000",
+        "name": "Business Checking",
+        "class": "A",
+        "unadjusted": "1250.00",
+        "aje": "0.00",
+        "rje": "0.00",
+        "tje": "0.00",
+        "adjusted": "1250.00",
+        "tax": "1250.00",
+        "unadjustedCents": 125000,
+        "adjustedCents": 125000,
+        "taxCents": 125000
+      },
+      {
+        "account": "2100",
+        "accountCode": "2100",
+        "name": "Credit Card",
+        "class": "L",
+        "unadjusted": "-250.00",
+        "aje": "0.00",
+        "rje": "0.00",
+        "tje": "0.00",
+        "adjusted": "-250.00",
+        "tax": "-250.00",
+        "unadjustedCents": -25000,
+        "adjustedCents": -25000,
+        "taxCents": -25000
+      },
+      {
+        "account": "3000",
+        "accountCode": "3000",
+        "name": "Owner Equity",
+        "class": "E",
+        "unadjusted": "-1000.00",
+        "aje": "0.00",
+        "rje": "0.00",
+        "tje": "0.00",
+        "adjusted": "-1000.00",
+        "tax": "-1000.00",
+        "unadjustedCents": -100000,
+        "adjustedCents": -100000,
+        "taxCents": -100000
+      }
+    ]
+  },
+  "trialBalance": [
+    {
+      "accountCode": "1000",
+      "name": "Business Checking",
+      "class": "A",
+      "debitCents": 125000,
+      "creditCents": 0,
+      "balanceCents": 125000
+    },
+    {
+      "accountCode": "2100",
+      "name": "Credit Card",
+      "class": "L",
+      "debitCents": 0,
+      "creditCents": 25000,
+      "balanceCents": -25000
+    },
+    {
+      "accountCode": "3000",
+      "name": "Owner Equity",
+      "class": "E",
+      "debitCents": 0,
+      "creditCents": 100000,
+      "balanceCents": -100000
+    }
+  ],
+  "bookToTaxBridge": {
+    "bookNetIncome": "0.00",
+    "totalPermanent": "0.00",
+    "totalTemporary": "0.00",
+    "taxableIncome": "0.00",
+    "permanentItems": [],
+    "temporaryItems": []
+  },
+  "taxLineMappings": [],
+  "vendor1099Summary": [
+    {
+      "vendorId": "pat_lee",
+      "vendorName": "Pat Lee Studio",
+      "totalPaid": "0.00",
+      "paymentCount": 1,
+      "reportable1099": false
+    }
+  ],
+  "carryforwardParity": null,
+  "sourceProvenance": [
+    {
+      "source": "S-0001",
+      "sha256": "e536f57f8687447f4b886614127a8dd7964c19a6d8caee9cb8b5071699cd6570",
+      "bytes": 34,
+      "originalName": "journal-note.txt",
+      "mediaType": "text/plain"
+    },
+    {
+      "source": "S-0002",
+      "sha256": "bb61c3748f242bc1f1559038ea9fc80268eeebde381f1ee3ec17d5286400075d",
+      "bytes": 120,
+      "originalName": "vendors.csv",
+      "mediaType": "text/csv"
+    },
+    {
+      "source": "S-0003",
+      "sha256": "00b259ec07206b1875452fd009dccdfb2d3e177558081ddf51844822b626e888",
+      "bytes": 14,
+      "originalName": "receipt.jpg",
+      "mediaType": "image/jpeg"
+    }
+  ],
+  "closePacket": {
+    "contract": "sovereign.tax-handoff.close.v1",
+    "scheduleL": {
+      "beginning": [],
+      "ending": [
+        {
+          "accountCode": "1000",
+          "name": "Business Checking",
+          "class": "A",
+          "amount": "1250.00",
+          "amountCents": 125000
+        },
+        {
+          "accountCode": "2100",
+          "name": "Credit Card",
+          "class": "L",
+          "amount": "-250.00",
+          "amountCents": -25000
+        },
+        {
+          "accountCode": "3000",
+          "name": "Owner Equity",
+          "class": "E",
+          "amount": "-1000.00",
+          "amountCents": -100000
+        }
+      ]
+    },
+    "openingBalances": [
+      {
+        "account": "1000",
+        "name": "Business Checking",
+        "amount": "1250.00"
+      },
+      {
+        "account": "2100",
+        "name": "Credit Card",
+        "amount": "250.00"
+      },
+      {
+        "account": "3000",
+        "name": "Owner Equity",
+        "amount": "1000.00"
+      }
+    ],
+    "priorYearTakeover": null,
+    "officerCompensation": "0.00",
+    "wages": "0.00",
+    "nondeductibleExpenses": "0.00",
+    "distributions": "0.00",
+    "fixedAssets": [
+      {
+        "assetId": "eq1",
+        "name": "Press",
+        "costCents": "250000",
+        "salvageCents": "0",
+        "placedInService": "2025-03-01",
+        "method": "macrs-7yr",
+        "usefulLifeYears": 7,
+        "propertyClass": "",
+        "accumDeprCents": "0",
+        "disposedOn": null,
+        "proceedsCents": "0"
+      }
+    ],
+    "loans": [],
+    "vendor1099": [
+      {
+        "vendorId": "pat_lee",
+        "vendorName": "Pat Lee Studio",
+        "totalPaid": "0.00",
+        "reportable1099": false,
+        "w9OnFile": true,
+        "form": "1099-NEC"
+      }
+    ],
+    "propertyClasses": [],
+    "unparsedSources": [
+      {
+        "filename": "vendors.csv",
+        "status": "stored",
+        "message": "Vendor roster stored on the 1099 workpaper"
+      },
+      {
+        "filename": "receipt.jpg",
+        "status": "stored",
+        "message": "Image stored. Open it in Source Preview and enter amounts on Close Workpapers."
+      }
+    ]
+  },
+  "integrity": {
+    "algorithm": "rfc8785-sha256",
+    "payloadSha256": "b1971df7f5b00ea28bf73d96405a4720cd87c88e05c227c3b6a1f9e7fa9d0242"
+  }
+}

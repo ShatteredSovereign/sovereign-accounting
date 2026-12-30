@@ -40,6 +40,7 @@ import {
   renderGlobalIntakeTrayDrawer,
   renderOwnerAclDrawer,
   renderPeriodCloseScreen,
+  renderCloseWorkpapersScreen,
   renderPopoutBanner,
   renderTermsModalHtml,
   renderReconcileScreen,
@@ -51,7 +52,7 @@ import { listWorkspaceClients, type UiViewDensity, type UiWorkspaceSession } fro
 
 
 /** Supported UI workspace routes. */
-export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'period-close' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'hub' | 'license' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
+export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'period-close' | 'close' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'hub' | 'license' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
 
 function buildNavItems(
   active: UiRouteId,
@@ -72,6 +73,7 @@ function buildNavItems(
     },
     { id: 'reconcile', label: 'Reconcile', href: '/reconcile', active: active === 'reconcile', group: 'Workspace' },
     { id: 'period-close', label: 'Period Close', href: '/period-close', active: active === 'period-close', group: 'Workspace' },
+    { id: 'close', label: 'Close Workpapers', href: '/close', active: active === 'close', group: 'Workspace' },
   ];
   if (tier !== 'personal' || density === 'cpa') {
     items.push({ id: 'arap', label: 'Invoices & Bills', href: '/arap', active: active === 'arap', group: 'Workspace' });
@@ -155,7 +157,7 @@ function renderSetupWizardHtml(): string {
   });
 }
 
-function renderScreenForRoute(
+function renderCoreScreen(
   session: UiWorkspaceSession,
   route: UiRouteId,
   books: Books,
@@ -179,6 +181,16 @@ function renderScreenForRoute(
     default:
       return renderHomeScreen(session, books);
   }
+}
+
+function renderScreenForRoute(
+  session: UiWorkspaceSession,
+  route: UiRouteId,
+  books: Books,
+  periodThrough?: string,
+): string {
+  if (route === 'close') return renderCloseWorkpapersScreen(session, books);
+  return renderCoreScreen(session, route, books, periodThrough);
 }
 
 const SYSTEM_ROUTE_RENDERERS: ReadonlyMap<UiRouteId, (session: UiWorkspaceSession) => string> = new Map([

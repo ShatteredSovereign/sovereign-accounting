@@ -17,6 +17,7 @@ import { formatMoney } from '../core/money.ts';
 import type { CarryforwardParityReport } from '../core/reconciliation.ts';
 import type { WorkspaceTier } from '../templates/coa-templates.ts';
 import type { TaxHandoffAddress, TaxHandoffIdentityFields } from './handoff-identity.ts';
+import type { TaxHandoffClosePacket } from './tax-handoff-close.ts';
 import type { ExportOutput, TaxSummaryEntity } from './types.ts';
 
 /** Versioned schema identifier for the canonical tax-handoff contract. */
@@ -67,6 +68,7 @@ export interface TaxHandoffInput {
   readonly taxIds?: TaxHandoffIdentityFields['taxIds'];
   readonly ein?: string;
   readonly address?: TaxHandoffAddress;
+  readonly closePacket?: TaxHandoffClosePacket;
 }
 
 /** Serialized 6-column trial balance row in decimal strings plus numeric cents for Tax/Workpapers. */
@@ -141,6 +143,7 @@ export interface TaxHandoffContract {
   readonly taxIds?: TaxHandoffIdentityFields['taxIds'];
   readonly ein?: string;
   readonly address?: TaxHandoffAddress;
+  readonly closePacket?: TaxHandoffClosePacket;
   readonly integrity: {
     readonly algorithm: 'rfc8785-sha256';
     readonly payloadSha256: string;
@@ -270,6 +273,7 @@ export function buildTaxHandoffContract(input: TaxHandoffInput): TaxHandoffContr
     sourceProvenance: [...input.sourceProvenance].sort((a, b) => a.source.localeCompare(b.source)),
     ...(input.checklistSignoffs === undefined ? {} : { checklistSignoffs: input.checklistSignoffs }),
     ...optionalIdentity(input),
+    ...(input.closePacket === undefined ? {} : { closePacket: input.closePacket }),
   };
   return {
     ...body,

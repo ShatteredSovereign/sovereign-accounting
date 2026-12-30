@@ -2,6 +2,11 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
+- The Transactions screen accepts many client files at once. Bank and card CSVs, payout summaries, vendor rosters, card-statement PDFs, images, and engagement letters are stored. A file that cannot be parsed is listed with the reason and is never dropped. Classification reads only the header row, so a long statement is not treated as unparsed. Card-statement PDFs whose transaction ids use underscores are read the same way as hyphenated issuer ids.
+- Close Workpapers (`/close`) adds dollar-input screens for opening balances, prior-year takeover facts, cutoff review, fixed assets and dispositions, loans, 1099 vendor summaries, and property or class tags. Workpapers live in a sidecar next to `books.sqlite`. Opening existing books still leaves the SQLite file untouched.
+- `sa tax-handoff` and the UI export keep `sovereign.tax-handoff.v1` and add an optional `closePacket` (`sovereign.tax-handoff.close.v1`) with Schedule L beginning/ending balances, officer pay, wages, nondeductibles, distributions, fixed assets, loans, 1099 vendors, property tags, and unparsed sources. The contract is documented in `docs/tax-handoff-contract.md`, with a synthetic sample in `docs/samples/tax-handoff-close-sample.json`.
+- Receipt OCR, wash-sale lot accounting, and IRS form preparation are still out of scope. Images are stored and previewed; amounts from those documents are entered on Close Workpapers.
+
 - The Windows installer workflow now builds and publishes only the installer matching `installer-vX.Y.Z`, with a checksum generated from that executable. It preserves an existing same-version installer, such as the mirrored native desktop installer, and fails if a release already contains conflicting installer assets.
 
 - `sa intake` treats 1099-B and 1099-DA files as tax-lot realization schedules: every lot that shares a `sale_txn_id` is kept, lot ids are distinct from activity `txn_id`s, and those reports no longer propose cash or suppress Coinbase/Kraken/Fidelity activity CSV sales. On-chain wallet and DEX ledger CSVs with `onchain_action` and USDC principal/fee columns are read as signed USDC cash; zero-USDC transfers are skipped.

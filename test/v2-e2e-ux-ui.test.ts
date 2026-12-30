@@ -99,7 +99,8 @@ describe('v2 assistant, reports, banner, and ingestion polish', () => {
         body: JSON.stringify({}),
       });
       const cleared = await (await fetch(`${srv.url}/transactions`)).text();
-      assert.doesNotMatch(cleared, /Skipped 1 duplicate transaction/);
+      assert.doesNotMatch(cleared, /import-duplicate-banner/);
+      assert.match(cleared, /Intake Results/);
 
       const srcDir = tempDir();
       mkdirSync(join(srcDir, '2025'), { recursive: true });

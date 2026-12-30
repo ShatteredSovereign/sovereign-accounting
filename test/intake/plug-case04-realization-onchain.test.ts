@@ -322,7 +322,7 @@ describe('on-chain DEX and wallet ledger CSV intake', () => {
     const uni = await ingestUniversalFile(new TextEncoder().encode(MULTILOT_1099DA), 'coinbase_1099da_2026.csv');
     assert.equal(uni.bankTransactions.length, 0);
     const { b, drop } = books();
-    const imported = await importUploadedFile(b, {
+    const imported = importUploadedFile(b, {
       rootDir: drop,
       filename: 'coinbase_1099da_2026.csv',
       rawBytes: Buffer.from(MULTILOT_1099DA),

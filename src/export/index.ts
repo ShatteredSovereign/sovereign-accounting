@@ -42,6 +42,12 @@ export {
   type TaxLineMapping,
 } from './tax-handoff.ts';
 export {
+  TAX_HANDOFF_CLOSE_CONTRACT,
+  buildTaxHandoffClosePacket,
+  type TaxHandoffClosePacket,
+  type TaxHandoffScheduleLRow,
+} from './tax-handoff-close.ts';
+export {
   buildTaxSummaryJson,
   exportTaxSummaryJson,
   verifyTaxSummaryIntegrity,

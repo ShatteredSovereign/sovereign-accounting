@@ -9,6 +9,7 @@ import { Books } from '../core/books.ts';
 import { fail } from '../core/errors.ts';
 import { buildPeriodCloseReview, periodCloseReviewCsv } from '../workpapers/period-close-review.ts';
 import { activeSeatFromSession } from './api-acl.ts';
+import { handleCloseApiRoute } from './api-close.ts';
 import { handleForensicApiRoute } from './api-forensic.ts';
 import { logUiServerError, type UiDebugLogger } from './debug-log.ts';
 import { httpErrorMessage, readJsonBody, sendJson, sendText, shouldLogServerError } from './security.ts';
@@ -169,6 +170,7 @@ export async function handleCloseReviewApiRoute(
   ctx: PeriodCloseApiCtx,
 ): Promise<boolean> {
   if (handleForensicApiRoute(session, req, res, ctx)) return true;
+  if (await handleCloseApiRoute(session, req, res, ctx)) return true;
   return handlePeriodCloseApiRoute(session, req, res, ctx);
 }
 

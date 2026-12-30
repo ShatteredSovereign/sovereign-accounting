@@ -3,6 +3,7 @@
  */
 export { JS_PART_FORENSIC } from './client-app-forensic.ts';
 export { JS_PART_PERIOD_CLOSE } from './client-app-period-close.ts';
+export { JS_PART_CLOSE } from './client-app-close.ts';
 const LINES: readonly string[] = [
   "  document.addEventListener('click', function (ev) {",
   "    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null;",

@@ -208,7 +208,7 @@ describe('importUploadedFile trial-balance and pdf branches', () => {
         kind: 'trial-balance',
         booksPath: path,
       });
-      assert.equal((result as { format: string }).format, 'trial-balance');
+      assert.equal(result.format, 'trial-balance');
     } finally {
       books.close();
     }

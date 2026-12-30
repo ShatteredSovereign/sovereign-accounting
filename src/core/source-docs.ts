@@ -144,6 +144,7 @@ function detectContainer(head: Buffer, n: number): string | null {
 const BY_EXTENSION: ReadonlyMap<string, string> = new Map([
   ['.csv', 'text/csv'],
   ['.txt', 'text/plain'],
+  ['.md', 'text/plain'],
 ]);
 
 /** Sniffs the media type of a file from its leading magic bytes and extension. */

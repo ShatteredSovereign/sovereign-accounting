@@ -1,11 +1,12 @@
 /**
  * Builds a sovereign.tax-handoff.v1 contract from live books for CLI and UI exporters.
  */
-import { Books, buildBookToTaxBridge, buildIncomeStatement, buildSixColumnTrialBalance } from '../core/index.ts';
+import { Books, buildBookToTaxBridge, buildIncomeStatement, buildSixColumnTrialBalance, parseMoney } from '../core/index.ts';
 import { discoverEntityProfile } from '../profile/index.ts';
 import { taxHandoffEntityFromProfile, taxHandoffIdentityFromProfile } from './handoff-identity.ts';
 import { exportTaxHandoffJson } from './tax-handoff.ts';
 import type { TaxHandoffInput } from './tax-handoff.ts';
+import { buildTaxHandoffClosePacket } from './tax-handoff-close.ts';
 import type { ExportOutput, TaxSummaryEntity } from './types.ts';
 import type { WorkspaceTier } from '../templates/coa-templates.ts';
 
@@ -41,6 +42,7 @@ export function exportBooksTaxHandoff(books: Books, options: BooksTaxHandoffOpti
   const tb = books.periodTrialBalance(yearBounds(taxYear));
   const six = buildSixColumnTrialBalance(tb, []);
   const pnl = buildIncomeStatement(tb);
+  const closePacket = buildTaxHandoffClosePacket(books, taxYear);
   return exportTaxHandoffJson({
     tier: options.tier ?? 'business',
     ...identitySlice(books, status.name, options.entityProfilePath),
@@ -50,7 +52,14 @@ export function exportBooksTaxHandoff(books: Books, options: BooksTaxHandoffOpti
     sixColumnTrialBalance: six,
     bookToTaxBridge: buildBookToTaxBridge(pnl.netIncomeCents, []),
     taxLineMappings: [],
-    vendor1099Summary: [],
+    vendor1099Summary: closePacket.vendor1099.map((v) => ({
+      vendorId: v.vendorId,
+      vendorName: v.vendorName,
+      totalPaidCents: parseMoney(v.totalPaid),
+      paymentCount: 1,
+      reportable1099: v.reportable1099,
+    })),
+    closePacket,
     sourceProvenance: books.sources().map((s) => ({
       source: s.displayNo,
       sha256: s.sha256,

@@ -124,6 +124,9 @@ const CORE_CSS = `
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: var(--sov-bg-canvas); color: var(--sov-ink); font-family: var(--sov-font-sans); font-size: 15px; line-height: 1.5; }
 .sov-num, td.sov-num, th.sov-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+#sov-source-viewer pre { white-space: pre-wrap; max-height: 360px; overflow: auto; }
+#sov-source-viewer img { max-width: 100%; height: auto; }
+.sov-table .sov-btn { white-space: nowrap; }
 .sov-mono { font-family: var(--sov-font-mono); font-size: 12.5px; }
 .sov-shell { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 .sov-topbar { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 18px; background: var(--sov-bg-surface); border-bottom: 1px solid var(--sov-border); position: relative; z-index: 30; min-width: 0; flex-wrap: wrap; }

@@ -9,6 +9,13 @@ import type {
   FixedAssetInput,
 } from './types.ts';
 import {
+  macrsMidQuarterPct3,
+  macrsNonresidentialPct3,
+  macrsResidentialPct3,
+  MACRS_15YR_HY_PCT3,
+  pct3ToCents,
+} from './macrs-tables.ts';
+import {
   assertFiniteInt,
   assertIsoDate,
   assertNonEmptyStr,
@@ -24,6 +31,38 @@ const BPS_HALF = 5_000n;
 const MIN_PIS_YEAR = 1970;
 const MAX_PIS_YEAR = 2200;
 const MAX_USEFUL_LIFE_YEARS = 50;
+
+function placedMonth(asset: FixedAssetInput): number {
+  return assertFiniteInt(asset.placedInServiceMonth ?? 1, 'placedInServiceMonth', 1, 12);
+}
+
+function macrsPct3Table(asset: FixedAssetInput): readonly number[] | null {
+  if (asset.method === 'macrs-15yr') return MACRS_15YR_HY_PCT3;
+  if (asset.method === 'macrs-5yr-mq') return macrsMidQuarterPct3(5, placedMonth(asset));
+  if (asset.method === 'macrs-7yr-mq') return macrsMidQuarterPct3(7, placedMonth(asset));
+  if (asset.method === 'macrs-15yr-mq') return macrsMidQuarterPct3(15, placedMonth(asset));
+  if (asset.method === 'macrs-27.5yr') return macrsResidentialPct3(placedMonth(asset));
+  if (asset.method === 'macrs-39yr') return macrsNonresidentialPct3(placedMonth(asset));
+  return null;
+}
+
+function computePct3Schedule(cost: bigint, startYear: number, table: readonly number[]): DepreciationYearRow[] {
+  const rows: DepreciationYearRow[] = [];
+  let accum = 0n;
+  for (const [i, pct3] of table.entries()) {
+    const isLast = i === table.length - 1;
+    const depr = isLast ? cost - accum : pct3ToCents(cost, pct3);
+    accum += depr;
+    rows.push({
+      yearIndex: i + 1,
+      taxYear: startYear + i,
+      depreciationCents: depr,
+      accumDeprCents: accum,
+      endingBookValueCents: cost - accum,
+    });
+  }
+  return rows;
+}
 
 function computeMacrsSchedule(
   cost: bigint,
@@ -58,6 +97,8 @@ export function computeDepreciationSchedule(asset: FixedAssetInput): readonly De
 
   if (asset.method === 'macrs-5yr') return computeMacrsSchedule(cost, startYear, MACRS_5YR_BPS);
   if (asset.method === 'macrs-7yr') return computeMacrsSchedule(cost, startYear, MACRS_7YR_BPS);
+  const pct = macrsPct3Table(asset);
+  if (pct !== null) return computePct3Schedule(cost, startYear, pct);
 
   const life = assertFiniteInt(asset.usefulLifeYears, 'usefulLifeYears', 1, MAX_USEFUL_LIFE_YEARS);
   const base = cost - salvage;
