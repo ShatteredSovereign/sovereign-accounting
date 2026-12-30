@@ -3,6 +3,7 @@
  * and Proforma / SALY rollforward packages (sovereign.proforma.v1).
  */
 import { readFileSync } from 'node:fs';
+import { migrateSchemaWithBackup } from '../core/schema-migrate.ts';
 import { resolve } from 'node:path';
 import {
   buildProformaPackage,
@@ -62,6 +63,19 @@ export function templatesApplyCommand(c: Ctx): number {
     c,
     res,
     () => `Applied template ${res.templateId}: added ${res.added.length}, skipped ${res.skipped.length}`,
+  );
+}
+
+/** `sa migrate-schema --backup-dir <dir>`: explicit backup-and-migrate step for deferred schema migrations. */
+export function migrateSchemaCommand(c: Ctx): number {
+  const dir = resolve(need(c, 'backup-dir', '<backup-dir>'));
+  const booksPath = resolve(c.opts.books);
+  c.books.close();
+  const report = migrateSchemaWithBackup(booksPath, dir);
+  return print(
+    c,
+    report,
+    () => `${report.migrated ? 'Applied' : 'No pending'} deferred schema migrations for ${report.books} (migrations ${report.appliedBefore.join(',')} -> ${report.appliedAfter.join(',')})\nBackup: ${report.backups.map((b: { backup: string }) => b.backup).join(', ')}`,
   );
 }
 

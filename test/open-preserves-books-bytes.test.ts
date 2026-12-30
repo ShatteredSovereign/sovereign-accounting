@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { Books } from '../src/core/index.ts';
+import { migrateSchemaWithBackup } from '../src/core/schema-migrate.ts';
+import { main, type Io } from '../src/cli/main.ts';
 
 const sha = (f: string): string => createHash('sha256').update(readFileSync(f)).digest('hex');
 
@@ -65,6 +67,27 @@ describe('opening existing books never rewrites books.sqlite', () => {
     }
   });
 
+  it('sa migrate-schema --backup-dir runs the explicit backup-and-migrate step from the CLI', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sa-migrate-cli-'));
+    try {
+      const path = join(dir, 'books.sqlite');
+      Books.create(path, { name: 'CliMigrate' }).close();
+      downgradeToMigration5(path);
+      const out: string[] = [];
+      const io: Io = { out: (s) => out.push(s), err: (s) => out.push(s), interactive: false, prompt: () => Promise.resolve('') };
+      const code = await main(['migrate-schema', '--backup-dir', join(dir, 'bk'), '--books', path], io);
+      assert.equal(code, 0, out.join('\n'));
+      assert.match(out.join('\n'), /Applied deferred schema migrations/);
+      assert.deepEqual(migrationIds(path), [1, 2, 3, 4, 5, 6]);
+      const again: string[] = [];
+      const io2: Io = { ...io, out: (s) => again.push(s) };
+      assert.equal(await main(['migrate-schema', '--backup-dir', join(dir, 'bk2'), '--books', path, '--json'], io2), 0);
+      assert.match(again.join('\n'), /"migrated": false/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('explicit backup-and-migrate backs up first, then applies the deferred index', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sa-migrate-'));
     try {
@@ -73,16 +96,16 @@ describe('opening existing books never rewrites books.sqlite', () => {
       downgradeToMigration5(path);
       const before = sha(path);
       const backupDir = join(dir, 'backups');
-      const report = Books.migrateSchemaWithBackup(path, backupDir);
+      const report = migrateSchemaWithBackup(path, backupDir);
       assert.equal(report.migrated, true);
       assert.deepEqual(report.appliedBefore, [1, 2, 3, 4, 5]);
       assert.deepEqual(report.appliedAfter, [1, 2, 3, 4, 5, 6]);
       assert.equal(report.backups.length >= 1, true);
-      const backup = report.backups.find((b) => b.file === path);
+      const backup = report.backups.find((b: { file: string }) => b.file === path);
       assert.ok(backup);
       assert.equal(sha(backup.backup), before, 'backup is not the pre-migration file');
       assert.equal(readdirSync(backupDir).length, report.backups.length);
-      const again = Books.migrateSchemaWithBackup(path, backupDir);
+      const again = migrateSchemaWithBackup(path, backupDir);
       assert.equal(again.migrated, false);
       const opened = Books.open(path);
       assert.equal(opened.verify().ok, true);
