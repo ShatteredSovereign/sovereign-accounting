@@ -628,44 +628,46 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
 
 
 def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC"):
-    """Open Sovereign Accounting, accept Terms, and create client via exact setup wizard fields."""
+    """Open Sovereign Accounting, accept Terms (with Invoke fallback), and create client via exact 5c3 wizard selectors."""
     open_module(win, "Sovereign Accounting", wait_sec=5.0)
-    wait_module_ready(win, ["Terms of Use", "Welcome to Sovereign Accounting", "Reports & Tax Packet"], timeout=35)
+    wait_module_ready(win, ["Terms of Use", "Create Books", "Reports & Tax Packet"], timeout=35)
     try:
         t_name = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-name", timeout=6)
         set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
+        try:
+            t_firm = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-firm", timeout=2)
+            set_edit(t_firm, client_name, use_keys=True)
+        except Exception:
+            pass
         terms_cb = find_ctrl(win, control_types=("CheckBoxControl",), automation_id="sov-terms-agree", timeout=5)
         click_ctrl(terms_cb)
-        click_any(win, "Accept Terms", timeout=8)
+        time.sleep(0.3)
+        accept_btn = find_ctrl(win, control_types=("ButtonControl",), name_sub="Accept Terms", timeout=8)
+        click_ctrl(accept_btn)
         time.sleep(2.5)
-    except Exception:
-        pass
-    dismiss_overlays(win)
-    # Fill '2. Name your books or client entity' (placeholder 'e.g. Bayou Craft LLC')
-    txt = collect_visible_text(win, 12000)
-    if "Welcome to Sovereign Accounting" in txt or "Name your books" in txt:
-        target = None
-        for c in iter_controls(win, max_depth=30):
+        if "Accept Terms" in collect_visible_text(win, 4000):
             try:
-                if c.ControlTypeName == "EditControl":
-                    nm = (c.Name or "").lower()
-                    aid = (c.AutomationId or "").lower()
-                    if any(k in nm for k in ("bayou", "name your books", "client", "entity")) or "client" in aid or "name" in aid:
-                        target = c
-                        break
+                terms_cb.GetTogglePattern().Toggle()
             except Exception:
-                continue
-        if target is None:
-            es = [c for c in iter_controls(win, max_depth=30) if c.ControlTypeName == "EditControl" and is_visible_in_desktop(c)]
-            if es:
-                target = es[0]
-        if target is not None:
-            set_edit(target, client_name, use_keys=True)
+                pass
+            try:
+                accept_btn.GetInvokePattern().Invoke()
+            except Exception:
+                click_ctrl(accept_btn)
+            time.sleep(2.5)
+    except Exception as e:
+        print(f"[TERMS] {e}", flush=True)
+    dismiss_overlays(win)
+    wait_module_ready(win, ["Create Books", "Reports & Tax Packet"], timeout=25)
+    if "Create Books" in collect_visible_text(win, 10000):
+        try:
+            name_edit = find_ctrl(win, control_types=("EditControl",), name_sub="Name your books", timeout=10)
+            set_edit(name_edit, client_name, use_keys=True)
+            owner_edit = find_ctrl(win, control_types=("EditControl",), name_sub="Your name", timeout=8)
+            set_edit(owner_edit, "Catherine L. Dupuis, CPA", use_keys=True)
             time.sleep(0.4)
-        # Scroll down inside page so 'Create Books & Open Workspace' is well above taskbar
-        auto.MoveTo(520, 400)
-        auto.WheelDown(4)
-        time.sleep(0.4)
-        click_any(win, "Create Books & Open Workspace", timeout=10)
-        time.sleep(3.5)
+            click_any(win, "Create Books & Open Workspace", timeout=10)
+            time.sleep(3.5)
+        except Exception as e:
+            print(f"[SA WIZARD] {e}", flush=True)
     dismiss_overlays(win)

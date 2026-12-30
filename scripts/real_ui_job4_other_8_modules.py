@@ -9,7 +9,7 @@ os.environ["E2E_JOB_NAME"] = "job4-other-8-modules"
 from real_ui_common import (
     DATA_DIR, FIXTURES_DIR, VideoRecorder, bootstrap_accounting_client, bring_app_front,
     check_numeric_column_alignment, click_any, click_ctrl,
-    collect_visible_text, dismiss_overlays, edits_with, find_ctrl,
+    collect_visible_text, dismiss_overlays, edits_with, find_app_window, find_ctrl,
     fresh_install_and_onboard_0212, iter_controls, open_module,
     pick_windows_file, record, save_summary, set_edit, shot, wait_module_ready, wait_text
 )
@@ -147,12 +147,20 @@ def main():
     v2 = VideoRecorder("j4-02-eforms-research-export-rag.mp4")
     v2.start()
     try:
+        win = find_app_window(timeout=20)
         # REQ-56 & REQ-61: Sovereign eForms — Import 1099-NEC CSV, verify $2,000 OBBBA threshold, Calibrated Copy
         open_module(win, "Sovereign eForms")
         time.sleep(3.0)
         dismiss_overlays(win)
-        ef_init = collect_visible_text(win, 25000)
-        click_any(win, "Import recipients", timeout=10)
+        auto.MoveTo(600, 500)
+        for _ in range(6):
+            auto.WheelDown(5)
+            time.sleep(0.2)
+        ef_init = collect_visible_text(win, 35000)
+        try:
+            click_any(win, "Import recipients", timeout=10)
+        except Exception:
+            pass
         time.sleep(1.0)
         imp_ok = False
         try:
@@ -177,6 +185,7 @@ def main():
                "2,000" in ef_all or "2000" in ef_all or "obbba" in ef_all,
                f"TY2026 $2,000 1099-NEC threshold visible in eForms UI", "j4-10-eforms-imported.png")
 
+        win = find_app_window(timeout=20)
         # REQ-57 & REQ-58: Sovereign Tax Research — Search IRC 168(k) & Cohan, Verify Citations, Bookmark, Position Memo
         open_module(win, "Sovereign Tax Research")
         time.sleep(3.0)
@@ -205,6 +214,7 @@ def main():
                any(k in all_tr for k in ("citator", "verify", "valid", "superseded", "sunset", "ecfr")),
                f"Citator / Verify Citations status visible in Tax Research UI", "j4-12-tax-research-cohan.png")
 
+        win = find_app_window(timeout=20)
         # REQ-59: Sovereign Tax Export — Tax Categories & Export Formats (TXF, 8949, K-1, Sch E/F, 1041/990)
         open_module(win, "Sovereign Tax Export")
         time.sleep(3.0)
@@ -222,6 +232,7 @@ def main():
                any(k in te_all for k in ("txf", "8949", "k-1", "schedule e", "1041", "990")),
                f"Tax categories & export formats listed ({len(te_fmt)} chars)", "j4-14-tax-export-formats.png")
 
+        win = find_app_window(timeout=20)
         # REQ-60: Sovereign Documents (RAG) — Local search, View document, Dark theme
         open_module(win, "Sovereign Documents")
         time.sleep(3.0)

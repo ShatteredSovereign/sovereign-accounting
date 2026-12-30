@@ -80,6 +80,8 @@ def main():
         for b in boxes[:8]:
             r = b.BoundingRectangle
             bring_app_front(win)
+            if r.top < 120 or r.bottom > 700:
+                continue
             double_click_at((r.left + r.right) // 2, (r.top + r.bottom) // 2)
             time.sleep(1.5)
             auto.MoveTo(600, 500)
@@ -211,7 +213,11 @@ def main():
             time.sleep(1.5)
         except Exception:
             pass
-        dp_txt = collect_visible_text(win, 25000)
+        auto.MoveTo(600, 500)
+        for _ in range(5):
+            auto.WheelDown(5)
+            time.sleep(0.2)
+        dp_txt = collect_visible_text(win, 35000)
         shot("j2-08-delivery-packages.png")
         has_3_pkg = all(k in dp_txt.lower() for k in ("client", "accountant", "government"))
         record("REQ-23", "three_delivery_packages_ui", has_3_pkg,
@@ -236,7 +242,11 @@ def main():
         # REQ-30: Compliance & §7216
         click_any(win, "Compliance & §7216", timeout=10)
         time.sleep(1.5)
-        c7216_txt = collect_visible_text(win, 20000)
+        auto.MoveTo(600, 500)
+        for _ in range(5):
+            auto.WheelDown(5)
+            time.sleep(0.2)
+        c7216_txt = collect_visible_text(win, 35000)
         shot("j2-11-compliance-7216.png")
         record("REQ-30", "irc_7216_consent_gate_ui",
                "7216" in c7216_txt and "consent" in c7216_txt.lower(),

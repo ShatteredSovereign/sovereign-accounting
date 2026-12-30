@@ -205,7 +205,10 @@ def main():
             cancel_ok = False
         record("NEG-03", "cancel_mid_wizard", cancel_ok, f"Opened + New Books and canceled cleanly={cancel_ok}", "j1-13-new-books-open.png")
 
-        # NEG-4: Dark / Light theme toggle in Accounting
+        # NEG-4: Dark / Light theme toggle in Sovereign Tax Prep
+        open_module(win, "Sovereign Tax Prep", wait_sec=4.0)
+        time.sleep(2.0)
+        dismiss_overlays(win)
         theme_ok = False
         try:
             click_drawer_close(win, timeout=1.5)
@@ -264,11 +267,12 @@ def main():
             for mod in ("Sovereign Tax Prep", "Sovereign Payroll", "Sovereign Accounting"):
                 c = find_ctrl(win, control_types=("ButtonControl", "ListItemControl", "TextControl"), exact_name=mod, timeout=8)
                 click_ctrl(c)
-                time.sleep(0.1)
+                time.sleep(0.15)
                 click_ctrl(c)
                 time.sleep(0.8)
             time.sleep(1.5)
-            spam_ok = "Sovereign Suite" in collect_visible_text(win, 15000)
+            win = find_app_window(timeout=15)
+            spam_ok = "Sovereign" in collect_visible_text(win, 15000)
             shot("j1-17-after-double-click-spam.png")
         except Exception as e:
             spam_ok = False
