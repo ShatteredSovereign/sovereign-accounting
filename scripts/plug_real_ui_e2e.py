@@ -628,7 +628,7 @@ def find_module_doc(win, keyword: str, timeout=35):
 
 
 def dismiss_overlays(win):
-    for label in ("Dismiss", "Got it", "Close", "Skip"):
+    for label in ("Dismiss", "Got it", "Not now", "Skip"):
         try:
             b = find_ctrl(win, control_types=("ButtonControl",), exact_name=label, timeout=1.2)
             click_ctrl(b)
