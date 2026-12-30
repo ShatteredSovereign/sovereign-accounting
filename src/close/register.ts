@@ -5,6 +5,20 @@
 import { existsSync } from 'node:fs';
 import { readRegularFileSync, writeAtomicFile } from '../backup/fs-safe.ts';
 import { fail } from '../core/errors.ts';
+import { parseBankAmount } from '../intake/bank-csv/amount.ts';
+
+/** Parse ordinary dollar input such as "1,234.56" or "$12.00". Empty is refused. */
+export function parseDollarInput(raw: string, label: string): bigint {
+  const parsed = parseBankAmount(raw);
+  if (parsed === null) fail('INVALID_INPUT', `${label} is required`);
+  return parsed;
+}
+
+/** Parse optional dollar input; blank means zero. */
+export function parseDollarOrZero(raw: string, label: string): bigint {
+  if (raw.trim() === '') return 0n;
+  return parseDollarInput(raw, label);
+}
 
 export const CLOSE_REGISTER_SCHEMA = 'sovereign.close-register.v1' as const;
 

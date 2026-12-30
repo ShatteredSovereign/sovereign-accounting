@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Books } from '../core/index.ts';
 import { resolveStoredPath } from '../core/source-docs.ts';
-import { parseDollarOrZero } from '../close/money-input.ts';
+import { parseDollarOrZero } from '../close/register.ts';
 import { loadCloseRegister, saveCloseRegister } from '../close/register.ts';
 import {
   proposeAssetDepreciation,
@@ -29,6 +29,20 @@ function strField(data: Record<string, unknown>, key: string, fallback = ''): st
   return typeof v === 'string' ? v.trim() : fallback;
 }
 
+function openingClass(raw: string): 'A' | 'L' | 'E' | 'R' | 'X' {
+  return raw === 'L' || raw === 'E' || raw === 'R' || raw === 'X' ? raw : 'A';
+}
+
+function openingLine(row: unknown): { account: string; name: string; dollars: string; class: 'A' | 'L' | 'E' | 'R' | 'X' } {
+  const rec = row as Record<string, unknown>;
+  return {
+    account: strField(rec, 'account'),
+    name: strField(rec, 'name'),
+    dollars: strField(rec, 'dollars'),
+    class: openingClass(strField(rec, 'class', 'A')),
+  };
+}
+
 function sendError(res: ServerResponse, err: unknown): void {
   sendJson(res, HTTP_BAD_REQUEST, { error: err instanceof Error ? err.message : String(err) });
 }
@@ -48,17 +62,7 @@ async function handleOpening(session: UiWorkspaceSession, req: IncomingMessage, 
   try {
     const rawLines = parsed.data['lines'];
     if (!Array.isArray(rawLines)) { sendJson(res, HTTP_BAD_REQUEST, { error: 'lines must be an array' }); return; }
-    const lines = rawLines.map((row) => {
-      const rec = row as Record<string, unknown>;
-      const cls = strField(rec, 'class', 'A');
-      const accountClass: 'A' | 'L' | 'E' | 'R' | 'X' = cls === 'L' || cls === 'E' || cls === 'R' || cls === 'X' ? cls : 'A';
-      return {
-        account: strField(rec, 'account'),
-        name: strField(rec, 'name'),
-        dollars: strField(rec, 'dollars'),
-        class: accountClass,
-      };
-    });
+    const lines = rawLines.map(openingLine);
     const result = proposeOpeningBalances(books, booksPath, { asOf: strField(parsed.data, 'asOf'), lines });
     sendJson(res, HTTP_CREATED, { ok: true, proposalId: result.proposalId });
   } catch (err) { sendError(res, err); }
@@ -210,18 +214,21 @@ export async function handleCloseApiRoute(
   session: UiWorkspaceSession,
   req: IncomingMessage,
   res: ServerResponse,
-  pathname: string,
-  searchParams: URLSearchParams,
+  route: { readonly pathname: string; readonly searchParams: URLSearchParams },
 ): Promise<boolean> {
-  const key = `${(req.method ?? 'GET').toUpperCase()} ${pathname}`;
-  if (key === 'POST /api/close/opening') { await handleOpening(session, req, res); return true; }
-  if (key === 'POST /api/close/takeover') { await handleTakeover(session, req, res); return true; }
-  if (key === 'POST /api/close/asset') { await handleAsset(session, req, res); return true; }
-  if (key === 'POST /api/close/depreciate') { await handleDepr(session, req, res); return true; }
-  if (key === 'POST /api/close/dispose') { await handleDispose(session, req, res); return true; }
-  if (key === 'POST /api/close/loan') { await handleLoan(session, req, res); return true; }
-  if (key === 'POST /api/close/vendor') { await handleVendor(session, req, res); return true; }
-  if (key === 'POST /api/close/class') { await handleClass(session, req, res); return true; }
-  if (key === 'GET /api/source') { handleSourcePreview(session, res, searchParams.get('id') ?? ''); return true; }
+  const key = `${(req.method ?? 'GET').toUpperCase()} ${route.pathname}`;
+  const posts: Record<string, (session: UiWorkspaceSession, req: IncomingMessage, res: ServerResponse) => Promise<void>> = {
+    'POST /api/close/opening': handleOpening,
+    'POST /api/close/takeover': handleTakeover,
+    'POST /api/close/asset': handleAsset,
+    'POST /api/close/depreciate': handleDepr,
+    'POST /api/close/dispose': handleDispose,
+    'POST /api/close/loan': handleLoan,
+    'POST /api/close/vendor': handleVendor,
+    'POST /api/close/class': handleClass,
+  };
+  const post = posts[key];
+  if (post !== undefined) { await post(session, req, res); return true; }
+  if (key === 'GET /api/source') { handleSourcePreview(session, res, route.searchParams.get('id') ?? ''); return true; }
   return false;
 }

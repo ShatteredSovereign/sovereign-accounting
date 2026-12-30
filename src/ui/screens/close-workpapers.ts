@@ -83,22 +83,8 @@ function cutoffCard(books: Books, session: UiWorkspaceSession, register: CloseRe
   return renderCard({ title: 'Year-End Cutoff', bodyHtml: body });
 }
 
-function assetsCard(register: CloseRegister): string {
-  const rows = register.assets.map((a) => [
-    { text: a.assetId },
-    { text: a.name },
-    { text: money(BigInt(a.costCents)), numeric: true },
-    { text: a.method },
-    { text: a.placedInService },
-    { text: money(BigInt(a.accumDeprCents)), numeric: true },
-    { text: a.disposedOn ?? 'Held' },
-  ]);
-  const body = [
-    renderDataTable({
-      columns: [{ label: 'ID' }, { label: 'Asset' }, { label: 'Cost', numeric: true }, { label: 'Method' }, { label: 'In Service' }, { label: 'Accum. Depr.', numeric: true }, { label: 'Status' }],
-      rows,
-      emptyMessage: 'No fixed assets on the register yet.',
-    }),
+function assetForms(): string {
+  return [
     '<form id="sov-asset-form" data-testid="asset-form" class="sov-row">',
     '<label>Asset ID <input class="sov-input" name="assetId" data-testid="asset-id" required/></label>',
     '<label>Description <input class="sov-input" name="name" data-testid="asset-name" required/></label>',
@@ -131,6 +117,26 @@ function assetsCard(register: CloseRegister): string {
     '<label>Proceeds <input class="sov-input sov-num" name="proceeds" data-testid="dispose-proceeds" placeholder="0.00"/></label>',
     '<button type="submit" class="sov-btn" data-testid="btn-dispose-propose">Propose Disposition</button>',
     '</form>',
+  ].join('');
+}
+
+function assetsCard(register: CloseRegister): string {
+  const rows = register.assets.map((a) => [
+    { text: a.assetId },
+    { text: a.name },
+    { text: money(BigInt(a.costCents)), numeric: true },
+    { text: a.method },
+    { text: a.placedInService },
+    { text: money(BigInt(a.accumDeprCents)), numeric: true },
+    { text: a.disposedOn ?? 'Held' },
+  ]);
+  const body = [
+    renderDataTable({
+      columns: [{ label: 'ID' }, { label: 'Asset' }, { label: 'Cost', numeric: true }, { label: 'Method' }, { label: 'In Service' }, { label: 'Accum. Depr.', numeric: true }, { label: 'Status' }],
+      rows,
+      emptyMessage: 'No fixed assets on the register yet.',
+    }),
+    assetForms(),
   ].join('');
   return renderCard({ title: 'Fixed Assets and Dispositions', bodyHtml: body });
 }

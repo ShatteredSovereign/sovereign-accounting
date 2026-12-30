@@ -25,6 +25,7 @@ const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
 const GIF_MAGIC = Buffer.from('GIF8');
 const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+const PDF_HEADER_SCAN = 1024;
 
 function startsWith(bytes: Buffer, magic: Buffer): boolean {
   return bytes.length >= magic.length && bytes.subarray(0, magic.length).equals(magic);
@@ -56,12 +57,14 @@ function looksLikePayout(names: readonly string[]): boolean {
   return id && (gross || net) && (fee || names.some((n) => n.includes('refund')));
 }
 
+function rosterHasTax(names: readonly string[]): boolean {
+  return names.some((n) => n.includes('w9') || n.includes('w 9') || n.includes('tax classification') || n.includes('tax form') || n.includes('entity type'));
+}
+
 function looksLikeVendorRoster(names: readonly string[]): boolean {
-  const id = hasAny(names, ['vendor id', 'payee id', 'vendor']);
-  const name = hasAny(names, ['legal name', 'vendor name', 'payee name', 'name']);
-  const tax = names.some((n) => n.includes('w9') || n.includes('w 9') || n.includes('tax classification') || n.includes('tax form') || n.includes('entity type'));
+  const named = hasAny(names, ['vendor id', 'payee id', 'vendor', 'legal name', 'vendor name', 'payee name', 'name']);
   const money = names.some((n) => n === 'amount' || n.includes('gross') || n === 'debit' || n === 'credit');
-  return (id || name) && tax && !money;
+  return named && rosterHasTax(names) && !money;
 }
 
 function looksLikeTrialBalance(names: readonly string[]): boolean {
@@ -103,25 +106,34 @@ function classifyPdf(bytes: Buffer): UploadKind {
   return 'pdf';
 }
 
+function looksLikeWebp(bytes: Buffer): boolean {
+  return bytes.length >= 12 && bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP';
+}
+
+function looksLikePdf(bytes: Buffer): boolean {
+  return startsWith(bytes, PDF_MAGIC) || bytes.subarray(0, Math.min(bytes.length, PDF_HEADER_SCAN)).includes(PDF_MAGIC);
+}
+
 function classifyBinary(bytes: Buffer): UploadKind | null {
-  if (startsWith(bytes, PNG_MAGIC) || startsWith(bytes, JPEG_MAGIC) || startsWith(bytes, GIF_MAGIC)) return 'image';
-  if (bytes.length >= 12 && bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') return 'image';
-  if (startsWith(bytes, PDF_MAGIC) || bytes.subarray(0, Math.min(bytes.length, 1024)).includes(PDF_MAGIC)) return classifyPdf(bytes);
+  if (startsWith(bytes, PNG_MAGIC) || startsWith(bytes, JPEG_MAGIC) || startsWith(bytes, GIF_MAGIC) || looksLikeWebp(bytes)) return 'image';
+  if (looksLikePdf(bytes)) return classifyPdf(bytes);
   if (startsWith(bytes, ZIP_MAGIC)) return 'xlsx';
   return null;
+}
+
+function classifyNamedText(lower: string, bytes: Buffer): UploadKind {
+  if (lower.endsWith('.xlsx')) return 'xlsx';
+  if (['.ofx', '.qfx', '.qbo'].some((ext) => lower.endsWith(ext))) return 'ofx';
+  if (lower.endsWith('.md') || lower.endsWith('.txt')) return 'text';
+  if (lower.endsWith('.csv') || looksLikeTextCsv(bytes)) return classifyCsv(bytes);
+  return looksLikePlainText(bytes) ? 'text' : 'unparsed';
 }
 
 /** Classify upload bytes. Filename is used only after magic-byte checks (FM-027). */
 export function classifyUpload(filename: string, bytes: Buffer): UploadKind {
   const binary = classifyBinary(bytes);
   if (binary !== null) return binary;
-  const lower = filename.toLowerCase();
-  if (lower.endsWith('.xlsx')) return 'xlsx';
-  if (lower.endsWith('.ofx') || lower.endsWith('.qfx') || lower.endsWith('.qbo')) return 'ofx';
-  if (lower.endsWith('.md') || lower.endsWith('.txt')) return 'text';
-  if (lower.endsWith('.csv') || looksLikeTextCsv(bytes)) return classifyCsv(bytes);
-  if (looksLikePlainText(bytes)) return 'text';
-  return 'unparsed';
+  return classifyNamedText(filename.toLowerCase(), bytes);
 }
 
 function looksLikeTextCsv(bytes: Buffer): boolean {

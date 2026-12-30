@@ -157,7 +157,7 @@ function renderSetupWizardHtml(): string {
   });
 }
 
-function renderScreenForRoute(
+function renderCoreScreen(
   session: UiWorkspaceSession,
   route: UiRouteId,
   books: Books,
@@ -170,8 +170,6 @@ function renderScreenForRoute(
       return renderReconcileScreen(session, books);
     case 'period-close':
       return renderPeriodCloseScreen(session, books, periodThrough);
-    case 'close':
-      return renderCloseWorkpapersScreen(session, books);
     case 'arap':
       return renderArapScreen(session);
     case 'reports':
@@ -183,6 +181,16 @@ function renderScreenForRoute(
     default:
       return renderHomeScreen(session, books);
   }
+}
+
+function renderScreenForRoute(
+  session: UiWorkspaceSession,
+  route: UiRouteId,
+  books: Books,
+  periodThrough?: string,
+): string {
+  if (route === 'close') return renderCloseWorkpapersScreen(session, books);
+  return renderCoreScreen(session, route, books, periodThrough);
 }
 
 const SYSTEM_ROUTE_RENDERERS: ReadonlyMap<UiRouteId, (session: UiWorkspaceSession) => string> = new Map([

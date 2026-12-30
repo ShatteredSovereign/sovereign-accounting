@@ -12,7 +12,6 @@ import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.
 import { handleBuyerApiRoute } from './api-buyer.ts';
 import { handleAssistantChatRoute, handleGuideApiRoute } from './api-guide.ts';
 import { handleCloseReviewApiRoute } from './api-period-close.ts';
-import { handleCloseApiRoute } from './api-close.ts';
 import { importUploadedFile } from './api-import.ts';
 import type { UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
@@ -46,6 +45,32 @@ function firstHumanActor(books: Books): string {
   return 'owner';
 }
 
+function importBytes(data: Record<string, unknown>): Buffer {
+  const contentBase64 = strField(data, 'contentBase64');
+  return contentBase64 !== '' ? Buffer.from(contentBase64, 'base64') : Buffer.from(strField(data, 'content'), 'utf8');
+}
+
+function sendImportResult(ctx: ScreenRouteCtx, filename: string, bytes: number, ingested: ReturnType<typeof importUploadedFile>): void {
+  ctx.session.lastImportBatchId = `batch-${String(Date.now())}`;
+  ctx.session.lastImportProposalIds = [...ingested.proposedIds];
+  ctx.session.lastImportNotice = ingested.warning;
+  ctx.debugLogger?.record('file_import', { filename, format: ingested.format, bytes, proposed: ingested.proposedIds.length });
+  if (ingested.trialBalance !== undefined) {
+    sendJson(ctx.res, HTTP_CREATED, { ok: true, format: 'trial-balance', bytes, proposedCount: ingested.trialBalance.importedCount, accountsCreated: ingested.trialBalance.accountsCreated });
+    return;
+  }
+  sendJson(ctx.res, HTTP_CREATED, {
+    ok: ingested.intake.status !== 'error',
+    format: ingested.format,
+    bytes,
+    proposedCount: ingested.proposedIds.length,
+    proposedIds: ingested.proposedIds,
+    skippedDuplicateCount: ingested.skippedDuplicateCount,
+    warning: ingested.warning,
+    intake: ingested.intake,
+  });
+}
+
 async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
   const booksPath = ctx.session.activeBooksPath;
   if (booksPath === null) { sendJson(ctx.res, HTTP_BAD_REQUEST, { error: 'No active books initialized' }); return; }
@@ -53,19 +78,15 @@ async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
   if (!parsed.ok) { sendJson(ctx.res, parsed.status, { error: parsed.error }); return; }
   ctx.session.lastImportNotice = null;
   const filename = strField(parsed.data, 'filename', 'statement.csv');
-  const contentBase64 = strField(parsed.data, 'contentBase64');
-  const rawBytes = contentBase64 !== '' ? Buffer.from(contentBase64, 'base64') : Buffer.from(strField(parsed.data, 'content'), 'utf8');
+  const rawBytes = importBytes(parsed.data);
   const books = Books.open(booksPath);
   try {
     let ingested;
     try {
       ingested = importUploadedFile(books, {
-        rootDir: ctx.session.rootDir,
-        filename,
-        rawBytes,
+        rootDir: ctx.session.rootDir, filename, rawBytes,
         bankAccount: strField(parsed.data, 'bankAccount', '1000'),
-        kind: strField(parsed.data, 'kind', 'auto'),
-        booksPath,
+        kind: strField(parsed.data, 'kind', 'auto'), booksPath,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -74,24 +95,7 @@ async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
         intake: { filename, kind: 'error', sourceNo: null, status: 'error' as const, proposedCount: 0, message },
       };
     }
-    ctx.session.lastImportBatchId = `batch-${String(Date.now())}`;
-    ctx.session.lastImportProposalIds = [...ingested.proposedIds];
-    ctx.session.lastImportNotice = ingested.warning;
-    ctx.debugLogger?.record('file_import', { filename, format: ingested.format, bytes: rawBytes.length, proposed: ingested.proposedIds.length });
-    if (ingested.trialBalance !== undefined) {
-      sendJson(ctx.res, HTTP_CREATED, { ok: true, format: 'trial-balance', bytes: rawBytes.length, proposedCount: ingested.trialBalance.importedCount, accountsCreated: ingested.trialBalance.accountsCreated });
-      return;
-    }
-    sendJson(ctx.res, HTTP_CREATED, {
-      ok: ingested.intake.status !== 'error',
-      format: ingested.format,
-      bytes: rawBytes.length,
-      proposedCount: ingested.proposedIds.length,
-      proposedIds: ingested.proposedIds,
-      skippedDuplicateCount: ingested.skippedDuplicateCount,
-      warning: ingested.warning,
-      intake: ingested.intake,
-    });
+    sendImportResult(ctx, filename, rawBytes.length, ingested);
   } finally {
     books.close();
   }
@@ -252,7 +256,6 @@ export async function handleScreenApiRoute(
   if (await handleGuideApiRoute(session, req, res, route.pathname)) return true;
   if (await handleAssistantChatRoute(session, req, res, route.pathname)) return true;
   if (await handleCloseReviewApiRoute(session, req, res, route)) return true;
-  if (await handleCloseApiRoute(session, req, res, route.pathname, route.searchParams)) return true;
   const method = (req.method ?? 'GET').toUpperCase();
   const handler = SCREEN_ROUTES.get(`${method} ${route.pathname}`);
   if (handler === undefined) return false;

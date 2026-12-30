@@ -42,24 +42,28 @@ interface ColumnMap {
   readonly net: number;
 }
 
-function headerIndex(names: readonly string[], pred: (n: string) => boolean): number {
-  return names.findIndex(pred);
-}
-
 function requireCol(idx: number, label: string): number {
   if (idx < 0) fail('INVALID_INPUT', `payout CSV is missing a ${label} column`);
   return idx;
 }
 
+function isPayoutId(n: string): boolean {
+  return n === 'payout id' || n === 'id' || n.endsWith(' payout id');
+}
+
+function isNetCol(n: string): boolean {
+  return n.startsWith('net ') || n.includes('net bank') || n.includes('net deposit') || n.includes('net payout') || n === 'net';
+}
+
 function mapColumns(names: readonly string[]): ColumnMap {
-  const id = headerIndex(names, (n) => n === 'payout id' || n === 'id' || n.endsWith(' payout id'));
-  const date = headerIndex(names, (n) => n.includes('date'));
-  const gross = headerIndex(names, (n) => n.includes('gross'));
-  const refund = headerIndex(names, (n) => n.includes('refund') || n.includes('cancellation'));
-  const fee = headerIndex(names, (n) => n.includes('fee'));
-  const tax = headerIndex(names, (n) => n.includes('tax') && !n.includes('fee'));
-  const chargeback = headerIndex(names, (n) => n.includes('chargeback'));
-  const net = headerIndex(names, (n) => n.startsWith('net ') || n.includes('net bank') || n.includes('net deposit') || n.includes('net payout') || n === 'net');
+  const id = names.findIndex(isPayoutId);
+  const date = names.findIndex((n) => n.includes('date'));
+  const gross = names.findIndex((n) => n.includes('gross'));
+  const refund = names.findIndex((n) => n.includes('refund') || n.includes('cancellation'));
+  const fee = names.findIndex((n) => n.includes('fee'));
+  const tax = names.findIndex((n) => n.includes('tax') && !n.includes('fee'));
+  const chargeback = names.findIndex((n) => n.includes('chargeback'));
+  const net = names.findIndex(isNetCol);
   return {
     id: requireCol(id, 'payout id'),
     date: requireCol(date, 'date'),
@@ -90,13 +94,13 @@ function signedNet(raw: string): bigint {
   return parsed;
 }
 
-function taxInNet(gross: bigint, refund: bigint, fee: bigint, tax: bigint, chargeback: bigint, net: bigint): boolean {
-  const withoutTax = gross - refund - fee - chargeback;
-  const withTax = withoutTax + tax;
-  if (tax === 0n) return false;
-  if (withTax === net) return true;
-  if (withoutTax === net) return false;
-  fail('UNBALANCED', `payout does not tie: gross-refunds-fees=${withoutTax.toString()} or plus tax=${withTax.toString()}, net=${net.toString()}`);
+function taxInNet(parts: { gross: bigint; refund: bigint; fee: bigint; tax: bigint; chargeback: bigint; net: bigint }): boolean {
+  const withoutTax = parts.gross - parts.refund - parts.fee - parts.chargeback;
+  const withTax = withoutTax + parts.tax;
+  if (parts.tax === 0n) return false;
+  if (withTax === parts.net) return true;
+  if (withoutTax === parts.net) return false;
+  fail('UNBALANCED', `payout does not tie: gross-refunds-fees=${withoutTax.toString()} or plus tax=${withTax.toString()}, net=${parts.net.toString()}`);
 }
 
 function parseRow(rec: CsvRecord, cols: ColumnMap): PayoutRow {
@@ -114,7 +118,7 @@ function parseRow(rec: CsvRecord, cols: ColumnMap): PayoutRow {
   const tax = centsOrZero(cell(rec, cols.tax), 'tax');
   const chargeback = centsOrZero(cell(rec, cols.chargeback), 'chargebacks');
   const net = signedNet(cell(rec, cols.net));
-  const inNet = taxInNet(gross, refund, fee, tax, chargeback, net);
+  const inNet = taxInNet({ gross, refund, fee, tax, chargeback, net });
   const id = cell(rec, cols.id) || `line-${String(rec.line)}`;
   return {
     line: rec.line,
@@ -147,24 +151,33 @@ export function looksLikePayoutCsv(bytes: Buffer): boolean {
   }
 }
 
+function payoutTaxNote(rows: readonly PayoutRow[]): string {
+  if (rows.some((r) => r.taxCollectedCents > 0n && r.taxInNetDeposit)) {
+    return 'tax collected is included in the net deposit and posts to a liability';
+  }
+  if (rows.some((r) => r.taxCollectedCents > 0n)) {
+    return 'tax collected was remitted by the platform and is not part of the net deposit';
+  }
+  return 'no tax column was present';
+}
+
+function payoutRows(records: readonly CsvRecord[], cols: ColumnMap): PayoutRow[] {
+  const rows: PayoutRow[] = [];
+  for (const rec of records) {
+    if (rec.fields.every((f) => f.trim() === '')) continue;
+    if (rows.length >= MAX_PAYOUT_ROWS) fail('INVALID_INPUT', 'payout CSV has too many rows');
+    rows.push(parseRow(rec, cols));
+  }
+  if (rows.length === 0) fail('INVALID_INPUT', 'payout CSV has no data rows');
+  return rows;
+}
+
 /** Parse a payout CSV. One bad amount or a broken gross-to-net identity refuses the file. */
 export function parsePayoutCsv(bytes: Buffer): PayoutStatement {
   const records = readCsv(decodeText(bytes).text);
   if (records.length < 2) fail('INVALID_INPUT', 'payout CSV must include a header and at least one row');
   const header = records[0];
   if (header === undefined) fail('INVALID_INPUT', 'payout CSV has no header');
-  const cols = mapColumns(header.fields.map(normalizeCsvHeader));
-  const rows: PayoutRow[] = [];
-  for (const rec of records.slice(1)) {
-    if (rec.fields.every((f) => f.trim() === '')) continue;
-    if (rows.length >= MAX_PAYOUT_ROWS) fail('INVALID_INPUT', 'payout CSV has too many rows');
-    rows.push(parseRow(rec, cols));
-  }
-  if (rows.length === 0) fail('INVALID_INPUT', 'payout CSV has no data rows');
-  const taxNote = rows.some((r) => r.taxCollectedCents > 0n && r.taxInNetDeposit)
-    ? 'tax collected is included in the net deposit and posts to a liability'
-    : rows.some((r) => r.taxCollectedCents > 0n)
-      ? 'tax collected was remitted by the platform and is not part of the net deposit'
-      : 'no tax column was present';
-  return { rows, assumptions: ['payout CSV mapped by header names (gross, refunds, fees, net)', taxNote] };
+  const rows = payoutRows(records.slice(1), mapColumns(header.fields.map(normalizeCsvHeader)));
+  return { rows, assumptions: ['payout CSV mapped by header names (gross, refunds, fees, net)', payoutTaxNote(rows)] };
 }

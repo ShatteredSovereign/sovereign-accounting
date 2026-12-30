@@ -15,7 +15,7 @@ import {
   computeLoanAmortization,
   type DepreciationMethod,
 } from '../schedules/index.ts';
-import { parseDollarInput, parseDollarOrZero } from './money-input.ts';
+import { parseDollarInput, parseDollarOrZero } from './register.ts';
 import {
   loadCloseRegister,
   saveCloseRegister,

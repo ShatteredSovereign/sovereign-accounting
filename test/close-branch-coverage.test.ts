@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { Books } from '../src/core/index.ts';
-import { parseDollarInput, parseDollarOrZero } from '../src/close/money-input.ts';
+import { parseDollarInput, parseDollarOrZero } from '../src/close/register.ts';
 import { loadCloseRegister } from '../src/close/register.ts';
 import {
   importVendorRoster,

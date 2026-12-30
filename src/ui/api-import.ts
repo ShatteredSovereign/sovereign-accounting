@@ -148,24 +148,30 @@ function storedResult(kind: UploadKind, filename: string, sourceNo: string, mess
   };
 }
 
-function ingestClassified(books: Books, rawBytes: Buffer, kind: UploadKind, opts: ExtensionIngestOpts): UiImportResult {
-  if (kind === 'ofx') return fromPropose('ofx', opts.filename, opts.sourceNo, proposeBankImportRows(books, ofxRows(rawBytes), { ...opts, profile: 'ofx' }));
-  if (kind === 'card-pdf' || kind === 'pdf') return ingestPdfBytes(books, rawBytes, opts);
-  if (kind === 'payout-csv') {
-    const ids = proposePayoutCsv(books, rawBytes);
-    return {
-      format: 'payout-csv', proposedIds: ids, skippedDuplicateCount: 0, warning: null,
-      intake: item({ filename: opts.filename, kind, sourceNo: opts.sourceNo, status: 'proposed', proposedCount: ids.length, message: 'Payout gross-up entries proposed' }),
-    };
-  }
+function ingestPayout(books: Books, rawBytes: Buffer, opts: ExtensionIngestOpts): UiImportResult {
+  const ids = proposePayoutCsv(books, rawBytes);
+  return {
+    format: 'payout-csv', proposedIds: ids, skippedDuplicateCount: 0, warning: null,
+    intake: item({ filename: opts.filename, kind: 'payout-csv', sourceNo: opts.sourceNo, status: 'proposed', proposedCount: ids.length, message: 'Payout gross-up entries proposed' }),
+  };
+}
+
+function ingestStoredKind(kind: UploadKind, rawBytes: Buffer, opts: ExtensionIngestOpts): UiImportResult | null {
   if (kind === 'vendor-roster') {
     importVendorRoster(opts.booksPath, rawBytes);
     return storedResult(kind, opts.filename, opts.sourceNo, 'Vendor roster stored on the 1099 workpaper');
   }
-  if (kind === 'bank-csv' || kind === 'realization-csv') return ingestBankCsv(books, rawBytes, opts);
   if (kind === 'image') return storedResult(kind, opts.filename, opts.sourceNo, 'Image stored. Open it in Source Preview and enter amounts on Close Workpapers.');
   if (kind === 'text') return storedResult(kind, opts.filename, opts.sourceNo, 'Text stored. Open it in Source Preview.');
-  return storedResult('unparsed', opts.filename, opts.sourceNo, 'File stored. This type could not be parsed; it was not dropped.');
+  return null;
+}
+
+function ingestClassified(books: Books, rawBytes: Buffer, kind: UploadKind, opts: ExtensionIngestOpts): UiImportResult {
+  if (kind === 'ofx') return fromPropose('ofx', opts.filename, opts.sourceNo, proposeBankImportRows(books, ofxRows(rawBytes), { ...opts, profile: 'ofx' }));
+  if (kind === 'card-pdf' || kind === 'pdf') return ingestPdfBytes(books, rawBytes, opts);
+  if (kind === 'payout-csv') return ingestPayout(books, rawBytes, opts);
+  if (kind === 'bank-csv' || kind === 'realization-csv') return ingestBankCsv(books, rawBytes, opts);
+  return ingestStoredKind(kind, rawBytes, opts) ?? storedResult('unparsed', opts.filename, opts.sourceNo, 'File stored. This type could not be parsed; it was not dropped.');
 }
 
 /** Stages uploaded bytes under the workspace root with a sanitized filename. */
@@ -184,82 +190,89 @@ function storeOrDuplicate(books: Books, filePath: string, actor: string): { sour
   return { sourceNo: books.addSource({ path: filePath, provenance: 'client' }, actor).displayNo, duplicate: false };
 }
 
-/** Imports one uploaded statement or document into the active books. Failures stay visible. */
-export function importUploadedFile(
-  books: Books,
-  input: {
-    readonly rootDir: string;
-    readonly filename: string;
-    readonly rawBytes: Buffer;
-    readonly bankAccount: string;
-    readonly kind: string;
-    readonly booksPath: string;
-  },
-): UiImportResult {
-  const actor = firstHumanActor(books);
-  const csvText = input.rawBytes.toString('utf8');
-  if (shouldImportTrialBalance(input.kind, input.filename, csvText) || classifyUpload(input.filename, input.rawBytes) === 'trial-balance') {
-    const imported = importTrialBalanceCsv(books, csvText, actor, input.booksPath);
-    const intake = item({
-      filename: input.filename, kind: 'trial-balance', sourceNo: null, status: 'proposed',
-      proposedCount: imported.importedCount, message: `Opening trial balance imported (${String(imported.importedCount)} accounts)`,
-    });
-    appendIntakeItems(input.booksPath, [intake]);
-    return { format: 'trial-balance', proposedIds: [], skippedDuplicateCount: 0, warning: null, trialBalance: imported, intake };
+interface UploadInput {
+  readonly rootDir: string;
+  readonly filename: string;
+  readonly rawBytes: Buffer;
+  readonly bankAccount: string;
+  readonly kind: string;
+  readonly booksPath: string;
+}
+
+function recordIntake(booksPath: string, intake: CloseIntakeItem): CloseIntakeItem {
+  appendIntakeItems(booksPath, [intake]);
+  return intake;
+}
+
+function parseErrorResult(booksPath: string, filename: string, sourceNo: string, err: unknown): UiImportResult {
+  const message = err instanceof Error ? err.message : String(err);
+  const intake = recordIntake(booksPath, item({
+    filename, kind: 'error', sourceNo, status: 'error', proposedCount: 0,
+    message: `Stored as ${sourceNo}, but could not parse: ${message}`,
+  }));
+  return { format: 'error', proposedIds: [], skippedDuplicateCount: 0, warning: intake.message, intake };
+}
+
+function importTrialBalanceUpload(books: Books, input: UploadInput, actor: string): UiImportResult {
+  const imported = importTrialBalanceCsv(books, input.rawBytes.toString('utf8'), actor, input.booksPath);
+  const intake = recordIntake(input.booksPath, item({
+    filename: input.filename, kind: 'trial-balance', sourceNo: null, status: 'proposed',
+    proposedCount: imported.importedCount, message: `Opening trial balance imported (${String(imported.importedCount)} accounts)`,
+  }));
+  return { format: 'trial-balance', proposedIds: [], skippedDuplicateCount: 0, warning: null, trialBalance: imported, intake };
+}
+
+function xlsxStatus(duplicate: boolean, proposed: number): CloseIntakeItem['status'] {
+  if (duplicate) return 'duplicate';
+  return proposed > 0 ? 'proposed' : 'stored';
+}
+
+function importXlsxUpload(books: Books, input: UploadInput, actor: string, filePath: string): UiImportResult {
+  try {
+    const imported = importXlsxEdits(books, input.rawBytes, actor);
+    const storedXlsx = storeOrDuplicate(books, filePath, actor);
+    const ids = imported.createdProposals.map((p) => p.id);
+    const message = storedXlsx.duplicate ? `Already stored as ${storedXlsx.sourceNo}` : 'Spreadsheet imported';
+    const intake = recordIntake(input.booksPath, item({
+      filename: input.filename, kind: 'xlsx', sourceNo: storedXlsx.sourceNo,
+      status: xlsxStatus(storedXlsx.duplicate, ids.length), proposedCount: ids.length, message,
+    }));
+    return { format: 'xlsx', proposedIds: ids, skippedDuplicateCount: storedXlsx.duplicate ? 1 : 0, warning: storedXlsx.duplicate ? intake.message : null, intake };
+  } catch (err) {
+    return parseErrorResult(input.booksPath, input.filename, storeOrDuplicate(books, filePath, actor).sourceNo, err);
   }
-  const { filePath } = stageUploadedBytes(input.rootDir, input.filename, input.rawBytes);
-  if (classifyUpload(input.filename, input.rawBytes) === 'xlsx') {
-    try {
-      const imported = importXlsxEdits(books, input.rawBytes, actor);
-      const storedXlsx = storeOrDuplicate(books, filePath, actor);
-      const ids = imported.createdProposals.map((p) => p.id);
-      const intake = item({
-        filename: input.filename, kind: 'xlsx', sourceNo: storedXlsx.sourceNo,
-        status: storedXlsx.duplicate ? 'duplicate' : ids.length > 0 ? 'proposed' : 'stored',
-        proposedCount: ids.length, message: storedXlsx.duplicate ? `Already stored as ${storedXlsx.sourceNo}` : 'Spreadsheet imported',
-      });
-      appendIntakeItems(input.booksPath, [intake]);
-      return { format: 'xlsx', proposedIds: ids, skippedDuplicateCount: storedXlsx.duplicate ? 1 : 0, warning: storedXlsx.duplicate ? intake.message : null, intake };
-    } catch (err) {
-      const storedXlsx = storeOrDuplicate(books, filePath, actor);
-      const message = err instanceof Error ? err.message : String(err);
-      const intake = item({
-        filename: input.filename, kind: 'error', sourceNo: storedXlsx.sourceNo, status: 'error', proposedCount: 0,
-        message: `Stored as ${storedXlsx.sourceNo}, but could not parse: ${message}`,
-      });
-      appendIntakeItems(input.booksPath, [intake]);
-      return { format: 'error', proposedIds: [], skippedDuplicateCount: 0, warning: intake.message, intake };
-    }
-  }
+}
+
+function importStoredUpload(books: Books, input: UploadInput, actor: string, filePath: string): UiImportResult {
   const stored = storeOrDuplicate(books, filePath, actor);
   if (stored.duplicate) {
-    const intake = item({
+    const intake = recordIntake(input.booksPath, item({
       filename: input.filename, kind: 'duplicate', sourceNo: stored.sourceNo, status: 'duplicate', proposedCount: 0,
       message: `Already stored as ${stored.sourceNo}`,
-    });
-    appendIntakeItems(input.booksPath, [intake]);
+    }));
     return { format: 'duplicate', proposedIds: [], skippedDuplicateCount: 1, warning: intake.message, intake };
   }
   try {
     const kind = classifyUpload(input.filename, input.rawBytes);
     const result = ingestClassified(books, input.rawBytes, kind, {
-      lowerName: input.filename.toLowerCase(),
-      filePath,
-      bankAccount: input.bankAccount,
-      sourceNo: stored.sourceNo,
-      actor,
-      filename: input.filename,
-      booksPath: input.booksPath,
+      lowerName: input.filename.toLowerCase(), filePath, bankAccount: input.bankAccount,
+      sourceNo: stored.sourceNo, actor, filename: input.filename, booksPath: input.booksPath,
     });
     appendIntakeItems(input.booksPath, [result.intake]);
     return result;
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const intake = item({
-      filename: input.filename, kind: 'error', sourceNo: stored.sourceNo, status: 'error', proposedCount: 0,
-      message: `Stored as ${stored.sourceNo}, but could not parse: ${message}`,
-    });
-    appendIntakeItems(input.booksPath, [intake]);
-    return { format: 'error', proposedIds: [], skippedDuplicateCount: 0, warning: intake.message, intake };
+    return parseErrorResult(input.booksPath, input.filename, stored.sourceNo, err);
   }
+}
+
+/** Imports one uploaded statement or document into the active books. Failures stay visible. */
+export function importUploadedFile(books: Books, input: UploadInput): UiImportResult {
+  const actor = firstHumanActor(books);
+  const csvText = input.rawBytes.toString('utf8');
+  if (shouldImportTrialBalance(input.kind, input.filename, csvText) || classifyUpload(input.filename, input.rawBytes) === 'trial-balance') {
+    return importTrialBalanceUpload(books, input, actor);
+  }
+  const { filePath } = stageUploadedBytes(input.rootDir, input.filename, input.rawBytes);
+  if (classifyUpload(input.filename, input.rawBytes) === 'xlsx') return importXlsxUpload(books, input, actor, filePath);
+  return importStoredUpload(books, input, actor, filePath);
 }

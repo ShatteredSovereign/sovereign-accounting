@@ -216,10 +216,17 @@ function stripDashPrefix(line: string): string {
   return i === 0 ? line : line.slice(i).trim();
 }
 
+function looksLikeDateId(token: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/u.test(token) || /^\d{1,2}-\d{1,2}(?:-\d{2,4})?$/u.test(token);
+}
+
+function chaseInkId(upper: string): boolean {
+  return upper.length >= 6 && upper.startsWith('CI') && upper[2] !== undefined && upper[2] >= '0' && upper[2] <= '9';
+}
+
 function issuerPrefixOk(token: string): boolean {
   const upper = token.toUpperCase();
-  if (upper.startsWith('VIS-') || upper.startsWith('CIPAY-')) return true;
-  if (upper.length >= 6 && upper.startsWith('CI') && upper[2] !== undefined && upper[2] >= '0' && upper[2] <= '9') return true;
+  if (upper.startsWith('VIS-') || upper.startsWith('CIPAY-') || chaseInkId(upper)) return true;
   return token.length >= 4 && /[0-9]/.test(token) && /[-_]/.test(token);
 }
 
@@ -231,7 +238,7 @@ export function readIssuerTxnId(line: string): { readonly id: string; readonly r
   while (i < trimmed.length && isTxnIdChar(trimmed[i] ?? '')) i += 1;
   if (i < 4) return null;
   const token = trimmed.slice(0, i);
-  if (/^\d{4}-\d{2}-\d{2}$/u.test(token) || /^\d{1,2}-\d{1,2}(?:-\d{2,4})?$/u.test(token)) return null;
+  if (looksLikeDateId(token)) return null;
   if ((!token.includes('-') && !token.includes('_')) || !issuerPrefixOk(token)) return null;
   const rest = trimmed.slice(i).trim();
   if (rest !== '' && readDateToken(rest, 0) === null) return null;
