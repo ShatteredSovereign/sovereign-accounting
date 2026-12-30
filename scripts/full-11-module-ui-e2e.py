@@ -64,39 +64,47 @@ def record(name: str, ok: bool, detail: str = ""):
         summary["errors"].append(f"{name}: {detail}")
 
 
-def bring_app_front(win):
-    """Keep the Sovereign Suite window in front. In run 52654042784 the GitHub runner's
-    'C:\\ProgramData\\GitHub\\Host' console came to the foreground mid-run and covered the app,
-    so later screenshots/videos showed the console and pixel comparisons were meaningless."""
+def _dismiss_system_dialogs():
+    """Close stray Windows dialogs (e.g. the runner's 'System Properties' paging-file notice)."""
     try:
-        import ctypes
-        hwnd = win.NativeWindowHandle
-        user32 = ctypes.windll.user32
-        if user32.GetForegroundWindow() != hwnd:
-            # Minimize runner host consoles (e.g. 'C:\\ProgramData\\GitHub\\Host') that steal the foreground.
-            try:
-                for w in auto.GetRootControl().GetChildren():
-                    nm = (w.Name or "")
-                    if "GitHub" in nm and "Host" in nm or nm in ("Windows PowerShell", "Command Prompt"):
-                        user32.ShowWindow(w.NativeWindowHandle, 6)  # SW_MINIMIZE
-            except Exception:
-                pass
-            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-            user32.SetForegroundWindow(hwnd)
-            try:
-                win.SetFocus()
-            except Exception:
-                pass
-            time.sleep(0.3)
-            if user32.GetForegroundWindow() != hwnd:
-                # Topmost toggle forces z-order without leaving the window always-on-top.
-                HWND_TOPMOST, HWND_NOTOPMOST, FLAGS = -1, -2, 0x0001 | 0x0002 | 0x0040
-                user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, FLAGS)
-                user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, FLAGS)
-                user32.SetForegroundWindow(hwnd)
-                time.sleep(0.3)
+        for w in auto.GetRootControl().GetChildren():
+            if (w.Name or "") == "System Properties":
+                try:
+                    w.GetWindowPattern().Close()
+                except Exception:
+                    pass
     except Exception:
         pass
+
+
+def bring_app_front(win):
+    """Keep the Sovereign Suite window in front without touching other processes.
+    Run 52660854968 minimized the runner's Host console and the app window vanished right after
+    (COM 'event unable to invoke any of the subscribers'); never minimize or close foreign windows.
+    Only raise the app in z-order; if it is gone, do nothing."""
+    try:
+        import ctypes
+        _dismiss_system_dialogs()
+        hwnd = win.NativeWindowHandle
+        user32 = ctypes.windll.user32
+        if not hwnd or not user32.IsWindow(hwnd):
+            return
+        if user32.GetForegroundWindow() != hwnd:
+            HWND_TOPMOST, HWND_NOTOPMOST, FLAGS = -1, -2, 0x0001 | 0x0002 | 0x0010
+            user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, FLAGS)
+            user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, FLAGS)
+            user32.SetForegroundWindow(hwnd)
+            time.sleep(0.2)
+    except Exception:
+        pass
+
+
+def dump_windows(tag: str):
+    try:
+        names = [f"{w.ControlTypeName}:{w.Name}" for w in auto.GetRootControl().GetChildren()]
+        print(f"[WINDOWS {tag}] " + " | ".join(names), flush=True)
+    except Exception as e:
+        print(f"[WINDOWS {tag}] error {e}", flush=True)
 
 
 def shot(name: str) -> Path:
@@ -793,6 +801,7 @@ def wf_tax_prep(win):
             except Exception:
                 pass
         print("[TAXPREP UIA] " + " | ".join(names[:120]), flush=True)
+        dump_windows("taxprep-drilldown-failed")
         allt = collect_visible_text(win, 60000, max_depth=40)
         hits = [k for k in ("Source document", "Glass-Box Workpaper", "Save Override", "Add Row", "W-2", "Double-click a government-form box") if k in allt]
         print("[TAXPREP PROOF SCAN] hits=" + repr(hits) + " tail=" + allt[-1200:], flush=True)
