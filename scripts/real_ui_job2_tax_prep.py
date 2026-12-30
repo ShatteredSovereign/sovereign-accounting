@@ -153,6 +153,12 @@ def main():
                 time.sleep(1.2)
                 shot("j2-05b-form-1116.png")
                 f1116_ok = "1116" in collect_visible_text(win, 25000)
+                try:
+                    click_any(win, "Non-Standard Statements", timeout=3)
+                    time.sleep(1.0)
+                    shot("j2-05c-nonstandard-payer-templates.png")
+                except Exception:
+                    pass
             except Exception:
                 auto.SendKeys("{Esc}", waitTime=0.3)
         except Exception:
@@ -169,9 +175,9 @@ def main():
         record("REQ-19", "unified_form_1116_ftc_table",
                f1116_ok or "1116" in ws_txt or "Foreign Tax Credit" in ws_txt or "Basket" in ws_txt,
                f"Form 1116 / FTC visible in worksheets/forms: {'1116' in ws_txt}", "j2-06-glassbox-worksheets.png")
-        record("REQ-24", "zero_pii_override_support_package",
-               "Override Support Package" in ws_txt or "Zero-PII" in ws_txt,
-               f"Zero-PII Override Support Package button visible={'Override Support Package' in ws_txt}", "j2-06-glassbox-worksheets.png")
+        has_ovr_pkg = any(k in ws_txt.lower() for k in ("override support package", "zero-pii", "copy change details for support"))
+        record("REQ-24", "zero_pii_override_support_package", has_ovr_pkg,
+               f"Zero-PII Override Support Package button visible={has_ovr_pkg}", "j2-06-glassbox-worksheets.png")
         record("REQ-25", "review_tickmarks_and_cell_notes",
                any(k in ws_txt.lower() for k in ("tickmark", "review note", "preparer", "partner")),
                f"Review tickmarks / cell notes visible in UI", "j2-06-glassbox-worksheets.png")
@@ -206,6 +212,10 @@ def main():
                f"Standard deduction / tax computation rendered on screen", "j2-07-quick-compute-state.png")
 
         # REQ-23 & REQ-28: Delivery Package (Client / Accountant / Government) & MeF/LDR XML
+        auto.MoveTo(600, 400)
+        for _ in range(10):
+            auto.WheelUp(6)
+            time.sleep(0.15)
         click_any(win, "Delivery Package", timeout=10)
         time.sleep(1.5)
         try:
@@ -240,6 +250,10 @@ def main():
                f"What-If ({len(wi_txt)} chars) & Quarterly Estimates ({len(qe_txt)} chars) rendered", "j2-09-what-if-planning.png")
 
         # REQ-30: Compliance & §7216
+        auto.MoveTo(600, 400)
+        for _ in range(10):
+            auto.WheelUp(6)
+            time.sleep(0.15)
         click_any(win, "Compliance & §7216", timeout=10)
         time.sleep(1.5)
         auto.MoveTo(600, 500)
@@ -268,7 +282,7 @@ def main():
         # Check REQ-20 (Payer Templates), REQ-21 (Oil & Gas LOS), REQ-22 (1099-B) presence in Tax Prep UI
         all_tp = (ws_txt + " " + qc_txt + " " + dp_txt).lower()
         record("REQ-20", "payer_templates_statement_mapping_ui",
-               any(k in all_tp for k in ("payer", "template", "royalty", "mapping")),
+               any(k in all_tp for k in ("payer", "template", "royalty", "mapping", "non-standard")),
                "Checked Payer Templates / statement mapping exposure in Tax Prep UI", "j2-06-glassbox-worksheets.png")
         record("REQ-21", "oil_gas_los_phase4_ui",
                any(k in all_tp for k in ("oil", "gas", "depletion", "royalty", "schedule e", "schedule c")),

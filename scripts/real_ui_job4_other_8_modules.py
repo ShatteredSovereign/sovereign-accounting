@@ -199,9 +199,12 @@ def main():
             click_any(win, "Search", timeout=8)
             tr_ok, tr_txt = wait_text(win, ["168(k)", "bonus"], timeout=10)
             shot("j4-11-tax-research-168k.png")
-            set_edit(search_box, "Cohan", use_keys=True)
-            click_any(win, "Search", timeout=8)
-            cohan_ok, cohan_txt = wait_text(win, ["Cohan", "39 F.2d"], timeout=10)
+            fields2 = edits_with(win)
+            search_box2 = next((c for c in fields2 if any(k in (c.Name or "").lower() for k in ("search", "citation", "irc", "query"))), fields2[-1] if fields2 else None)
+            if search_box2:
+                set_edit(search_box2, "Cohan", use_keys=True)
+                click_any(win, "Search", timeout=8)
+                cohan_ok, cohan_txt = wait_text(win, ["Cohan", "39 F.2d"], timeout=10)
             shot("j4-12-tax-research-cohan.png")
         else:
             tr_txt = cohan_txt = ""

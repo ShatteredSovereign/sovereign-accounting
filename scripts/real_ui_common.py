@@ -659,13 +659,18 @@ def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC
         print(f"[TERMS] {e}", flush=True)
     dismiss_overlays(win)
     wait_module_ready(win, ["Create Books", "Reports & Tax Packet"], timeout=25)
-    if "Create Books" in collect_visible_text(win, 10000):
+    if "Welcome to Sovereign Accounting" in collect_visible_text(win, 12000) or "Create Books" in collect_visible_text(win, 12000):
         try:
-            name_edit = find_ctrl(win, control_types=("EditControl",), name_sub="Name your books", timeout=10)
-            set_edit(name_edit, client_name, use_keys=True)
-            owner_edit = find_ctrl(win, control_types=("EditControl",), name_sub="Your name", timeout=8)
-            set_edit(owner_edit, "Catherine L. Dupuis, CPA", use_keys=True)
-            time.sleep(0.4)
+            # The 2 visible EditControls in the setup card are [0]=Client Name, [1]=Reviewer Name
+            vis_edits = [c for c in iter_controls(win, max_depth=32) if c.ControlTypeName == "EditControl" and is_visible_in_desktop(c) and c.BoundingRectangle.left > 220 and c.BoundingRectangle.top > 250]
+            vis_edits.sort(key=lambda c: c.BoundingRectangle.top)
+            if vis_edits:
+                set_edit(vis_edits[0], client_name, use_keys=True)
+                time.sleep(0.4)
+            auto.MoveTo(520, 420)
+            for _ in range(5):
+                auto.WheelDown(4)
+                time.sleep(0.2)
             click_any(win, "Create Books & Open Workspace", timeout=10)
             time.sleep(3.5)
         except Exception as e:

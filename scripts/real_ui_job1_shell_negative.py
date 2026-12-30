@@ -122,10 +122,10 @@ def main():
                     bug_ok = "bug" in t.lower() or "report" in t.lower()
                 else:
                     feat_ok = "feature" in t.lower() or "request" in t.lower()
-                try:
-                    click_drawer_close(win, timeout=4)
-                except Exception:
-                    auto.SendKeys("{Esc}", waitTime=0.3)
+                closed = click_drawer_close(win, timeout=3)
+                if not closed:
+                    auto.Click(770, 650)
+                    time.sleep(0.5)
                 time.sleep(0.5)
             except Exception as e:
                 print(f"[FEEDBACK CHECK] {btn_lbl}: {e}", flush=True)
