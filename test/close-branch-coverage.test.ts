@@ -72,6 +72,10 @@ describe('close and intake branch coverage', () => {
     const sparse = parsePayoutCsv(Buffer.from('payout_id,arrival_date,gross_sales,customer_refunds,processing_fees,net_bank_deposit\n\npo,2025-03-01,10.00,,1.00,9.00\n'));
     assert.equal(sparse.rows[0]?.refundCents, 0n);
     assert.equal(sparse.assumptions.some((a) => a.includes('no tax')), true);
+    assert.throws(() => parsePayoutCsv(Buffer.from('arrival_date,gross_sales,processing_fees,net_bank_deposit\n2025-01-01,1.00,0.00,1.00\n')), /payout id/);
+    assert.throws(() => parseVendorRosterCsv(Buffer.from('vendor_id,legal_name,w9_on_file\n\n\n')), /no data rows/);
+    const idOnly = parseVendorRosterCsv(Buffer.from('vendor_id,w9_on_file\nvendor_a,yes\n'));
+    assert.equal(idOnly[0]?.legalName, 'vendor_a');
   });
 
   it('covers import duplicates, bad CSV rows, realization files, images, and opening refusals', () => {
@@ -112,6 +116,18 @@ describe('close and intake branch coverage', () => {
       assert.equal(ids.length, 1);
       assert.throws(() => saveFixedAsset(path, { assetId: 'x', name: 'x', cost: '1.00', salvage: '0', placedInService: '2025-01-01', method: 'nope', usefulLifeYears: 5, propertyClass: '' }), /unknown depreciation/);
       assert.throws(() => proposeAssetDepreciation(books, path, 'missing', 2025), /no fixed asset/);
+      saveFixedAsset(path, { assetId: 'old', name: 'Old press', cost: '100.00', salvage: '0', placedInService: '2020-01-01', method: 'macrs-5yr', usefulLifeYears: 5, propertyClass: '' });
+      assert.throws(() => proposeAssetDepreciation(books, path, 'old', 2035), /no depreciation/);
+      saveFixedAsset(path, { assetId: 'old', name: 'Old press replaced', cost: '100.00', salvage: '0', placedInService: '2020-01-01', method: 'macrs-5yr', usefulLifeYears: 5, propertyClass: '' });
+      importVendorRoster(path, Buffer.from('vendor_id,legal_name,w9_on_file\nv1,Vendor One Updated,no\n'));
+      proposeOpeningBalances(books, path, {
+        asOf: '2025-01-01',
+        lines: [
+          { account: '1000', name: 'Business Checking', dollars: '0.00', class: 'A' },
+          { account: '1000', name: 'Business Checking', dollars: '40.00', class: 'A' },
+          { account: '3000', name: 'Owner Equity', dollars: '40.00', class: 'E' },
+        ],
+      });
       assert.throws(() => saveVendorPayment(path, 'nobody', '1.00', 'none'), /no vendor/);
     } finally {
       books.close();
@@ -173,6 +189,18 @@ describe('close and intake branch coverage', () => {
       assert.equal(await post('/api/close/takeover', '{'), 400);
       assert.equal(await post('/api/close/asset', '{'), 400);
       assert.equal(await post('/api/close/loan', '{'), 400);
+      assert.equal(await post('/api/close/depreciate', '{'), 400);
+      assert.equal(await post('/api/close/dispose', '{'), 400);
+      assert.equal(await post('/api/close/vendor', '{'), 400);
+      assert.equal(await post('/api/close/class', '{'), 400);
+      assert.equal(await post('/api/close/opening', JSON.stringify({
+        asOf: '2025-01-01',
+        lines: [
+          { account: '4000', name: 'Sales', class: 'R', dollars: '1.00' },
+          { account: '6000', name: 'Expense', class: 'X', dollars: '2.00' },
+          { account: '1000', name: 'Cash', class: 'Z', dollars: '' },
+        ],
+      })), 400);
     } finally {
       await srv.close();
       rmSync(dir, { recursive: true, force: true });
@@ -196,6 +224,18 @@ describe('close and intake branch coverage', () => {
         req.end();
       });
       assert.equal(status, 400);
+      const preview = await new Promise<number>((resolve, reject) => {
+        const req = httpRequest({
+          hostname: '127.0.0.1', port: srv.port, path: '/api/source?id=S-0001', method: 'GET',
+          headers: { Host: `127.0.0.1:${String(srv.port)}`, Origin: `http://127.0.0.1:${String(srv.port)}` },
+        }, (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode ?? 0));
+        });
+        req.on('error', reject);
+        req.end();
+      });
+      assert.equal(preview, 400);
     } finally {
       await srv.close();
       rmSync(dir, { recursive: true, force: true });
