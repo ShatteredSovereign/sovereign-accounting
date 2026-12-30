@@ -3,6 +3,7 @@
  */
 export { DEFAULT_NEXUS_THRESHOLDS, evaluateForm8275Triggers, evaluateSalesTaxNexus } from './compliance-triggers.ts';
 export { computeAssetDisposal, computeDepreciationSchedule } from './fixed-assets.ts';
+export { midQuarterApplies } from './macrs-tables.ts';
 export { computeAsc842LeaseSchedule, computeInventoryCogs } from './lease-cogs.ts';
 export { buildLoanPaymentJe, computeLoanAmortization } from './loan-amort.ts';
 export { computeMerchantGrossUp, parseMerchantPayoutCsv } from './merchant-grossup.ts';

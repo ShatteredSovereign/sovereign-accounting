@@ -37,7 +37,7 @@ function minimalCardPdf(): Buffer {
 }
 
 describe('UI multi-account import & PDF card statement intake', () => {
-  it('lists asset and liability accounts in import-account-select and imports PDF card statements', async () => {
+  it('lists asset and liability accounts in import-account-select and imports PDF card statements', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sa-ui-plug-'));
     try {
       const booksPath = join(dir, 'books.sqlite');
@@ -53,7 +53,7 @@ describe('UI multi-account import & PDF card statement intake', () => {
       assert.match(html, /value="2100"/);
       assert.ok(html.includes('Chase Ink *5290 (2100)'));
 
-      const imported = await importUploadedFile(books, {
+      const imported = importUploadedFile(books, {
         rootDir: dir,
         filename: 'chase_ink_dec2025.pdf',
         rawBytes: minimalCardPdf(),

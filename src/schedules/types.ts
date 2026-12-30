@@ -176,13 +176,23 @@ export interface LoanAmortResult {
 }
 
 /** Depreciation method supported by the fixed-assets engine. */
-export type DepreciationMethod = 'straight-line' | 'macrs-5yr' | 'macrs-7yr';
+export type DepreciationMethod =
+  | 'straight-line'
+  | 'macrs-5yr'
+  | 'macrs-7yr'
+  | 'macrs-15yr'
+  | 'macrs-5yr-mq'
+  | 'macrs-7yr-mq'
+  | 'macrs-15yr-mq'
+  | 'macrs-27.5yr'
+  | 'macrs-39yr';
 
 /** Fixed-asset depreciation input. */
 export interface FixedAssetInput {
   readonly assetId: string;
   readonly name: string;
   readonly placedInServiceYear: number;
+  readonly placedInServiceMonth?: number;
   readonly costCents: bigint;
   readonly salvageCents?: bigint;
   readonly usefulLifeYears: number;

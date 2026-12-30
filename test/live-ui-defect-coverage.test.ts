@@ -154,7 +154,7 @@ describe('coverage for live UI defect branches', () => {
     const booksPath = join(dir, 'books.sqlite');
     const books = Books.create(booksPath, { name: 'Import Co (SYNTHETIC)' });
     try {
-      const pdf = await importUploadedFile(books, {
+      const pdf = importUploadedFile(books, {
         rootDir: dir,
         filename: 'stmt.pdf',
         rawBytes: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
@@ -175,7 +175,7 @@ describe('coverage for live UI defect branches', () => {
         kind: 'auto',
         booksPath,
       });
-      assert.equal((xlsx as { format: string }).format, 'xlsx');
+      assert.equal(xlsx.format, 'xlsx');
     } finally {
       books.close();
     }

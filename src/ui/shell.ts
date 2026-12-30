@@ -40,6 +40,7 @@ import {
   renderGlobalIntakeTrayDrawer,
   renderOwnerAclDrawer,
   renderPeriodCloseScreen,
+  renderCloseWorkpapersScreen,
   renderPopoutBanner,
   renderTermsModalHtml,
   renderReconcileScreen,
@@ -51,7 +52,7 @@ import { listWorkspaceClients, type UiViewDensity, type UiWorkspaceSession } fro
 
 
 /** Supported UI workspace routes. */
-export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'period-close' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'hub' | 'license' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
+export type UiRouteId = 'home' | 'setup' | 'transactions' | 'reconcile' | 'period-close' | 'close' | 'arap' | 'reports' | 'firm' | 'practice' | 'settings' | 'modules' | 'hub' | 'license' | 'firm-server' | 'ingestion' | 'onboarding' | 'help';
 
 function buildNavItems(
   active: UiRouteId,
@@ -72,6 +73,7 @@ function buildNavItems(
     },
     { id: 'reconcile', label: 'Reconcile', href: '/reconcile', active: active === 'reconcile', group: 'Workspace' },
     { id: 'period-close', label: 'Period Close', href: '/period-close', active: active === 'period-close', group: 'Workspace' },
+    { id: 'close', label: 'Close Workpapers', href: '/close', active: active === 'close', group: 'Workspace' },
   ];
   if (tier !== 'personal' || density === 'cpa') {
     items.push({ id: 'arap', label: 'Invoices & Bills', href: '/arap', active: active === 'arap', group: 'Workspace' });
@@ -168,6 +170,8 @@ function renderScreenForRoute(
       return renderReconcileScreen(session, books);
     case 'period-close':
       return renderPeriodCloseScreen(session, books, periodThrough);
+    case 'close':
+      return renderCloseWorkpapersScreen(session, books);
     case 'arap':
       return renderArapScreen(session);
     case 'reports':

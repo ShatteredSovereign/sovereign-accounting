@@ -64,6 +64,7 @@ const ROUTE_MAP = new Map<string, UiRouteId>([
   ['/transactions', 'transactions'],
   ['/reconcile', 'reconcile'],
   ['/period-close', 'period-close'],
+  ['/close', 'close'],
   ['/arap', 'arap'],
   ['/reports', 'reports'],
   ['/firm', 'firm'],

@@ -56,6 +56,13 @@ This repository is the source-available core of a desktop-first accounting modul
 
 Details and limits: [docs/intake.md](docs/intake.md).
 
+## Close workpapers and tax handoff
+
+- The Transactions screen can take in a whole client packet at once. Every file is stored. A file that cannot be parsed is shown in Intake Results and is never dropped.
+- Close Workpapers (`sa ui` → Close Workpapers) uses ordinary dollar inputs for opening balances, prior-year takeover facts, cutoff review, fixed assets and dispositions, loans, 1099 vendor summaries, and property or class tags. Those worksheets live beside the books file. Opening existing books does not rewrite `books.sqlite`.
+- Tax handoff stays `sovereign.tax-handoff.v1` and adds an optional `closePacket` for Tax Prep. See [docs/tax-handoff-contract.md](docs/tax-handoff-contract.md) and the synthetic sample [docs/samples/tax-handoff-close-sample.json](docs/samples/tax-handoff-close-sample.json).
+- Receipt OCR is still not done. Invoice, payroll, loan, and prior-return PDFs and images are stored and previewed; the CPA enters the amounts on Close Workpapers.
+
 ## Year-end close and CPA exceptions
 
 - `sa close-year --through YYYY-MM-DD --as <human> --reason "..."` plans a balanced close for any fiscal date, proposes the closing entry, and after a human signs and posts it, records a milestone snapshot and locks the period. Nothing rolls forward automatically on January 1.
@@ -65,7 +72,7 @@ Details and limits: [docs/intake.md](docs/intake.md).
 
 ## What does not exist yet
 
-No receipt OCR, QuickBooks PDF reports, or image text. Credit-card statement PDFs are read. No categorisation of bank rows. No viewer, no workbooks, no PDF work-paper binder, no MCP server for agents. Those are planned (see [Roadmap](#roadmap)); none of them should be assumed to work.
+No receipt OCR, QuickBooks PDF reports, or image text. Credit-card statement PDFs are read. Source documents can be previewed in the UI. Wash-sale lot accounting and IRS form preparation stay outside this package.
 
 > **Source-Available for public code audit, math verification, and non-commercial evaluation.** This repository is part of Sovereign Suite, which is commercial software, not a free MIT npm package. For production or commercial use, get the official Sovereign Suite desktop installer and a license at https://infinitesystems.org.
 

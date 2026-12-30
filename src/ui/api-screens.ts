@@ -12,6 +12,7 @@ import type { ChecklistEntityType, ChecklistSignoffAnswer } from '../firm/index.
 import { handleBuyerApiRoute } from './api-buyer.ts';
 import { handleAssistantChatRoute, handleGuideApiRoute } from './api-guide.ts';
 import { handleCloseReviewApiRoute } from './api-period-close.ts';
+import { handleCloseApiRoute } from './api-close.ts';
 import { importUploadedFile } from './api-import.ts';
 import type { UiDebugLogger } from './debug-log.ts';
 import { readJsonBody, sendJson } from './security.ts';
@@ -56,14 +57,23 @@ async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
   const rawBytes = contentBase64 !== '' ? Buffer.from(contentBase64, 'base64') : Buffer.from(strField(parsed.data, 'content'), 'utf8');
   const books = Books.open(booksPath);
   try {
-    const ingested = await importUploadedFile(books, {
-      rootDir: ctx.session.rootDir,
-      filename,
-      rawBytes,
-      bankAccount: strField(parsed.data, 'bankAccount', '1000'),
-      kind: strField(parsed.data, 'kind', 'auto'),
-      booksPath,
-    });
+    let ingested;
+    try {
+      ingested = importUploadedFile(books, {
+        rootDir: ctx.session.rootDir,
+        filename,
+        rawBytes,
+        bankAccount: strField(parsed.data, 'bankAccount', '1000'),
+        kind: strField(parsed.data, 'kind', 'auto'),
+        booksPath,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      ingested = {
+        format: 'error', proposedIds: [] as number[], skippedDuplicateCount: 0, warning: message,
+        intake: { filename, kind: 'error', sourceNo: null, status: 'error' as const, proposedCount: 0, message },
+      };
+    }
     ctx.session.lastImportBatchId = `batch-${String(Date.now())}`;
     ctx.session.lastImportProposalIds = [...ingested.proposedIds];
     ctx.session.lastImportNotice = ingested.warning;
@@ -73,13 +83,14 @@ async function handleFileImport(ctx: ScreenRouteCtx): Promise<void> {
       return;
     }
     sendJson(ctx.res, HTTP_CREATED, {
-      ok: true,
+      ok: ingested.intake.status !== 'error',
       format: ingested.format,
       bytes: rawBytes.length,
       proposedCount: ingested.proposedIds.length,
       proposedIds: ingested.proposedIds,
       skippedDuplicateCount: ingested.skippedDuplicateCount,
       warning: ingested.warning,
+      intake: ingested.intake,
     });
   } finally {
     books.close();
@@ -241,6 +252,7 @@ export async function handleScreenApiRoute(
   if (await handleGuideApiRoute(session, req, res, route.pathname)) return true;
   if (await handleAssistantChatRoute(session, req, res, route.pathname)) return true;
   if (await handleCloseReviewApiRoute(session, req, res, route)) return true;
+  if (await handleCloseApiRoute(session, req, res, route.pathname, route.searchParams)) return true;
   const method = (req.method ?? 'GET').toUpperCase();
   const handler = SCREEN_ROUTES.get(`${method} ${route.pathname}`);
   if (handler === undefined) return false;
