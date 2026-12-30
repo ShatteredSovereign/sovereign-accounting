@@ -602,6 +602,267 @@ def write_fixtures():
     return tb_csv, bank_csv
 
 
+# ---------------------------------------------------------------------------
+# REQ-06: real interactive workflows inside the other 9 modules (not render-only)
+# ---------------------------------------------------------------------------
+def dismiss_overlays(win):
+    for lbl in ("Skip", "Dismiss"):
+        try:
+            b = find_ctrl(win, control_types=("ButtonControl",), exact_name=lbl, timeout=2)
+            click_ctrl(b)
+            time.sleep(0.6)
+        except Exception:
+            pass
+
+
+def click_any(win, label, timeout=10, exact=True):
+    types = ("ButtonControl", "TabItemControl", "HyperlinkControl", "ListItemControl", "MenuItemControl")
+    c = find_ctrl(win, control_types=types, exact_name=label if exact else None, name_sub=None if exact else label, timeout=timeout)
+    click_ctrl(c)
+    time.sleep(1.2)
+    return c
+
+
+def edits_with(win, placeholder_sub=None, automation_id=None):
+    out = []
+    for c in iter_controls(win, max_depth=28):
+        try:
+            if c.ControlTypeName != "EditControl":
+                continue
+            if automation_id and (c.AutomationId or "") == automation_id:
+                out.append(c)
+            elif placeholder_sub and placeholder_sub.lower() in ((c.Name or "") + " " + (getattr(c, "HelpText", "") or "")).lower():
+                out.append(c)
+        except Exception:
+            continue
+    return out
+
+
+def wait_text(win, needles, timeout=15):
+    deadline = time.time() + timeout
+    txt = ""
+    while time.time() < deadline:
+        txt = collect_visible_text(win, 16000)
+        low = txt.lower()
+        if any(n.lower() in low for n in needles):
+            return True, txt
+        time.sleep(0.7)
+    return False, txt
+
+
+def interactive(check_key, fn, shot_name):
+    try:
+        ok, detail = fn()
+    except Exception as e:
+        ok, detail = False, f"{type(e).__name__}: {e}"
+    shot(shot_name)
+    record(check_key, bool(ok), str(detail)[:400])
+    summary["uiDrivenSteps"].append(f"{check_key}: {str(detail)[:200]}")
+    return ok
+
+
+def double_click_at(x, y):
+    import ctypes
+    auto.MoveTo(x, y)
+    time.sleep(0.15)
+    for _ in range(2):
+        ctypes.windll.user32.mouse_event(0x0002, 0, 0, 0, 0)
+        ctypes.windll.user32.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(0.06)
+
+
+def wf_tax_prep(win):
+    open_module(win, "Sovereign Tax Prep")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    try:
+        btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Accept Terms", timeout=3)
+        names = edits_with(win, "Your name")
+        if not names:
+            names = [c for c in iter_controls(win, max_depth=28) if c.ControlTypeName == "EditControl"][:1]
+        if names:
+            set_edit(names[0], "Catherine L. Dupuis", use_keys=True)
+        click_ctrl(btn)
+        time.sleep(1.5)
+    except Exception:
+        pass
+    dismiss_overlays(win)
+    click_any(win, "Government Form Workstation", timeout=15)
+    ok_form, txt = wait_text(win, ["U.S. Individual Income Tax Return"], timeout=20)
+    shot("30-taxprep-gov-form-1040.png")
+    markers = [m for m in ("U.S. Individual Income Tax Return", "Filing Status", "adjusted gross income", "taxable income") if m.lower() in txt.lower()]
+    boxes = []
+    for c in iter_controls(win, max_depth=40):
+        try:
+            nm = (c.Name or "").strip()
+            if c.ControlTypeName in ("TextControl", "DataItemControl", "CustomControl", "EditControl", "GroupControl") and re.fullmatch(r"-?\(?\$?[\d,]+\)?", nm or "x") and is_visible_in_desktop(c):
+                boxes.append(c)
+        except Exception:
+            continue
+    drilled = False
+    drill_detail = ""
+    for b in boxes[:14]:
+        try:
+            r = b.BoundingRectangle
+            double_click_at((r.left + r.right) // 2, (r.top + r.bottom) // 2)
+            time.sleep(1.5)
+            after = collect_visible_text(win, 16000)
+            if ("Glass-Box Workpaper" in after and "Double-click a government-form box" not in after) or "Source document (1-to-1 pass-through)" in after:
+                drilled = True
+                drill_detail = f"double-clicked box '{(b.Name or '').strip()}'"
+                break
+        except Exception as e:
+            drill_detail = str(e)
+    shot("31-taxprep-glassbox-drilldown.png")
+    if not drilled:
+        drill_detail += f"; candidate boxes={len(boxes)}"
+        names = []
+        for c in iter_controls(win, max_depth=40):
+            try:
+                if c.ControlTypeName in ("TextControl", "DataItemControl", "CustomControl", "EditControl"):
+                    names.append(f"{c.ControlTypeName[:4]}:{(c.Name or '')[:18]}")
+            except Exception:
+                pass
+        print("[TAXPREP UIA] " + " | ".join(names[:120]), flush=True)
+    ws_ok = False
+    try:
+        click_any(win, "Glass-Box Worksheets & Overrides", timeout=10)
+        ws_ok, _ = wait_text(win, ["Glass-Box Calculation Worksheets"], timeout=12)
+        shot("32-taxprep-glassbox-worksheets.png")
+    except Exception as e:
+        drill_detail += f"; worksheets: {e}"
+    ok = ok_form and len(markers) >= 3 and drilled and ws_ok
+    return ok, f"Form1040 markers={markers}; drilldown={drilled} ({drill_detail}); worksheets={ws_ok}"
+
+
+def wf_workpapers(win):
+    open_module(win, "Sovereign Workpapers")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    click_any(win, "Custom Sheets", timeout=12)
+    ok_panel, _ = wait_text(win, ["Custom Workpaper Sheets"], timeout=12)
+    shot("33-workpapers-custom-sheets.png")
+    title = "E2E Cash Lead Sheet"
+    fields = edits_with(win, "Workpaper Title") or edits_with(win, automation_id="sheets-title")
+    if fields:
+        set_edit(fields[0], title, use_keys=True)
+    click_any(win, "New Workpaper Sheet", timeout=10)
+    time.sleep(2.0)
+    txt = collect_visible_text(win, 16000)
+    created = ("Created WP" in txt) or (title in txt and "Error" not in txt)
+    shot("34-workpapers-sheet-created.png")
+    opened = False
+    try:
+        click_any(win, "Open", timeout=4)
+        time.sleep(1.5)
+        opened = True
+        shot("35-workpapers-sheet-grid.png")
+    except Exception:
+        pass
+    click_any(win, "Tick-and-Tie", timeout=10)
+    tt_ok, _ = wait_text(win, ["Tick"], timeout=8)
+    shot("36-workpapers-tick-and-tie.png")
+    return ok_panel and created and tt_ok, f"custom sheets panel={ok_panel}; created '{title}'={created}; grid opened={opened}; tick-and-tie={tt_ok}; status={txt[-200:]}"
+
+
+def wf_fixed_assets(win):
+    open_module(win, "Sovereign Fixed Assets")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    before = sha256_file(shot("37-fa-before.png"))
+    click_any(win, "GAAP Book", timeout=10)
+    time.sleep(1.0)
+    changed = sha256_file(shot("38-fa-gaap-book.png")) != before
+    click_any(win, "Federal Tax (MACRS)", timeout=10)
+    return changed, f"GAAP Book view changed screen={changed}"
+
+
+def wf_sales_tax(win):
+    open_module(win, "Sovereign Sales Tax")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    click_any(win, "Rate Lookup", timeout=10)
+    ok, txt = wait_text(win, ["Rate Lookup", "rate"], timeout=8)
+    shot("39-sales-tax-rate-lookup.png")
+    click_any(win, "Return Prep & GL", timeout=10)
+    ok2, _ = wait_text(win, ["Return"], timeout=8)
+    shot("40-sales-tax-return-prep.png")
+    return ok and ok2, f"Rate Lookup opened={ok}; Return Prep & GL opened={ok2}"
+
+
+def wf_time_billing(win):
+    open_module(win, "Sovereign Time & Billing")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    txt = collect_visible_text(win, 16000)
+    ok = "UNBILLED WIP" in txt.upper()
+    shot("41-time-billing-after-skip.png")
+    return ok and "Step 1 of" not in txt, f"tutorial dismissed={'Step 1 of' not in txt}; dashboard visible={ok}"
+
+
+def wf_eforms(win):
+    open_module(win, "Sovereign eForms")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    click_any(win, "Import recipients", timeout=10)
+    ok, txt = wait_text(win, ["Choose file", "recipient"], timeout=8)
+    shot("42-eforms-import-recipients.png")
+    try:
+        click_any(win, "Cancel", timeout=3)
+    except Exception:
+        auto.SendKeys("{Esc}", waitTime=0.4)
+    return ok, f"Import recipients dialog opened={ok}"
+
+
+def wf_tax_research(win):
+    open_module(win, "Sovereign Tax Research")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    fields = [c for c in iter_controls(win, max_depth=28) if c.ControlTypeName == "EditControl"]
+    target = None
+    for c in fields:
+        nm = (c.Name or "").lower()
+        if "search" in nm or "citation" in nm or "query" in nm:
+            target = c
+            break
+    if target is None:
+        target = fields[-1] if fields else None
+    if target is None:
+        return False, "no search edit found"
+    set_edit(target, "IRC 168(k)", use_keys=True)
+    click_any(win, "Search", timeout=8)
+    ok, txt = wait_text(win, ["168(k)", "bonus depreciation"], timeout=12)
+    shot("43-tax-research-search-168k.png")
+    return ok, f"searched 'IRC 168(k)' via '{(target.Name or '')[:40]}'; result mentions 168(k)/bonus={ok}"
+
+
+def wf_tax_export(win):
+    open_module(win, "Sovereign Tax Export")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    click_any(win, "Show tax categories", timeout=10)
+    time.sleep(1.5)
+    txt = collect_visible_text(win, 16000)
+    ok = "Choose Show tax categories" not in txt and len(txt) > 900
+    shot("44-tax-export-categories.png")
+    click_any(win, "List export formats", timeout=10)
+    time.sleep(1.5)
+    txt2 = collect_visible_text(win, 16000)
+    shot("45-tax-export-formats.png")
+    return ok, f"categories shown={ok}; formats chars={len(txt2)}"
+
+
+def wf_documents(win):
+    open_module(win, "Sovereign Documents")
+    time.sleep(3.0)
+    dismiss_overlays(win)
+    click_any(win, "View document", timeout=10)
+    time.sleep(1.5)
+    txt = collect_visible_text(win, 16000)
+    shot("46-documents-view-document.png")
+    return len(txt) > 300, f"View document opened ({len(txt)} chars)"
+
+
 def main():
     tb_csv, bank_csv = write_fixtures()
 
@@ -1170,6 +1431,35 @@ def main():
                 shot(shot_name)
                 record(check_key, False, f"{mod_title}: {e}")
 
+    finally:
+        v5.stop()
+
+    # =========================================================================
+    # WORKFLOW 6: Real interactive click-through in the other 9 modules (REQ-06)
+    # =========================================================================
+    v6 = VideoRecorder("06-tax-prep-workpapers-interactive.mp4")
+    v6.start()
+    try:
+        interactive("int_tax_prep_1040_glassbox_drilldown", lambda: wf_tax_prep(win), "31b-taxprep-final.png")
+        interactive("int_workpapers_custom_sheet_and_ticktie", lambda: wf_workpapers(win), "36b-workpapers-final.png")
+    finally:
+        v6.stop()
+    v7 = VideoRecorder("07-remaining-7-modules-interactive.mp4")
+    v7.start()
+    try:
+        interactive("int_fixed_assets_gaap_book", lambda: wf_fixed_assets(win), "38b-fa-final.png")
+        interactive("int_sales_tax_rate_lookup_return_prep", lambda: wf_sales_tax(win), "40b-sales-tax-final.png")
+        interactive("int_time_billing_dashboard", lambda: wf_time_billing(win), "41b-tb-final.png")
+        interactive("int_eforms_import_recipients", lambda: wf_eforms(win), "42b-eforms-final.png")
+        interactive("int_tax_research_search", lambda: wf_tax_research(win), "43b-tr-final.png")
+        interactive("int_tax_export_categories_formats", lambda: wf_tax_export(win), "45b-te-final.png")
+        interactive("int_documents_view_document", lambda: wf_documents(win), "46b-docs-final.png")
+    finally:
+        v7.stop()
+
+    v5b = VideoRecorder("08-assistant-and-feedback.mp4")
+    v5b.start()
+    try:
         # 5b. Thousands commas & column alignment check from 0.2.11 Trial Balance text
         tb_txt = summary.get("postFeb", {}).get("reportsText", "") or summary.get("after", {}).get("reportsText", "")
         has_commas = bool(re.search(r"\d{1,3},\d{3}\.\d{2}", tb_txt))
@@ -1241,7 +1531,7 @@ def main():
                 shot(shot_name)
                 record(kind_key, False, f"{btn_label}: {e}")
     finally:
-        v5.stop()
+        v5b.stop()
 
     kill_app()
 
