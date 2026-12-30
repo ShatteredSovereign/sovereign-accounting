@@ -85,7 +85,10 @@ export function verifyBooks(store: Store, options: VerifyOptions = {}): VerifyRe
 }
 
 function replayAndCompare(store: Store, f: Findings): number {
-  const scratch = new Store(':memory:');
+  // Compare against the schema this file's own migration record describes. A books file that has not
+  // yet had a deferred migration applied (opening never applies those) is still a valid file.
+  const recorded = store.all('SELECT MAX(id) AS m FROM migrations')[0]?.m;
+  const scratch = new Store(':memory:', recorded === null || recorded === undefined ? {} : { schemaThroughMigration: Number(recorded) });
   let rows = 0;
   try {
     for (const { row, problems } of walkChain(store)) {

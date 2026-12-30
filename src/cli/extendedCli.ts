@@ -6,6 +6,7 @@ import type { Ctx } from './context.ts';
 import { ADVANCED_COMMANDS, ROUND5_NO_BOOKS } from './advancedCli.ts';
 import {
   backupCommand,
+  migrateSchemaCommand,
   proformaExportCommand,
   proformaRollforwardCommand,
   templatesApplyCommand,
@@ -27,6 +28,7 @@ export const EXTENDED_COMMANDS: Record<string, (c: Ctx) => number | Promise<numb
   'forensic scan': async (c) => (await import('./reportCli.ts')).forensicScanCommand(c),
   'forensic draft': async (c) => (await import('./reportCli.ts')).forensicDraftCommand(c),
   backup: backupCommand,
+  'migrate-schema': migrateSchemaCommand,
   'verify-backup': () => 0,
   restore: () => 0,
   'proforma export': proformaExportCommand,

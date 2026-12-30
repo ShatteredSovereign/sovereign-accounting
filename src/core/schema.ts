@@ -322,6 +322,13 @@ export const MIGRATIONS: readonly Migration[] = [
   migration(6, 'p5-journal-type-ref-index', P5_SQL),
 ];
 
+/**
+ * Migrations from this id on are performance-only and are NOT applied when an existing books file is
+ * opened, because applying them rewrites books.sqlite. New books get them at creation; existing books
+ * get them only through the explicit backup-and-migrate step (`sa migrate-schema --backup-dir <dir>`).
+ */
+export const DEFERRED_FROM_MIGRATION = 6;
+
 /** The migrations table is created before any migration runs and is append-only like the rest. */
 export const BOOTSTRAP_SQL = `
 CREATE TABLE IF NOT EXISTS migrations(

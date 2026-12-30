@@ -8,7 +8,7 @@
 import { existsSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue, type SQLOutputValue, type StatementSync } from 'node:sqlite';
 import { fail, SaError } from './errors.ts';
-import { BOOTSTRAP_SQL, MIGRATIONS } from './schema.ts';
+import { BOOTSTRAP_SQL, DEFERRED_FROM_MIGRATION, MIGRATIONS } from './schema.ts';
 
 export type Row = Record<string, SQLOutputValue>;
 
@@ -20,6 +20,15 @@ export interface StoreOptions {
   busyTimeoutMs?: number;
   /** Timestamp used when recording applied migrations. */
   now?: () => string;
+  /**
+   * Apply migrations that are deferred for existing books files (see DEFERRED_FROM_MIGRATION).
+   * Only the explicit backup-and-migrate step sets this. Opening books never does.
+   */
+  applyDeferredMigrations?: boolean;
+  /** Build only the schema recorded by migrations up to this id (verify's scratch copy). */
+  schemaThroughMigration?: number;
+  /** Internal: set by Store when the file did not exist before this open (a newly created books file). */
+  fresh?: boolean;
 }
 
 /** Thin transactional wrapper around Node 24's built-in SQLite DatabaseSync. */
@@ -37,6 +46,7 @@ export class Store {
 
   constructor(path: string, options: StoreOptions = {}) {
     Store.assertFileState(path, options.create === true);
+    const fresh = options.create === true || path === ':memory:' || options.fresh === true;
     this.path = path;
     const DEFAULT_BUSY_TIMEOUT_MS = 5000;
     this.db = new DatabaseSync(path, { enableForeignKeyConstraints: true, timeout: options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS });
@@ -44,7 +54,7 @@ export class Store {
       this.db.exec('PRAGMA journal_mode = WAL');
       this.db.exec('PRAGMA synchronous = FULL');
     }
-    this.migrate(options.now ?? (() => new Date().toISOString()));
+    this.migrate(options.now ?? (() => new Date().toISOString()), fresh || options.applyDeferredMigrations === true, options.schemaThroughMigration);
   }
 
   /** A cached prepared statement that reads integers as bigint. */
@@ -114,15 +124,12 @@ export class Store {
     if (this.db.isOpen) this.db.close();
   }
 
-  private migrate(now: () => string): void {
+  private migrate(now: () => string, applyDeferred: boolean, through?: number): void {
     this.db.exec(BOOTSTRAP_SQL);
     const applied = this.all('SELECT id, name, sha256 FROM migrations ORDER BY id');
-    for (const row of applied) {
-      const known = MIGRATIONS.find((m) => BigInt(m.id) === row.id);
-      if (!known) fail('SCHEMA', `books file has migration ${String(row.id)}, which this version does not know; upgrade sovereign-accounting`);
-      if (known.sha256 !== row.sha256) fail('SCHEMA', `migration ${known.id} in the books file does not match this version's schema`);
-    }
+    checkAppliedMigrations(applied);
     for (const m of MIGRATIONS.slice(applied.length)) {
+      if (stopsBefore(m.id, applyDeferred, through)) break;
       try {
         this.tx(() => {
           this.db.exec(m.sql);
@@ -133,6 +140,25 @@ export class Store {
       }
     }
   }
+}
+
+/** Every migration the books file records must be one this version knows, with the same SQL hash. */
+function checkAppliedMigrations(applied: Row[]): void {
+  for (const row of applied) {
+    const known = MIGRATIONS.find((m) => BigInt(m.id) === row.id);
+    if (!known) fail('SCHEMA', `books file has migration ${String(row.id)}, which this version does not know; upgrade sovereign-accounting`);
+    if (known.sha256 !== row.sha256) fail('SCHEMA', `migration ${known.id} in the books file does not match this version's schema`);
+  }
+}
+
+/**
+ * Whether migration `id` must not be applied now. An existing books file is never rewritten just
+ * because it was opened: deferred migrations (performance-only additions such as the journal(type, ref)
+ * index) wait for the explicit backup-and-migrate step. `through` limits verify's scratch schema.
+ */
+function stopsBefore(id: number, applyDeferred: boolean, through: number | undefined): boolean {
+  if (!applyDeferred && id >= DEFERRED_FROM_MIGRATION) return true;
+  return through !== undefined && id > through;
 }
 
 /** Coerces a SQLite integer output column to a safe JS number. */

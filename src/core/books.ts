@@ -12,8 +12,8 @@
  * see docs/security-model.md for what that does and does not protect against.
  */
 import type { KeyObject } from 'node:crypto';
-import { rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { rmSync } from 'node:fs';
 import type { Json } from './canonical.ts';
 import { toHex } from './hash.ts';
 import { fail } from './errors.ts';
@@ -414,3 +414,4 @@ function defaultClock(): string {
 function busy(options: BooksOptions): { busyTimeoutMs?: number } {
   return options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
 }
+
