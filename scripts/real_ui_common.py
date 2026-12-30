@@ -617,18 +617,21 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
         shot("j1-03-license-screen.png")
     if license_key_env and os.environ.get(license_key_env):
         try:
-            # Copy key to Windows clipboard without printing or logging it
-            subprocess.run(["powershell", "-NoProfile", "-Command", f"Set-Clipboard -Value $env:{license_key_env}"], check=True)
+            auto.SetClipboardText(os.environ[license_key_env].strip())
             key_edit = find_ctrl(win, control_types=("EditControl", "DocumentControl"), timeout=10)
             r = key_edit.BoundingRectangle
             auto.Click(int((r.left + r.right) / 2), int((r.top + r.bottom) / 2))
             time.sleep(0.3)
-            auto.SendKeys("{Ctrl}a{Ctrl}v", waitTime=0.5)
+            auto.SendKeys("{Ctrl}a", waitTime=0.1)
+            auto.SendKeys("^a^v", waitTime=0.5)
             time.sleep(0.5)
             click_any(win, "Activate key", exact=True, timeout=10)
-            time.sleep(1.8)
+            time.sleep(2.0)
         finally:
-            subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value ''"], check=False)
+            try:
+                auto.SetClipboardText("")
+            except Exception:
+                pass
     else:
         click_any(win, "Start evaluation", exact=True, timeout=10)
     time.sleep(0.8)
@@ -683,16 +686,28 @@ def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC
         if "Welcome to Sovereign Accounting" not in txt_now and "Create Books" not in txt_now:
             break
         try:
+            # Find the empty EditControl for '2. Name your books or client entity' (unlike Reviewer which has 'Owner')
+            empty_edits = []
+            for c in iter_controls(win, max_depth=40):
+                try:
+                    if c.ControlTypeName == "EditControl" and is_visible_in_desktop(c) and c.BoundingRectangle.left > 240 and c.BoundingRectangle.top > 350:
+                        val = ""
+                        try:
+                            val = (c.GetValuePattern().Value or "").strip()
+                        except Exception:
+                            pass
+                        if val == "":
+                            empty_edits.append(c)
+                except Exception:
+                    pass
+            empty_edits.sort(key=lambda c: c.BoundingRectangle.top)
+            if empty_edits:
+                set_edit(empty_edits[0], client_name, use_keys=True)
+                time.sleep(0.4)
             auto.MoveTo(520, 420)
             for _ in range(6):
                 auto.WheelDown(5)
                 time.sleep(0.15)
-            # Clicking Create Books with empty required Entity Name automatically focuses that exact input!
-            click_any(win, "Create Books & Open Workspace", timeout=10)
-            time.sleep(0.5)
-            auto.SendKeys("{Ctrl}a{Back}", waitTime=0.2)
-            auto.SendKeys(client_name, waitTime=0.3)
-            time.sleep(0.4)
             click_any(win, "Create Books & Open Workspace", timeout=10)
             time.sleep(4.0)
         except Exception as e:

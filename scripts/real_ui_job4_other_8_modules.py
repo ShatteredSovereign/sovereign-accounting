@@ -153,11 +153,12 @@ def main():
         open_module(win, "Sovereign eForms")
         time.sleep(3.0)
         dismiss_overlays(win)
+        ef_top = collect_visible_text(win, 35000)
         auto.MoveTo(600, 500)
-        for _ in range(6):
-            auto.WheelDown(5)
+        for _ in range(4):
+            auto.WheelDown(4)
             time.sleep(0.2)
-        ef_init = collect_visible_text(win, 35000)
+        ef_init = ef_top + " " + collect_visible_text(win, 35000)
         try:
             click_any(win, "Import recipients", timeout=10)
         except Exception:
@@ -192,9 +193,9 @@ def main():
         time.sleep(3.0)
         for _ in range(3):
             clicked_ws = False
-            for c in iter_controls(win, max_depth=30):
+            for c in iter_controls(win, max_depth=40):
                 try:
-                    if c.ControlTypeName == "ButtonControl" and "open module workspace" in (c.Name or "").lower():
+                    if "open module workspace" in (c.Name or "").lower():
                         r = c.BoundingRectangle
                         auto.Click(int((r.left + r.right) / 2), int((r.top + r.bottom) / 2))
                         clicked_ws = True
@@ -202,9 +203,11 @@ def main():
                         break
                 except Exception:
                     pass
-            if clicked_ws:
+            if not clicked_ws:
+                auto.Click(505, 415)
+                time.sleep(4.0)
+            if "open module workspace" not in collect_visible_text(win, 8000).lower():
                 break
-            time.sleep(1.0)
         dismiss_overlays(win)
         fields = edits_with(win)
         search_box = next((c for c in fields if any(k in (c.Name or "").lower() for k in ("search", "citation", "irc", "query"))), fields[-1] if fields else None)
