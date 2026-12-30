@@ -905,7 +905,7 @@ def main():
         shot(f"{CASE_ID}-02-accounting-reports.png")
         downloads_dir = Path.home() / "Downloads"
         before_dl = set(p.name for p in downloads_dir.iterdir()) if downloads_dir.exists() else set()
-        click_btn(sa, "Tax Packet (.json)", exact=False, timeout=12, types=("HyperlinkControl", "ButtonControl"))
+        click_btn(sa, "Tax Packet", exact=True, timeout=12, types=("HyperlinkControl", "ButtonControl"))
         handoff_path = wait_download_file(downloads_dir, "tax-handoff", ".json", before_dl, timeout=20)
         record("accounting_tax_handoff_exported_ui", handoff_path is not None, f"Exported {handoff_path}")
 
