@@ -134,7 +134,9 @@ function parseRow(rec: CsvRecord, cols: ColumnMap): PayoutRow {
 /** True when CSV headers look like a processor or marketplace payout summary. */
 export function looksLikePayoutCsv(bytes: Buffer): boolean {
   try {
-    const records = readCsv(decodeText(bytes).text, { limits: { maxRecords: 4, maxFields: 80, maxFieldChars: 500 } });
+    const text = decodeText(bytes).text;
+    const headerLine = text.split(/\r?\n/u).find((line) => line.trim() !== '') ?? '';
+    const records = readCsv(`${headerLine}\n`, { limits: { maxRecords: 2, maxFields: 80, maxFieldChars: 2000 } });
     const header = records[0];
     if (header === undefined) return false;
     const names = header.fields.map(normalizeCsvHeader);

@@ -2,7 +2,7 @@
 
 ## Unreleased (0.0.0, pre-alpha)
 
-- The Transactions screen accepts many client files at once. Bank and card CSVs, payout summaries, vendor rosters, card-statement PDFs, images, and engagement letters are stored. A file that cannot be parsed is listed with the reason and is never dropped.
+- The Transactions screen accepts many client files at once. Bank and card CSVs, payout summaries, vendor rosters, card-statement PDFs, images, and engagement letters are stored. A file that cannot be parsed is listed with the reason and is never dropped. Classification reads only the header row, so a long statement is not treated as unparsed. Card-statement PDFs whose transaction ids use underscores are read the same way as hyphenated issuer ids.
 - Close Workpapers (`/close`) adds dollar-input screens for opening balances, prior-year takeover facts, cutoff review, fixed assets and dispositions, loans, 1099 vendor summaries, and property or class tags. Workpapers live in a sidecar next to `books.sqlite`. Opening existing books still leaves the SQLite file untouched.
 - `sa tax-handoff` and the UI export keep `sovereign.tax-handoff.v1` and add an optional `closePacket` (`sovereign.tax-handoff.close.v1`) with Schedule L beginning/ending balances, officer pay, wages, nondeductibles, distributions, fixed assets, loans, 1099 vendors, property tags, and unparsed sources. The contract is documented in `docs/tax-handoff-contract.md`, with a synthetic sample in `docs/samples/tax-handoff-close-sample.json`.
 - Receipt OCR, wash-sale lot accounting, and IRS form preparation are still out of scope. Images are stored and previewed; amounts from those documents are entered on Close Workpapers.

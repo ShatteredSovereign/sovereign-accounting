@@ -224,6 +224,17 @@ describe('PLUG Case 07 Chase Ink autopay and txn_id dedupe', () => {
     assert.equal(sameLine.rows[0]?.issuerRef, 'CIPAY-202512');
     assert.equal(sameLine.rows[0]?.amountCents, 465051n);
     assert.equal(sameLine.rows[1]?.amountCents, -1200n);
+    const generic = parseCardStatementText([
+      'CHASE INK BUSINESS CREDIT CARD STATEMENTS',
+      'Billing Cycle: NOV 2025 STATEMENT',
+      'cc25_v11_10         2025-10-20  SYNTHETIC TOOLING FAIR LAWN            -260.19',
+      'cc25_pmt_11         2025-11-13  AUTOMATIC PAYMENT - THANK YOU                 50.00',
+    ].join('\n'));
+    assert.equal(generic.errors.length, 0, JSON.stringify(generic.errors));
+    assert.equal(generic.rows.length, 2);
+    assert.equal(generic.rows[0]?.issuerRef, 'cc25_v11_10');
+    assert.equal(generic.rows[0]?.amountCents, -26019n);
+    assert.equal(generic.rows[1]?.amountCents, 5000n);
   });
 
   it('keeps distinct CI25 ids even when merchant, date, and amount match', () => {

@@ -3,6 +3,7 @@
  * route it without trusting the filename. Unknown files are still stored.
  */
 import { decodeText, normalizeCsvHeader, readCsv } from '../core/csv.ts';
+import { looksLikeOnchainHeaders } from './onchain-ledger.ts';
 
 /** What batch intake will try to do with one uploaded file. */
 export type UploadKind =
@@ -32,8 +33,10 @@ function startsWith(bytes: Buffer, magic: Buffer): boolean {
 function csvHeaders(bytes: Buffer): readonly string[] {
   try {
     const text = decodeText(bytes).text;
-    const records = readCsv(text, { limits: { maxRecords: 8, maxFields: 80, maxFieldChars: 500 } });
-    const header = records.find((r) => r.fields.some((f) => f.trim() !== ''));
+    const headerLine = text.split(/\r?\n/u).find((line) => line.trim() !== '') ?? '';
+    if (headerLine === '') return [];
+    const records = readCsv(`${headerLine}\n`, { limits: { maxRecords: 2, maxFields: 80, maxFieldChars: 2000 } });
+    const header = records[0];
     return header === undefined ? [] : header.fields.map(normalizeCsvHeader);
   } catch {
     // intentional-fallback: unreadable CSV headers mean the file is stored and shown, not parsed
@@ -84,15 +87,19 @@ function classifyCsv(bytes: Buffer): UploadKind {
   if (looksLikePayout(names)) return 'payout-csv';
   if (looksLikeVendorRoster(names)) return 'vendor-roster';
   if (looksLikeTrialBalance(names)) return 'trial-balance';
-  if (looksLikeBankCsv(names)) return 'bank-csv';
+  if (looksLikeOnchainHeaders(names) || looksLikeBankCsv(names)) return 'bank-csv';
   return 'unparsed';
+}
+
+function hasWord(window: string, word: string): boolean {
+  return new RegExp(`(?:^|[^a-z])${word}(?:[^a-z]|$)`, 'u').test(window);
 }
 
 function classifyPdf(bytes: Buffer): UploadKind {
   const window = bytes.subarray(0, Math.min(bytes.length, 4096)).toString('latin1').toLowerCase();
-  if (window.includes('statement') && (window.includes('visa') || window.includes('ink') || window.includes('credit card') || window.includes('mastercard'))) {
-    return 'card-pdf';
-  }
+  const card = hasWord(window, 'visa') || hasWord(window, 'ink') || hasWord(window, 'mastercard') || window.includes('credit card');
+  const cycle = window.includes('statements') || window.includes('billing cycle') || window.includes('statement cycle');
+  if (cycle && card) return 'card-pdf';
   return 'pdf';
 }
 
@@ -111,8 +118,9 @@ export function classifyUpload(filename: string, bytes: Buffer): UploadKind {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.xlsx')) return 'xlsx';
   if (lower.endsWith('.ofx') || lower.endsWith('.qfx') || lower.endsWith('.qbo')) return 'ofx';
+  if (lower.endsWith('.md') || lower.endsWith('.txt')) return 'text';
   if (lower.endsWith('.csv') || looksLikeTextCsv(bytes)) return classifyCsv(bytes);
-  if (lower.endsWith('.md') || lower.endsWith('.txt') || looksLikePlainText(bytes)) return 'text';
+  if (looksLikePlainText(bytes)) return 'text';
   return 'unparsed';
 }
 

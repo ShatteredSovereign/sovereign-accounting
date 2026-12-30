@@ -61,7 +61,11 @@ describe('batch intake, close workpapers, and tax-handoff close packet', () => {
     assert.equal(classifyUpload('payout.csv', Buffer.from(PAYOUT)), 'payout-csv');
     assert.equal(classifyUpload('roster.csv', Buffer.from(ROSTER)), 'vendor-roster');
     assert.equal(classifyUpload('bank.csv', Buffer.from(BANK)), 'bank-csv');
-    assert.equal(classifyUpload('note.md', Buffer.from('# Engagement\nCash basis.\n')), 'text');
+    assert.equal(classifyUpload('note.md', Buffer.from('# Engagement\nCash basis, permanent file.\n')), 'text');
+    const longBank = ['transaction_id,posting_date,description,amount', ...Array.from({ length: 12 }, (_, i) => `chk${String(i)},2025-01-02,ACH CREDIT RENT,100.00`)].join('\n');
+    assert.equal(classifyUpload('bank-long.csv', Buffer.from(longBank)), 'bank-csv');
+    const longPayout = [PAYOUT, ...Array.from({ length: 10 }, (_, i) => `po${String(i + 2)},2025-03-01,100.00,0.00,3.00,97.00`)].join('\n');
+    assert.equal(classifyUpload('payout-long.csv', Buffer.from(longPayout)), 'payout-csv');
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
     assert.equal(classifyUpload('receipt.jpg', jpeg), 'image');
     assert.equal(classifyUpload('blob.bin', Buffer.from([0x00, 0x01, 0x02, 0x03])), 'unparsed');
@@ -275,9 +279,12 @@ describe('batch intake, close workpapers, and tax-handoff close packet', () => {
     assert.equal(classifyUpload('file.ofx', Buffer.from('OFXHEADER:100\n')), 'ofx');
     assert.equal(classifyUpload('book.xlsx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00])), 'xlsx');
     assert.equal(classifyUpload('scan.webp', Buffer.concat([Buffer.from('RIFF'), Buffer.from([0, 0, 0, 0]), Buffer.from('WEBP')])), 'image');
-    const pdf = Buffer.from('%PDF-1.4\nCHASE INK CREDIT CARD STATEMENT\n');
+    const pdf = Buffer.from('%PDF-1.4\nCHASE INK CREDIT CARD STATEMENTS\nBilling Cycle: NOV 2025\n');
     assert.equal(classifyUpload('stmt.pdf', pdf), 'card-pdf');
     assert.equal(classifyUpload('invoice.pdf', Buffer.from('%PDF-1.4\ninvoice\n')), 'pdf');
+    assert.equal(classifyUpload('rollover.pdf', Buffer.from('%PDF-1.4\nprior year statement thinking about credit\n')), 'pdf');
+    assert.equal(classifyUpload('rollover.pdf', Buffer.from('%PDF-1.4\nEnding Bank Statement Balance\nCHASE INK BUSINESS CLOSING LIABILITY\nCREDIT CARD\n')), 'pdf');
+    assert.equal(classifyUpload('onchain.csv', Buffer.from('txn_id,date,onchain_action,asset,quantity,quote_currency,swap_principal_usdc,dex_lp_fee_usdc,paymaster_gas_fee_usdc\n')), 'bank-csv');
     assert.throws(() => parsePayoutCsv(Buffer.from('payout_id,arrival_date,gross_sales,processing_fees,net_bank_deposit\n')), /at least one row|no data/);
     assert.throws(() => parseVendorRosterCsv(Buffer.from('vendor_id,legal_name,w9_on_file\n')), /at least one row|no data/);
     assert.throws(() => computeDepreciationSchedule({

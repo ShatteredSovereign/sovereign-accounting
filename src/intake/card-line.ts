@@ -207,7 +207,7 @@ function splitDescriptionAmount(rest: string): { description: string; amountRaw:
 }
 
 function isTxnIdChar(ch: string): boolean {
-  return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '-';
+  return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '-' || ch === '_';
 }
 
 function stripDashPrefix(line: string): string {
@@ -219,18 +219,19 @@ function stripDashPrefix(line: string): string {
 function issuerPrefixOk(token: string): boolean {
   const upper = token.toUpperCase();
   if (upper.startsWith('VIS-') || upper.startsWith('CIPAY-')) return true;
-  return upper.length >= 6 && upper.startsWith('CI') && upper[2] !== undefined && upper[2] >= '0' && upper[2] <= '9';
+  if (upper.length >= 6 && upper.startsWith('CI') && upper[2] !== undefined && upper[2] >= '0' && upper[2] <= '9') return true;
+  return token.length >= 4 && /[0-9]/.test(token) && /[-_]/.test(token);
 }
 
-/** Reads a leading issuer transaction id such as VIS-0162, CI25-0143, or CIPAY-202511. */
+/** Reads a leading issuer transaction id such as VIS-0162, CI25-0143, CIPAY-202511, or a dated statement id. */
 export function readIssuerTxnId(line: string): { readonly id: string; readonly rest: string } | null {
   const trimmed = stripDashPrefix(line.trim());
   if (trimmed === '') return null;
   let i = 0;
   while (i < trimmed.length && isTxnIdChar(trimmed[i] ?? '')) i += 1;
-  if (i < 6) return null;
+  if (i < 4) return null;
   const token = trimmed.slice(0, i);
-  if (!token.includes('-') || !issuerPrefixOk(token)) return null;
+  if ((!token.includes('-') && !token.includes('_')) || !issuerPrefixOk(token)) return null;
   const rest = trimmed.slice(i).trim();
   if (rest !== '' && readDateToken(rest, 0) === null) return null;
   return { id: token, rest };
