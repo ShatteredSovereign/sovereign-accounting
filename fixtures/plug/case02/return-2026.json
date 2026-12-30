@@ -1,0 +1,47 @@
+{
+  "form": "1120-S",
+  "input": {
+    "taxYear": 2026,
+    "entityName": "Cascade AI Labs Inc.",
+    "ein": "87-2201491",
+    "grossReceiptsCents": 50518599,
+    "returnsAndAllowancesCents": 373584,
+    "officerCompensationCents": 10468040,
+    "salariesAndWagesCents": 12739060,
+    "rentExpenseCents": 2560000,
+    "otherDeductionsCents": 17033486,
+    "nondeductibleExpensesCents": 107060,
+    "distributionsCents": 12974250,
+    "owners": [
+      {
+        "name": "Founder Shareholder",
+        "tin": "123-45-6789",
+        "ownershipBps": 10000,
+        "beginningStockBasisCents": 2306590,
+        "beginningDebtBasisCents": 0,
+        "shareholderLoanAdvancesCents": 1200000
+      }
+    ],
+    "scheduleM2": {
+      "beginningAaaCents": 456590
+    },
+    "scheduleL": {
+      "beginning": {
+        "cashCents": 2254804,
+        "buildingsAndDepreciableAssetsCents": 419800,
+        "otherAssetsCents": 452822,
+        "accountsPayableCents": 820836,
+        "retainedEarningsCents": 2306590
+      },
+      "ending": {
+        "cashCents": 1049921,
+        "buildingsAndDepreciableAssetsCents": 1064800,
+        "otherAssetsCents": 704306,
+        "accountsPayableCents": 1091153,
+        "loansFromOwnersCents": 1200000,
+        "mortgagesNotesBondsCents": 3958165,
+        "retainedEarningsCents": -3430291
+      }
+    }
+  }
+}

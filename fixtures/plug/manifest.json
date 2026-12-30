@@ -1,0 +1,189 @@
+{
+  "case01": {
+    "caseId": "case01",
+    "entityName": "Rainier Print & Merch LLC",
+    "formLabel": "Form 1040 (Schedule C)",
+    "bankCsv": "case01/bank_checking_4412_q1_q2.csv",
+    "cardPdf": null,
+    "years": {
+      "2025": {
+        "form": "1040",
+        "file": "case01/return-2025.json",
+        "expectedNeedles": [
+          "$137,087.63",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      },
+      "2026": {
+        "form": "1040",
+        "file": "case01/return-2026.json",
+        "expectedNeedles": [
+          "$145,320.89",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      }
+    }
+  },
+  "case02": {
+    "caseId": "case02",
+    "entityName": "Cascade AI Labs Inc.",
+    "formLabel": "Form 1120-S + Form 7203",
+    "bankCsv": "case02/mercury_checking_7710_h1.csv",
+    "cardPdf": null,
+    "years": {
+      "2025": {
+        "form": "1120-S",
+        "file": "case02/return-2025.json",
+        "expectedNeedles": [
+          "$61,981.13",
+          "$23,065.90",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      },
+      "2026": {
+        "form": "1120-S",
+        "file": "case02/return-2026.json",
+        "expectedNeedles": [
+          "$73,444.29",
+          "$10,929.40",
+          "Balance Proof Plug: $0.00 (Balanced)",
+          "$33,232.31"
+        ]
+      }
+    }
+  },
+  "case03": {
+    "caseId": "case03",
+    "entityName": "Puget Crest Properties",
+    "formLabel": "Form 1040 (Schedule E + Form 8582)",
+    "bankCsv": "case03/bank_checking_6120_h1.csv",
+    "cardPdf": null,
+    "years": {
+      "2025": {
+        "form": "1040",
+        "file": "case03/return-2025.json",
+        "expectedNeedles": [
+          "$3,802.23",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      },
+      "2026": {
+        "form": "1040",
+        "file": "case03/return-2026.json",
+        "expectedNeedles": [
+          "$40,128.69",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      }
+    }
+  },
+  "case04": {
+    "caseId": "case04",
+    "entityName": "Alex Rivera Portfolio",
+    "formLabel": "Form 1040 (Schedule D + 8949 + 6781)",
+    "bankCsv": "case04/fidelity_taxable_5501_q1_q2.csv",
+    "cardPdf": null,
+    "years": {
+      "2025": {
+        "form": "1040",
+        "file": "case04/return-2025.json",
+        "expectedNeedles": [
+          "-$3,000.00",
+          "$11,000.36",
+          "$4,822.30",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      },
+      "2026": {
+        "form": "1040",
+        "file": "case04/return-2026.json",
+        "expectedNeedles": [
+          "$36,159.15",
+          "$5,699.40",
+          "$8,549.10",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      }
+    }
+  },
+  "case05": {
+    "caseId": "case05",
+    "entityName": "Olympic Precision Mfg Inc.",
+    "formLabel": "Form 1120-S + M-2 AE&P + MQ MACRS",
+    "bankCsv": "case05/banner_checking_5510_h1.csv",
+    "cardPdf": "case05/chase_ink_6604_nov_dec2025_jan2026_stmts.pdf",
+    "years": {
+      "2025": {
+        "form": "1120-S",
+        "file": "case05/return-2025.json",
+        "expectedNeedles": [
+          "$218,292.54",
+          "$175,747.61",
+          "$207,747.61",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      },
+      "2026": {
+        "form": "1120-S",
+        "file": "case05/return-2026.json",
+        "expectedNeedles": [
+          "$234,300.88",
+          "$18,500.00",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      }
+    }
+  },
+  "case06": {
+    "caseId": "case06",
+    "entityName": "Cascade Civil & Excavation Partners LLC",
+    "formLabel": "Form 1065 + Partner Outside Basis",
+    "bankCsv": "case06/umpqua_checking_3320_h1.csv",
+    "cardPdf": "case06/umpqua_visa_4810_nov_dec2025_jan2026_stmts.pdf",
+    "years": {
+      "2025": {
+        "form": "1065",
+        "file": "case06/return-2025.json",
+        "expectedNeedles": [
+          "$176,338.54",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      },
+      "2026": {
+        "form": "1065",
+        "file": "case06/return-2026.json",
+        "expectedNeedles": [
+          "$151,099.01",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      }
+    }
+  },
+  "case07": {
+    "caseId": "case07",
+    "entityName": "Red River HVAC & Mechanical Inc.",
+    "formLabel": "Form 1120-S (2024 Rollover + M-2 + 7203)",
+    "bankCsv": "case07/frost_checking_8104_h1.csv",
+    "cardPdf": "case07/chase_ink_5290_nov_dec2025_jan2026_stmts.pdf",
+    "years": {
+      "2025": {
+        "form": "1120-S",
+        "file": "case07/return-2025.json",
+        "expectedNeedles": [
+          "$93,661.64",
+          "$34,948.34",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      },
+      "2026": {
+        "form": "1120-S",
+        "file": "case07/return-2026.json",
+        "expectedNeedles": [
+          "$117,770.17",
+          "$123,578.51",
+          "Balance Proof Plug: $0.00 (Balanced)"
+        ]
+      }
+    }
+  }
+}

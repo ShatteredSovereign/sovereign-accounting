@@ -1,0 +1,27 @@
+{
+  "form": "1040",
+  "input": {
+    "taxYear": 2025,
+    "filingStatus": "single",
+    "filingMode": "cpa",
+    "taxpayer": {
+      "firstName": "Rainier",
+      "lastName": "Print & Merch LLC",
+      "ssn": "123-45-6789",
+      "dob": "1985-04-12",
+      "streetAddress": "410 Rainier Ave S",
+      "city": "Seattle",
+      "state": "WA",
+      "zip": "98108"
+    },
+    "scheduleC": [
+      {
+        "businessName": "Rainier Print & Merch LLC",
+        "principalBusinessCode": "323100",
+        "grossReceiptsCents": 27523474,
+        "returnsAndAllowancesCents": 286688,
+        "operatingExpensesCents": 13528023
+      }
+    ]
+  }
+}

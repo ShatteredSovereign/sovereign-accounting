@@ -1,0 +1,48 @@
+{
+  "form": "1065",
+  "input": {
+    "taxYear": 2025,
+    "entityName": "Cascade Civil & Excavation Partners LLC",
+    "ein": "93-6120488",
+    "grossReceiptsCents": 50667096,
+    "salariesAndWagesCents": 10200000,
+    "rentExpenseCents": 3180000,
+    "depreciationForm4562Cents": 1248000,
+    "otherDeductionsCents": 10845242,
+    "nondeductibleExpensesCents": 105800,
+    "owners": [
+      {
+        "name": "Partner A (60%)",
+        "tin": "111-11-1111",
+        "ownershipBps": 6000,
+        "guaranteedPaymentsCents": 7560000,
+        "distributionsCents": 3600000,
+        "beginningOutsideBasisCents": 2000000,
+        "recourseLiabilitiesShareCents": 1800000
+      },
+      {
+        "name": "Partner B (40%)",
+        "tin": "222-22-2222",
+        "ownershipBps": 4000,
+        "distributionsCents": 2000000,
+        "beginningOutsideBasisCents": 2500000,
+        "recourseLiabilitiesShareCents": 2255835
+      }
+    ],
+    "scheduleL": {
+      "beginning": {
+        "cashCents": 4500000,
+        "partnersCapitalCents": 4500000
+      },
+      "ending": {
+        "cashCents": 14959109,
+        "buildingsAndDepreciableAssetsCents": 6240000,
+        "accumulatedDepreciationCents": 1248000,
+        "otherAssetsCents": 617780,
+        "accountsPayableCents": 360000,
+        "mortgagesNotesBondsCents": 3695835,
+        "partnersCapitalCents": 16513054
+      }
+    }
+  }
+}

@@ -1,0 +1,53 @@
+name: PLUG 7-Case Real-UI Video E2E (v0.2.14)
+
+on:
+  push:
+    branches:
+      - test/plug-7-cases-ui-e2e
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plug-real-ui:
+    name: PLUG ${{ matrix.case_id }} (Real Windows UI + Video)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case_id: [case01, case02, case03, case04, case05, case06, case07]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Python UIA + Pillow and verify ffmpeg
+        shell: pwsh
+        run: |
+          python -m pip install --quiet uiautomation pillow
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --no-progress -y | Out-Null
+          }
+          ffmpeg -version | Select-Object -First 1
+
+      - name: Run PLUG ${{ matrix.case_id }} through real installed v0.2.14 Windows Desktop UI
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+          PLUG_CASE_ID: ${{ matrix.case_id }}
+          E2E_OUT_DIR: ${{ github.workspace }}\plug-ui-out-${{ matrix.case_id }}
+          INSTALLER_VERSION: '0.2.14'
+          INSTALLER_URL: 'https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.14/Sovereign-Suite-Setup-0.2.14.exe'
+          INSTALLER_SHA: 'ab806a1b0f32e4b224516a0770b7ae47517e23fe42c4f947530c1554065eae92'
+          UPGRADE_BASE_VERSION: '0.2.13'
+          UPGRADE_BASE_URL: ${{ matrix.case_id == 'case01' && 'https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.13/Sovereign-Suite-Setup-0.2.13.exe' || '' }}
+          UPGRADE_BASE_SHA: ${{ matrix.case_id == 'case01' && '4822e9b4a9641b851bdc70113e867bfcc028f36db1181efb6026f31604c43f2d' || '' }}
+        run: python scripts/plug_real_ui_e2e.py
+
+      - name: Upload Video, Screenshots & Summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: plug-real-ui-${{ matrix.case_id }}-v0214
+          path: plug-ui-out-${{ matrix.case_id }}
+          retention-days: 7

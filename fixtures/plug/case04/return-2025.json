@@ -1,0 +1,58 @@
+{
+  "form": "1040",
+  "input": {
+    "taxYear": 2025,
+    "filingStatus": "single",
+    "filingMode": "cpa",
+    "taxpayer": {
+      "firstName": "Alex",
+      "lastName": "Rivera",
+      "ssn": "123-45-6789",
+      "dob": "1991-08-15",
+      "streetAddress": "500 Tech Way",
+      "city": "Seattle",
+      "state": "WA",
+      "zip": "98109"
+    },
+    "w2s": [
+      {
+        "employerName": "CloudTech Inc",
+        "employerEin": "12-3456789",
+        "wagesCents": 28481400,
+        "federalWithheldCents": 6000000,
+        "socialSecurityWagesCents": 17610000,
+        "medicareWagesCents": 28481400
+      }
+    ],
+    "forms1099Int": [
+      {
+        "payerName": "Fidelity",
+        "interestCents": 257366
+      }
+    ],
+    "forms1099B": [
+      {
+        "description": "Equities & Crypto ST Net",
+        "dateAcquired": "2025-01-15",
+        "dateSold": "2025-11-20",
+        "proceedsCents": 10000000,
+        "costBasisCents": 11071616,
+        "washSaleDisallowedCents": 217760,
+        "term": "short",
+        "basisReportedToIrs": true
+      },
+      {
+        "description": "Equities & Crypto LT Net",
+        "dateAcquired": "2023-03-10",
+        "dateSold": "2025-09-10",
+        "proceedsCents": 10337040,
+        "costBasisCents": 10000000,
+        "term": "long",
+        "basisReportedToIrs": true
+      }
+    ],
+    "form6781": {
+      "section1256GainLossCents": -1365450
+    }
+  }
+}

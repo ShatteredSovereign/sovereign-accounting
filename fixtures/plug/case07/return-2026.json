@@ -1,0 +1,56 @@
+{
+  "form": "1120-S",
+  "input": {
+    "taxYear": 2026,
+    "entityName": "Red River HVAC & Mechanical Inc.",
+    "ein": "88-3419072",
+    "grossReceiptsCents": 60813672,
+    "returnsAndAllowancesCents": 85646,
+    "officerCompensationCents": 10020000,
+    "salariesAndWagesCents": 12240000,
+    "rentExpenseCents": 2640000,
+    "depreciationForm4562Cents": 2409320,
+    "otherDeductionsCents": 21641689,
+    "nondeductibleExpensesCents": 154000,
+    "distributionsCents": 2760000,
+    "owners": [
+      {
+        "name": "Jordan Alvarez",
+        "tin": "123-45-6789",
+        "ownershipBps": 10000,
+        "beginningStockBasisCents": 4934834,
+        "beginningDebtBasisCents": 2000000,
+        "shareholderLoanRepaymentsCents": 800000
+      }
+    ],
+    "scheduleM2": {
+      "beginningAaaCents": 3494834
+    },
+    "scheduleL": {
+      "beginning": {
+        "cashCents": 9349428,
+        "buildingsAndDepreciableAssetsCents": 9400000,
+        "accumulatedDepreciationCents": 3326480,
+        "otherAssetsCents": 559775,
+        "accountsPayableCents": 640970,
+        "loansFromOwnersCents": 2000000,
+        "mortgagesNotesBondsCents": 8406919,
+        "capitalStockCents": 100000,
+        "additionalPaidInCapitalCents": 1340000,
+        "retainedEarningsCents": 3494834
+      },
+      "ending": {
+        "cashCents": 14790426,
+        "buildingsAndDepreciableAssetsCents": 12200000,
+        "accumulatedDepreciationCents": 5735800,
+        "otherAssetsCents": 687200,
+        "accountsPayableCents": 760459,
+        "loansFromOwnersCents": 1200000,
+        "mortgagesNotesBondsCents": 6183516,
+        "capitalStockCents": 100000,
+        "additionalPaidInCapitalCents": 1340000,
+        "retainedEarningsCents": 12357851
+      }
+    }
+  }
+}

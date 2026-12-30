@@ -1,0 +1,48 @@
+{
+  "form": "1040",
+  "input": {
+    "taxYear": 2026,
+    "filingStatus": "single",
+    "filingMode": "cpa",
+    "taxpayer": {
+      "firstName": "Puget Crest",
+      "lastName": "Properties",
+      "ssn": "123-45-6789",
+      "dob": "1982-06-01",
+      "streetAddress": "200 Crest Dr",
+      "city": "Tacoma",
+      "state": "WA",
+      "zip": "98402"
+    },
+    "w2s": [
+      {
+        "employerName": "Primary Employer",
+        "employerEin": "12-3456789",
+        "wagesCents": 25000000,
+        "federalWithheldCents": 4000000,
+        "socialSecurityWagesCents": 18450000,
+        "medicareWagesCents": 25000000
+      }
+    ],
+    "scheduleEProperties": [
+      {
+        "propertyAddress": "Property A — STR (Passive 2026)",
+        "rentsReceivedCents": 5575610,
+        "expensesCents": 8878811,
+        "passiveActivity": true,
+        "activeParticipation": true
+      },
+      {
+        "propertyAddress": "Property B — Duplex (Passive)",
+        "rentsReceivedCents": 4094600,
+        "expensesCents": 4424045,
+        "passiveActivity": true,
+        "activeParticipation": true
+      }
+    ],
+    "form8582": {
+      "priorYearSuspendedLossCents": 380223,
+      "magiCents": 25000000
+    }
+  }
+}
