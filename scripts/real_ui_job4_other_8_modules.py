@@ -190,11 +190,21 @@ def main():
         # REQ-57 & REQ-58: Sovereign Tax Research — Search IRC 168(k) & Cohan, Verify Citations, Bookmark, Position Memo
         open_module(win, "Sovereign Tax Research")
         time.sleep(3.0)
-        try:
-            click_any(win, "Open module workspace", timeout=8)
-            time.sleep(3.5)
-        except Exception:
-            pass
+        for _ in range(3):
+            clicked_ws = False
+            for c in iter_controls(win, max_depth=30):
+                try:
+                    if c.ControlTypeName == "ButtonControl" and "open module workspace" in (c.Name or "").lower():
+                        r = c.BoundingRectangle
+                        auto.Click(int((r.left + r.right) / 2), int((r.top + r.bottom) / 2))
+                        clicked_ws = True
+                        time.sleep(4.0)
+                        break
+                except Exception:
+                    pass
+            if clicked_ws:
+                break
+            time.sleep(1.0)
         dismiss_overlays(win)
         fields = edits_with(win)
         search_box = next((c for c in fields if any(k in (c.Name or "").lower() for k in ("search", "citation", "irc", "query"))), fields[-1] if fields else None)

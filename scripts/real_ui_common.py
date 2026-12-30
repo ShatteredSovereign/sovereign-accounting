@@ -616,19 +616,19 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
     if inspect_onboarding:
         shot("j1-03-license-screen.png")
     if license_key_env and os.environ.get(license_key_env):
-        key_file = temp_dir / "sov_test_key.txt"
-        key_file.write_text(os.environ[license_key_env].strip(), encoding="utf-8")
         try:
-            click_any(win, "Import key file...", exact=False, timeout=10)
-            pick_windows_file(key_file, timeout=12)
-            time.sleep(0.8)
+            # Copy key to Windows clipboard without printing or logging it
+            subprocess.run(["powershell", "-NoProfile", "-Command", f"Set-Clipboard -Value $env:{license_key_env}"], check=True)
+            key_edit = find_ctrl(win, control_types=("EditControl", "DocumentControl"), timeout=10)
+            r = key_edit.BoundingRectangle
+            auto.Click(int((r.left + r.right) / 2), int((r.top + r.bottom) / 2))
+            time.sleep(0.3)
+            auto.SendKeys("{Ctrl}a{Ctrl}v", waitTime=0.5)
+            time.sleep(0.5)
             click_any(win, "Activate key", exact=True, timeout=10)
-            time.sleep(1.2)
+            time.sleep(1.8)
         finally:
-            try:
-                key_file.unlink()
-            except Exception:
-                pass
+            subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value ''"], check=False)
     else:
         click_any(win, "Start evaluation", exact=True, timeout=10)
     time.sleep(0.8)
@@ -683,20 +683,16 @@ def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC
         if "Welcome to Sovereign Accounting" not in txt_now and "Create Books" not in txt_now:
             break
         try:
-            vis_edits = [c for c in iter_controls(win, max_depth=38) if c.ControlTypeName == "EditControl" and is_visible_in_desktop(c) and c.BoundingRectangle.left > 220 and c.BoundingRectangle.top > 300]
-            vis_edits.sort(key=lambda c: c.BoundingRectangle.top)
-            if vis_edits:
-                e0 = vis_edits[0]
-                r0 = e0.BoundingRectangle
-                auto.Click(int((r0.left + r0.right) / 2), int((r0.top + r0.bottom) / 2))
-                time.sleep(0.25)
-                auto.SendKeys("{Ctrl}a{Back}", waitTime=0.2)
-                auto.SendKeys(client_name, waitTime=0.3)
-                time.sleep(0.4)
             auto.MoveTo(520, 420)
             for _ in range(6):
                 auto.WheelDown(5)
-                time.sleep(0.2)
+                time.sleep(0.15)
+            # Clicking Create Books with empty required Entity Name automatically focuses that exact input!
+            click_any(win, "Create Books & Open Workspace", timeout=10)
+            time.sleep(0.5)
+            auto.SendKeys("{Ctrl}a{Back}", waitTime=0.2)
+            auto.SendKeys(client_name, waitTime=0.3)
+            time.sleep(0.4)
             click_any(win, "Create Books & Open Workspace", timeout=10)
             time.sleep(4.0)
         except Exception as e:
