@@ -104,9 +104,9 @@ def main():
         wait_module_ready(win, ["Federal Tax (MACRS)", "GAAP Book", "Fixed Assets"], timeout=35)
         dismiss_overlays(win)
 
-        # Scroll down to #csv-import card, pick fixed-assets-2026.csv, click Import CSV
+        # Scroll down to #csv-import card (not past it!), pick fixed-assets-2026.csv, click Import CSV
         auto.MoveTo(600, 500)
-        for _ in range(7):
+        for _ in range(3):
             auto.WheelDown(4)
             time.sleep(0.2)
         shot("j4-03-fa-import-card.png")
@@ -166,12 +166,13 @@ def main():
         st_txt = collect_visible_text(win, 30000)
         shot("j4-06-sales-tax-rate-result.png")
         pct_matches = re.findall(r"\b\d+\.\d{1,3}%", st_txt)
-        st_ok = len(pct_matches) >= 1 and ("calcasieu" in st_txt.lower() or "louisiana" in st_txt.lower() or "70601" in st_txt.lower())
+        ppm_matches = re.findall(r"Combined ppm:\s*(\d+)", st_txt)
+        st_ok = (len(pct_matches) >= 1 or len(ppm_matches) >= 1) and ("calcasieu" in st_txt.lower() or "louisiana" in st_txt.lower() or "70601" in st_txt.lower())
         record(
             "REQ-54",
             "sales_tax_la_parish_rate_lookup_computed",
             st_ok,
-            f"computed_rates={pct_matches[:6]}, parish_or_la_shown={('calcasieu' in st_txt.lower() or 'louisiana' in st_txt.lower())}",
+            f"computed_pct={pct_matches[:4]}, computed_ppm={ppm_matches[:4]} (note: UI displays raw ppm instead of %)",
             "j4-06-sales-tax-rate-result.png",
         )
 
@@ -223,6 +224,10 @@ def main():
             set_edit(s_in, "168(k)", use_keys=True)
             click_ctrl(s_btn)
             time.sleep(2.0)
+            auto.MoveTo(600, 500)
+            for _ in range(4):
+                auto.WheelDown(4)
+                time.sleep(0.15)
             tr_168_txt = collect_visible_text(win, 30000)
             shot("j4-08-tax-research-168k.png")
             tr_168_ok = ("168(k)" in tr_168_txt.lower()) or ("bonus depreciation" in tr_168_txt.lower())

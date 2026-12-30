@@ -47,13 +47,13 @@ def main():
             "EMP-102,Marcus Fontenot,222-22-2222,salary,104000,biweekly,single,CA"
         )
         auto.MoveTo(600, 500)
-        for _ in range(5):
+        for _ in range(8):
             auto.WheelDown(4)
             time.sleep(0.2)
         csv_area = None
         for c in iter_controls(win, max_depth=35):
             try:
-                if c.ControlTypeName in ("EditControl", "DocumentControl") and ("employee id" in (c.Name or "").lower() or "csv import" in (c.Name or "").lower()):
+                if c.ControlTypeName == "EditControl" and "csv import" in (c.Name or "").lower():
                     csv_area = c
                     break
             except Exception:

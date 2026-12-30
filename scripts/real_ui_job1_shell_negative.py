@@ -126,10 +126,12 @@ def main():
         time.sleep(1.5)
         for env_var in ("APPDATA", "LOCALAPPDATA"):
             base = Path(os.environ.get(env_var, ""))
-            for sub in ("org.infinitesystems.sovereign-suite", "sovereign-suite-desktop", "SovereignSuite"):
-                setup_f = base / sub / "desktop-setup.json"
-                if setup_f.exists():
-                    setup_f.unlink()
+            if base.exists():
+                for sub in ("org.infinitesystems.sovereign-suite", "sovereign-suite-desktop", "SovereignSuite", "org.infinitesystems.sovereignsuite"):
+                    d = base / sub
+                    if d.exists():
+                        for sf in d.rglob("desktop-setup.json"):
+                            sf.unlink(missing_ok=True)
 
         subprocess.Popen([str(exe_path)])
         win3 = find_app_window(timeout=45)
