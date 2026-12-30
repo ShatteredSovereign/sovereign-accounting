@@ -27,7 +27,9 @@ V0212_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases
 V0212_SHA = "047383df50d542550f54c9f00898d758d7f23b8d145cbc495d8b642b089ce53e"
 V0213_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.13/Sovereign-Suite-Setup-0.2.13.exe"
 V0213_SHA = "4822e9b4a9641b851bdc70113e867bfcc028f36db1181efb6026f31604c43f2d"
-TARGET_VERSION = os.environ.get("SOV_TARGET_VERSION", "0.2.13")
+V0214_URL = "https://github.com/ShatteredSovereign/sovereign-accounting/releases/download/installer-v0.2.14/Sovereign-Suite-Setup-0.2.14.exe"
+V0214_SHA = "ab806a1b0f32e4b224516a0770b7ae47517e23fe42c4f947530c1554065eae92"
+TARGET_VERSION = os.environ.get("SOV_TARGET_VERSION", "0.2.14")
 
 for d in (OUT_DIR, SHOTS_DIR, VIDEOS_DIR, FIXTURES_DIR):
     d.mkdir(parents=True, exist_ok=True)
@@ -425,7 +427,7 @@ def click_drawer_close(win, timeout: float = 3.0):
             try:
                 if c.ControlTypeName == "ButtonControl" and (c.Name or "").strip() == "Close":
                     r = c.BoundingRectangle
-                    if r.top > win_top + 45 and is_visible_in_desktop(c):
+                    if r.top > win_top + 45 and r.width() > 10 and r.height() > 10:
                         bring_app_front(win)
                         click_ctrl(c)
                         time.sleep(0.5)
@@ -566,7 +568,8 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
 
     temp_dir = Path(os.environ.get("RUNNER_TEMP", str(OUT_DIR)))
     ver = version or TARGET_VERSION
-    url, sha = (V0212_URL, V0212_SHA) if ver == "0.2.12" else (V0213_URL, V0213_SHA)
+    ver_map = {"0.2.12": (V0212_URL, V0212_SHA), "0.2.13": (V0213_URL, V0213_SHA), "0.2.14": (V0214_URL, V0214_SHA)}
+    url, sha = ver_map.get(ver, (V0214_URL, V0214_SHA))
     exe_setup = temp_dir / f"Sovereign-Suite-Setup-{ver}.exe"
     download_verified(url, exe_setup, sha)
     run_nsis_installer_ui(exe_setup, ver)
@@ -617,19 +620,34 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
         shot("j1-03-license-screen.png")
     if license_key_env and os.environ.get(license_key_env):
         key_val = os.environ[license_key_env].strip()
-        key_edit = find_ctrl(win, control_types=("EditControl", "DocumentControl"), timeout=10)
+        # Use EditControl ONLY (never DocumentControl, which matches the whole WebView2 page)
+        key_edit = find_ctrl(win, control_types=("EditControl",), timeout=10)
         r = key_edit.BoundingRectangle
         auto.Click(int((r.left + r.right) / 2), int((r.top + r.bottom) / 2))
         time.sleep(0.25)
-        try:
-            key_edit.GetValuePattern().SetValue(key_val)
-            time.sleep(0.2)
-            auto.SendKeys("{End} {Back}", waitTime=0.3)
-        except Exception:
-            set_edit(key_edit, key_val, use_keys=True)
+        subprocess.run(["clip"], input=key_val.encode("utf-8"), check=True)
+        auto.SendKeys("{Ctrl}a{Ctrl}v", waitTime=0.4)
         time.sleep(0.5)
         click_any(win, "Activate key", exact=True, timeout=10)
         time.sleep(2.5)
+        # Fallback: if still on License key screen, use Import key file... with a temp file (deleted immediately)
+        if "partner profile" not in collect_visible_text(win, 8000).lower():
+            tmp_key = Path(os.environ.get("RUNNER_TEMP", str(OUT_DIR))) / "tmp_sov_key.lic"
+            try:
+                tmp_key.write_text(key_val, encoding="utf-8")
+                click_any(win, "Import key file", exact=False, timeout=8)
+                pick_windows_file(tmp_key, timeout=10)
+                time.sleep(1.5)
+                try:
+                    click_any(win, "Activate key", exact=True, timeout=4)
+                    time.sleep(2.0)
+                except Exception:
+                    pass
+            finally:
+                try:
+                    tmp_key.unlink(missing_ok=True)
+                except Exception:
+                    pass
     else:
         click_any(win, "Start evaluation", exact=True, timeout=10)
     time.sleep(0.8)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Job 5: Real Signed License Key Activation (KEY_CATHERINE_CLIENT_1), Relaunch & 0.2.12 -> 0.2.13 Upgrade Byte-Identical Check."""
+"""Job 5: Real Signed License Key Activation (KEY_CATHERINE_CLIENT_1), Relaunch & 0.2.13 -> 0.2.14 Upgrade Byte-Identical Check."""
 import hashlib
 import os
 import subprocess
@@ -8,7 +8,7 @@ from pathlib import Path
 
 os.environ["E2E_JOB_NAME"] = "job5-license-key-and-upgrade"
 from real_ui_common import (
-    DATA_DIR, OUT_DIR, V0213_SHA, V0213_URL, VideoRecorder,
+    DATA_DIR, OUT_DIR, V0214_SHA, V0214_URL, VideoRecorder,
     bootstrap_accounting_client, bring_app_front, click_any, collect_visible_text,
     download_verified, find_app_window, find_exe, fresh_install_and_onboard_0212,
     kill_app, record, run_nsis_installer_ui, save_summary, shot
@@ -52,31 +52,31 @@ def main():
     v1 = VideoRecorder("j5-01-real-key-activation-relaunch-upgrade.mp4")
     v1.start()
     try:
-        # 1. Clean install 0.2.12 and activate real signed key during onboarding (never printed!)
+        # 1. Clean install 0.2.13 and activate real signed key during onboarding (never printed!)
         win, exe_path, _info = fresh_install_and_onboard_0212(
             firm_name="Catherine L. Dupuis, CPA",
             inspect_onboarding=False,
-            version="0.2.12",
+            version="0.2.13",
             license_key_env="SOVEREIGN_TEST_LICENSE_KEY",
         )
         time.sleep(2.0)
-        home_0212 = collect_visible_text(win, 15000)
-        shot("j5-01-licensed-home-0212.png")
-        not_eval = "evaluation" not in home_0212.lower()
-        has_modules = "module" in home_0212.lower()
-        has_ver_12 = "0.2.12" in home_0212
+        home_0213 = collect_visible_text(win, 15000)
+        shot("j5-01-licensed-home-0213.png")
+        not_eval = "evaluation" not in home_0213.lower()
+        has_modules = "module" in home_0213.lower()
+        has_ver_12 = "0.2.13" in home_0213
         record(
             "KEY-01",
-            "real_signed_key_activated_0212",
+            "real_signed_key_activated_0213",
             not_eval and has_modules and has_ver_12,
-            f"v0.2.12={has_ver_12}, not_evaluation={not_eval}, modules_shown={has_modules}, header_snippet={home_0212[:240]}",
-            "j5-01-licensed-home-0212.png",
+            f"v0.2.13={has_ver_12}, not_evaluation={not_eval}, modules_shown={has_modules}, header_snippet={home_0213[:240]}",
+            "j5-01-licensed-home-0213.png",
         )
 
         # 2. Create real client books in Sovereign Accounting so Data Folder has books + license
         bootstrap_accounting_client(win, "Catherine Alpha Client LLC")
         time.sleep(2.0)
-        shot("j5-02-books-created-0212.png")
+        shot("j5-02-books-created-0213.png")
 
         # 3. Relaunch app and confirm key & tier survive relaunch
         kill_app()
@@ -97,29 +97,29 @@ def main():
             "j5-03-relaunch-preserves-key.png",
         )
 
-        # 4. Click Check for Updates in 0.2.12 -> verify update UI detects 0.2.13
+        # 4. Click Check for Updates in 0.2.13 -> verify update UI detects 0.2.14
         try:
             click_any(win2, "Check for Updates", timeout=10)
             time.sleep(4.0)
         except Exception as e:
             print(f"[Check for Updates] {e}", flush=True)
         upd_txt = collect_visible_text(win2, 15000)
-        shot("j5-04-check-for-updates-0212.png")
+        shot("j5-04-check-for-updates-0213.png")
         record(
             "KEY-03",
-            "check_for_updates_detects_0213",
-            ("0.2.13" in upd_txt) or ("update" in upd_txt.lower()),
-            f"Check for Updates UI checked (0.2.13 visible={'0.2.13' in upd_txt})",
-            "j5-04-check-for-updates-0212.png",
+            "check_for_updates_detects_0214",
+            ("0.2.14" in upd_txt) or ("update" in upd_txt.lower()),
+            f"Check for Updates UI checked (0.2.14 visible={'0.2.14' in upd_txt})",
+            "j5-04-check-for-updates-0213.png",
         )
 
-        # 5. Upgrade 0.2.12 -> 0.2.13 via NSIS installer (preserving Data Folder, books & license)
+        # 5. Upgrade 0.2.13 -> 0.2.14 via NSIS installer (preserving Data Folder, books & license)
         kill_app()
         time.sleep(2.0)
         temp_dir = Path(os.environ.get("RUNNER_TEMP", str(OUT_DIR)))
-        setup_0213 = temp_dir / "Sovereign-Suite-Setup-0.2.13.exe"
-        download_verified(V0213_URL, setup_0213, V0213_SHA)
-        run_nsis_installer_ui(setup_0213, "0.2.13")
+        setup_0214 = temp_dir / "Sovereign-Suite-Setup-0.2.14.exe"
+        download_verified(V0214_URL, setup_0214, V0214_SHA)
+        run_nsis_installer_ui(setup_0214, "0.2.14")
         post_install_hashes = snapshot_durable_state()
 
         # Compare desktop-setup.json and every books/license file byte-for-byte
@@ -129,21 +129,21 @@ def main():
                 mismatches.append(f"{k}: {v[:12]} -> {str(post_install_hashes.get(k))[:12]}")
         byte_identical = len(pre_upgrade_hashes) > 0 and len(mismatches) == 0
 
-        # Launch upgraded 0.2.13 and confirm Desktop 0.2.13 + licensed tier still active
+        # Launch upgraded 0.2.14 and confirm Desktop 0.2.14 + licensed tier still active
         exe_after = find_exe()
         subprocess.Popen([str(exe_after)])
         win3 = find_app_window(timeout=45)
         time.sleep(3.0)
         bring_app_front(win3)
         after_txt = collect_visible_text(win3, 15000)
-        shot("j5-05-upgraded-0213-licensed.png")
-        upgraded_ok = ("0.2.13" in after_txt) and ("evaluation" not in after_txt.lower()) and ("catherine" in after_txt.lower())
+        shot("j5-05-upgraded-0214-licensed.png")
+        upgraded_ok = ("0.2.14" in after_txt) and ("evaluation" not in after_txt.lower()) and ("catherine" in after_txt.lower())
         record(
             "KEY-04",
-            "upgrade_0212_to_0213_preserves_key_and_data_byte_identical",
+            "upgrade_0213_to_0214_preserves_key_and_data_byte_identical",
             byte_identical and upgraded_ok,
-            f"v0.2.13={('0.2.13' in after_txt)}, licensed_after={('evaluation' not in after_txt.lower())}, files_hashed={len(pre_upgrade_hashes)}, mismatches={mismatches[:5]}",
-            "j5-05-upgraded-0213-licensed.png",
+            f"v0.2.14={('0.2.14' in after_txt)}, licensed_after={('evaluation' not in after_txt.lower())}, files_hashed={len(pre_upgrade_hashes)}, mismatches={mismatches[:5]}",
+            "j5-05-upgraded-0214-licensed.png",
         )
     finally:
         v1.stop()

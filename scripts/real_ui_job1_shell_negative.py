@@ -72,7 +72,7 @@ def main():
         upd_txt = collect_visible_text(win, 12000)
         shot("j1-06-check-updates.png")
         record("REQ-04", "check_for_updates_ui",
-               any(k in upd_txt.lower() for k in ("up to date", "0.2.13", "latest", "update")),
+               any(k in upd_txt.lower() for k in ("up to date", TARGET_VERSION, "latest", "update")),
                f"Check for Updates UI: {upd_txt[:200]}", "j1-06-check-updates.png")
 
         # REQ-09: Assistant drawer — no-key deterministic quick lookups + 3rd-grade BYOK + paste/save key
@@ -124,8 +124,8 @@ def main():
                     feat_ok = "feature" in t.lower() or "request" in t.lower()
                 closed = click_drawer_close(win, timeout=3)
                 if not closed:
-                    auto.Click(770, 650)
-                    time.sleep(0.5)
+                    auto.SendKeys("{Esc}", waitTime=0.4)
+                    time.sleep(0.4)
                 time.sleep(0.5)
             except Exception as e:
                 print(f"[FEEDBACK CHECK] {btn_lbl}: {e}", flush=True)
@@ -211,9 +211,13 @@ def main():
         dismiss_overlays(win)
         theme_ok = False
         try:
-            # Close Feature Request drawer unconditionally if open (Close button at x=768, y=650)
-            auto.Click(768, 650)
-            time.sleep(0.6)
+            # Close Feature Request drawer if still open (find actual Close button below titlebar)
+            for _ in range(3):
+                if "what happened?" not in collect_visible_text(win, 8000).lower():
+                    break
+                if not click_drawer_close(win, timeout=2):
+                    auto.SendKeys("{Esc}", waitTime=0.3)
+                time.sleep(0.5)
             before_t = shot("j1-14a-dark-theme.png")
             click_any(win, "Light theme", timeout=8)
             time.sleep(1.8)
