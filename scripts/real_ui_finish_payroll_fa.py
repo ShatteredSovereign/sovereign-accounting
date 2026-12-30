@@ -354,6 +354,16 @@ def payroll(win):
         except Exception as e:
             log(aid, e)
 
+    try:
+        pr = section(win, "payroll-runs", timeout=5)
+        bring_on_screen(pr)
+        wheel(1)
+        shot("p-07b-run-detail-register.png")
+        wheel(1)
+        shot("p-07c-run-detail-register-2.png")
+    except Exception as e:
+        log("detail", e)
+
     # Exports
     before = snapshot_files()
     (TEXT_DIR / "files-before-exports.json").write_text(json.dumps(sorted(before), indent=1), encoding="utf-8")
@@ -433,7 +443,7 @@ def fixed_assets(win):
         time.sleep(1.0)
         shot("f-06-import-file-chosen.png")
         dump_controls(win, "f-06-controls.tsv")
-        btns = [c for c in iter_controls(card, max_depth=12) if c.ControlTypeName == "ButtonControl" and "import" in (c.Name or "").lower()]
+        btns = [c for c in iter_controls(card, max_depth=12) if c.ControlTypeName == "ButtonControl" and (c.Name or "").strip().lower() == "import spreadsheet"]
         log("import buttons", [b.Name for b in btns])
         if btns:
             press(btns[0])
@@ -457,6 +467,14 @@ def fixed_assets(win):
         except Exception as e:
             log(aid, e)
     dump_controls(win, "f-11-controls.tsv")
+    try:
+        s_ = section(win, "schedule", timeout=5)
+        bring_on_screen(s_)
+        shot("f-12-schedule-detail.png")
+        wheel(1)
+        shot("f-13-schedule-detail-2.png")
+    except Exception as e:
+        log("schedule detail", e)
 
 
 def main():
