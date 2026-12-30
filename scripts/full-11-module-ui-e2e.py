@@ -721,12 +721,20 @@ def wf_tax_prep(win):
             except Exception:
                 double_click_at((r.left + r.right) // 2, (r.top + r.bottom) // 2)
             time.sleep(1.5)
-            after = collect_visible_text(win, 16000)
-            # The hidden drawer heading is always "Glass-Box Workpaper", so require content that only
-            # exists after a box is opened: the workpaper grid columns or the source pass-through view.
-            if ("Save Override Adjustment" in after) or ("AUTO-FLOW" in after.upper() and "DELTA" in after.upper()) or ("Source document (1-to-1 pass-through)" in after) or ("Glass-Box Workpaper ·" in after) or ("Glass-Box Workpaper \u00b7" in after):
+            # On a 1024x768 runner the drawer stacks below the form pages; scroll so it is on screen in the video.
+            auto.MoveTo(600, 500)
+            for _ in range(6):
+                auto.WheelDown(5)
+                time.sleep(0.25)
+            time.sleep(0.6)
+            after = collect_visible_text(win, 24000)
+            # Proof must be content that exists ONLY after a box drill-down opens the Glass-Box drawer.
+            # Do NOT use AUTO-FLOW/DELTA: the hidden Form 1116 sheet carries those column headers, which
+            # produced a false PASS in run 52650571563 while the video showed no drawer.
+            proof = [k for k in ("Save Override Adjustment", "Glass-Box Workpaper ·", "Source document (1-to-1 pass-through)", "Add Row") if k in after]
+            if proof:
                 drilled = True
-                drill_detail = f"double-clicked box '{(b.Name or '').strip()}'"
+                drill_detail = f"double-clicked box '{(b.Name or '').strip()}'; drawer proof={proof}"
                 break
         except Exception as e:
             drill_detail = str(e)
