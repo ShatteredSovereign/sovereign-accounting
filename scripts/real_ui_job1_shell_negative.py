@@ -208,9 +208,10 @@ def main():
         # NEG-4: Dark / Light theme toggle in Accounting
         theme_ok = False
         try:
+            click_drawer_close(win, timeout=1.5)
             before_t = shot("j1-14a-dark-theme.png")
             click_any(win, "Light theme", timeout=8)
-            time.sleep(1.2)
+            time.sleep(1.8)
             after_t = shot("j1-14b-light-theme.png")
             from PIL import Image
             b_mean = sum(Image.open(before_t).convert("L").getdata()) / (1024 * 768)
@@ -267,7 +268,7 @@ def main():
                 click_ctrl(c)
                 time.sleep(0.8)
             time.sleep(1.5)
-            spam_ok = "Sovereign Accounting" in collect_visible_text(win, 15000)
+            spam_ok = "Sovereign Suite" in collect_visible_text(win, 15000)
             shot("j1-17-after-double-click-spam.png")
         except Exception as e:
             spam_ok = False

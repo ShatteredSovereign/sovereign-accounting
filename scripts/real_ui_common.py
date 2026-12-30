@@ -307,8 +307,8 @@ def click_ctrl(ctrl):
     try:
         r = ctrl.BoundingRectangle
         if r.width() > 2 and r.height() > 2:
-            x = (r.left + r.right) // 2
-            y = (r.top + r.bottom) // 2
+            x = max(10, min(1015, (r.left + r.right) // 2))
+            y = max(45, min(705, (r.top + r.bottom) // 2))
             auto.Click(x, y)
             return
     except Exception:
@@ -599,29 +599,45 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
     click_any(win, "Set up solo or main firm computer", exact=False, timeout=10)
     time.sleep(0.8)
 
-    # Step 4: Data Folder
-    folder_edit = find_ctrl(win, control_types=("EditControl",), timeout=10)
-    set_edit(folder_edit, str(DATA_DIR), use_keys=True)
-    time.sleep(0.4)
-    click_any(win, "Use this folder", exact=True, timeout=10)
-    time.sleep(0.8)
-
-    # Step 5: License key screen (SOV1)
-    lic_txt = collect_visible_text(win, 12000)
-    info["lic_txt"] = lic_txt
-    if inspect_onboarding:
-        shot("j1-03-license-screen.png")
-    click_any(win, "Start evaluation", exact=True, timeout=10)
-    time.sleep(0.8)
-
-    # Step 6: Partner profile & TOTP 2FA (REQ-13)
-    partner_txt = collect_visible_text(win, 12000)
-    info["partner_txt"] = partner_txt
-    if inspect_onboarding:
-        shot("j1-04-partner-totp.png")
-    partner_edit = find_ctrl(win, control_types=("EditControl",), timeout=10)
-    set_edit(partner_edit, firm_name, use_keys=True)
-    time.sleep(0.4)
-    click_any(win, "Finish setup", exact=True, timeout=10)
-    time.sleep(2.5)
-    return win, exe_path, info
+def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC"):
+    """Open Sovereign Accounting, accept Terms, and create client via exact setup wizard fields."""
+    open_module(win, "Sovereign Accounting", wait_sec=5.0)
+    wait_module_ready(win, ["Terms of Use", "Welcome to Sovereign Accounting", "Reports & Tax Packet"], timeout=35)
+    try:
+        t_name = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-name", timeout=6)
+        set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
+        terms_cb = find_ctrl(win, control_types=("CheckBoxControl",), automation_id="sov-terms-agree", timeout=5)
+        click_ctrl(terms_cb)
+        click_any(win, "Accept Terms", timeout=8)
+        time.sleep(2.5)
+    except Exception:
+        pass
+    dismiss_overlays(win)
+    # Fill '2. Name your books or client entity' (placeholder 'e.g. Bayou Craft LLC')
+    txt = collect_visible_text(win, 12000)
+    if "Welcome to Sovereign Accounting" in txt or "Name your books" in txt:
+        target = None
+        for c in iter_controls(win, max_depth=30):
+            try:
+                if c.ControlTypeName == "EditControl":
+                    nm = (c.Name or "").lower()
+                    aid = (c.AutomationId or "").lower()
+                    if any(k in nm for k in ("bayou", "name your books", "client", "entity")) or "client" in aid or "name" in aid:
+                        target = c
+                        break
+            except Exception:
+                continue
+        if target is None:
+            es = [c for c in iter_controls(win, max_depth=30) if c.ControlTypeName == "EditControl" and is_visible_in_desktop(c)]
+            if es:
+                target = es[0]
+        if target is not None:
+            set_edit(target, client_name, use_keys=True)
+            time.sleep(0.4)
+        # Scroll down inside page so 'Create Books & Open Workspace' is well above taskbar
+        auto.MoveTo(520, 400)
+        auto.WheelDown(4)
+        time.sleep(0.4)
+        click_any(win, "Create Books & Open Workspace", timeout=10)
+        time.sleep(3.5)
+    dismiss_overlays(win)

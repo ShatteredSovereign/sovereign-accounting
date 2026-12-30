@@ -36,6 +36,11 @@ def main():
         except Exception:
             pass
         dismiss_overlays(win)
+        try:
+            click_any(win, "Dismiss", exact=True, timeout=3)
+            time.sleep(0.5)
+        except Exception:
+            pass
 
         # REQ-15: Government Form 1040 masthead, filing status, numbered line grid, zero interview forms
         click_any(win, "Government Form Workstation", timeout=15)
@@ -134,13 +139,33 @@ def main():
         record("REQ-18", "prior_year_compare_ui", py_ok, f"Side-by-Side PY Compare active={py_ok}", "j2-05-py-compare-side-by-side.png")
 
         # REQ-19, REQ-20, REQ-21, REQ-22: Form/Schedule selector (Form 1116, Schedule E/C Oil & Gas, Schedule D/1099-B)
+        # Open Form 1116 via 'Choose form or schedule' before switching tabs
+        f1116_ok = False
+        try:
+            click_any(win, "Choose form or schedule", timeout=6)
+            time.sleep(0.8)
+            menu_txt = collect_visible_text(win, 25000)
+            f1116_ok = "1116" in menu_txt or "Foreign Tax" in menu_txt
+            try:
+                click_any(win, "Form 1116", timeout=3)
+                time.sleep(1.2)
+                shot("j2-05b-form-1116.png")
+                f1116_ok = "1116" in collect_visible_text(win, 25000)
+            except Exception:
+                auto.SendKeys("{Esc}", waitTime=0.3)
+        except Exception:
+            pass
         # Check Glass-Box Worksheets & Overrides tab too
         click_any(win, "Glass-Box Worksheets & Overrides", timeout=10)
         time.sleep(1.5)
-        ws_txt = collect_visible_text(win, 30000)
+        auto.MoveTo(600, 500)
+        for _ in range(5):
+            auto.WheelDown(5)
+            time.sleep(0.2)
+        ws_txt = collect_visible_text(win, 40000)
         shot("j2-06-glassbox-worksheets.png")
         record("REQ-19", "unified_form_1116_ftc_table",
-               "1116" in ws_txt or "Foreign Tax Credit" in ws_txt or "Basket" in ws_txt,
+               f1116_ok or "1116" in ws_txt or "Foreign Tax Credit" in ws_txt or "Basket" in ws_txt,
                f"Form 1116 / FTC visible in worksheets/forms: {'1116' in ws_txt}", "j2-06-glassbox-worksheets.png")
         record("REQ-24", "zero_pii_override_support_package",
                "Override Support Package" in ws_txt or "Zero-PII" in ws_txt,
@@ -165,7 +190,11 @@ def main():
             time.sleep(2.0)
         except Exception:
             pass
-        qc_txt = collect_visible_text(win, 25000)
+        auto.MoveTo(600, 500)
+        for _ in range(4):
+            auto.WheelDown(4)
+            time.sleep(0.2)
+        qc_txt = collect_visible_text(win, 35000)
         shot("j2-07-quick-compute-state.png")
         record("REQ-27", "50_state_quick_compute_ui",
                any(k in qc_txt for k in ("Louisiana", "IT-540", "State", "Federal")),

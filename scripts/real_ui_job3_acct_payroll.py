@@ -7,7 +7,7 @@ import uiautomation as auto
 
 os.environ["E2E_JOB_NAME"] = "job3-accounting-and-payroll"
 from real_ui_common import (
-    FIXTURES_DIR, VideoRecorder, bring_app_front, check_numeric_column_alignment,
+    FIXTURES_DIR, VideoRecorder, bootstrap_accounting_client, bring_app_front, check_numeric_column_alignment,
     click_any, click_drawer_close, click_ctrl, collect_visible_text, dismiss_overlays, edits_with,
     find_ctrl, fresh_install_and_onboard_0212, iter_controls, open_module,
     pick_windows_file, record, save_summary, set_edit, shot, wait_module_ready, wait_text
@@ -54,29 +54,7 @@ def main():
     v1 = VideoRecorder("j3-01-accounting-deep-features.mp4")
     v1.start()
     try:
-        open_module(win, "Sovereign Accounting", wait_sec=5.0)
-        wait_module_ready(win, ["Terms of Use", "Create Books", "Reports & Tax Packet"], timeout=35)
-        try:
-            t_name = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-name", timeout=8)
-            set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
-            terms_cb = find_ctrl(win, control_types=("CheckBoxControl",), automation_id="sov-terms-agree", timeout=6)
-            click_ctrl(terms_cb)
-            click_any(win, "Accept Terms", timeout=8)
-            time.sleep(2.5)
-        except Exception:
-            pass
-        dismiss_overlays(win)
-
-        # Create Bayou Timber Supply LLC
-        try:
-            name_edits = edits_with(win, "Client") or edits_with(win, "Business") or edits_with(win)[:1]
-            if name_edits:
-                set_edit(name_edits[0], "Bayou Timber Supply LLC", use_keys=True)
-            click_any(win, "Create Books & Open Workspace", timeout=10)
-            time.sleep(3.0)
-        except Exception as e:
-            print(f"[SA create client] {e}", flush=True)
-        dismiss_overlays(win)
+        bootstrap_accounting_client(win, "Bayou Timber Supply LLC")
         shot("j3-01-acct-workspace.png")
 
         # REQ-43: Check Multi-industry presets (+ New Books)
