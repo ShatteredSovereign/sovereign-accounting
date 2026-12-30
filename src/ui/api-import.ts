@@ -5,7 +5,13 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Books } from '../core/index.ts';
-import { assertPdfMagicBytes, extractPdfForIntake, parseBankCsv, parseOfxStatement } from '../intake/index.ts';
+import {
+  assertPdfMagicBytes,
+  extractPdfForIntake,
+  parseBankCsv,
+  parseOfxStatement,
+  readCardPdfStatement,
+} from '../intake/index.ts';
 import { proposeBankImportRows, type BankImportProposeResult } from '../intake/bank-import-propose.ts';
 import { importXlsxEdits } from '../xlsx/index.ts';
 import { importTrialBalanceCsv, shouldImportTrialBalance } from './api-buyer.ts';
@@ -39,11 +45,35 @@ function fromPropose(format: string, proposed: BankImportProposeResult): UiImpor
   };
 }
 
-async function ingestPdfBytes(rawBytes: Buffer): Promise<UiImportResult> {
+interface ExtensionIngestOpts {
+  readonly lowerName: string;
+  readonly filePath: string;
+  readonly bankAccount: string;
+  readonly sourceNo: string;
+  readonly actor: string;
+}
+
+async function ingestPdfBytes(books: Books, rawBytes: Buffer, opts: ExtensionIngestOpts): Promise<UiImportResult> {
   assertPdfMagicBytes(rawBytes);
+  const cardRead = readCardPdfStatement(rawBytes, opts.filePath);
+  if (cardRead.statement.rows.length > 0) {
+    const rows = cardRead.statement.rows.map((r) => ({
+      date: r.txnDate,
+      description: r.description,
+      amountCents: r.amountCents,
+      fitId: r.transactionId,
+    }));
+    return fromPropose('pdf', proposeBankImportRows(books, rows, {
+      bankAccount: opts.bankAccount,
+      sourceNo: opts.sourceNo,
+      actor: opts.actor,
+      profile: cardRead.statement.profile,
+    }));
+  }
   try {
     await extractPdfForIntake(rawBytes);
   } catch (err) {
+    // intentional-fallback: optional sovereign-pdf-extract plugin may not be installed for non-card PDFs
     const msg = err instanceof Error ? err.message : '';
     if (!msg.includes('sovereign-pdf-extract')) throw err;
   }
@@ -62,12 +92,12 @@ function ofxRows(rawBytes: Buffer): { readonly date: string; readonly descriptio
 async function ingestByExtension(
   books: Books,
   rawBytes: Buffer,
-  opts: { readonly lowerName: string; readonly bankAccount: string; readonly sourceNo: string; readonly actor: string },
+  opts: ExtensionIngestOpts,
 ): Promise<UiImportResult> {
   if (opts.lowerName.endsWith('.ofx') || opts.lowerName.endsWith('.qfx') || opts.lowerName.endsWith('.qbo')) {
     return fromPropose('ofx', proposeBankImportRows(books, ofxRows(rawBytes), { ...opts, profile: 'ofx' }));
   }
-  if (opts.lowerName.endsWith('.pdf')) return ingestPdfBytes(rawBytes);
+  if (opts.lowerName.endsWith('.pdf')) return ingestPdfBytes(books, rawBytes, opts);
   const stmt = parseBankCsv(rawBytes);
   if (stmt.realization) return emptyResult('csv', []);
   const rows = stmt.rows.map((r) => ({ date: r.date, description: r.description, amountCents: r.amountCents }));
@@ -109,6 +139,7 @@ export function importUploadedFile(
   }
   return ingestByExtension(books, input.rawBytes, {
     lowerName,
+    filePath,
     bankAccount: input.bankAccount,
     sourceNo: books.addSource({ path: filePath, provenance: 'client' }, actor).displayNo,
     actor,

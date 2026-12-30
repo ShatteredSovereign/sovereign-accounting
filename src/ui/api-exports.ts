@@ -17,6 +17,8 @@ import type { UiWorkspaceSession } from './workspace-state.ts';
 
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
+const MIN_EXPORT_TAX_YEAR = 2000;
+const MAX_EXPORT_TAX_YEAR = 2100;
 
 const BOOKKEEPING_FORMATS: Readonly<Record<string, ExportFormat>> = {
   qbo: 'qbo-csv',
@@ -72,8 +74,18 @@ function sendOrganizerExport(session: UiWorkspaceSession, books: Books, res: Ser
   sendDownload(res, { filename: 'client-organizer.html', contentType: 'text/html; charset=utf-8', body: renderOrganizerHtml(packet) });
 }
 
-function sendTaxHandoffExport(session: UiWorkspaceSession, books: Books, res: ServerResponse): void {
-  const year = session.contextBus.getState().taxYear || new Date().getUTCFullYear();
+function resolveExportTaxYear(session: UiWorkspaceSession, taxYearParam?: string | null): number | null {
+  if (taxYearParam === undefined || taxYearParam === null || taxYearParam.trim() === '') {
+    return session.contextBus.getState().taxYear || new Date().getUTCFullYear();
+  }
+  const parsed = Number(taxYearParam);
+  if (!Number.isInteger(parsed) || parsed < MIN_EXPORT_TAX_YEAR || parsed > MAX_EXPORT_TAX_YEAR) return null;
+  return parsed;
+}
+
+function sendTaxHandoffExport(session: UiWorkspaceSession, books: Books, res: ServerResponse, taxYearParam?: string | null): void {
+  const year = resolveExportTaxYear(session, taxYearParam);
+  if (year === null) { sendJson(res, HTTP_BAD_REQUEST, { error: 'Invalid taxYear parameter' }); return; }
   const out = exportBooksTaxHandoff(books, { taxYear: year, tier: session.activeTier });
   const payload = session.lastAttestation
     ? JSON.stringify({ ...JSON.parse(out.content), preFilingAttestation: session.lastAttestation }, null, 2)
@@ -82,12 +94,13 @@ function sendTaxHandoffExport(session: UiWorkspaceSession, books: Books, res: Se
 }
 
 /** Handles `GET /api/export?format=...` against the active Books SQLite database. */
-function dispatchExport(session: UiWorkspaceSession, books: Books, format: string, res: ServerResponse): void {
+function dispatchExport(session: UiWorkspaceSession, books: Books, req: { readonly format: string; readonly taxYearParam?: string | null }, res: ServerResponse): void {
+  const { format, taxYearParam } = req;
   if (format === 'xlsx') {
     sendDownload(res, { filename: 'sovereign-books.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: exportBooksXlsx(books) });
     return;
   }
-  if (format === 'tax-handoff') { sendTaxHandoffExport(session, books, res); return; }
+  if (format === 'tax-handoff') { sendTaxHandoffExport(session, books, res, taxYearParam); return; }
   if (format === 'organizer') { sendOrganizerExport(session, books, res); return; }
   const mapped = BOOKKEEPING_FORMATS[format];
   if (mapped === undefined) { sendJson(res, HTTP_BAD_REQUEST, { error: `Unsupported export format: ${format}` }); return; }
@@ -96,11 +109,11 @@ function dispatchExport(session: UiWorkspaceSession, books: Books, format: strin
 }
 
 /** Handles `GET /api/export?format=...` against the active Books SQLite database. */
-export function handleExportRoute(session: UiWorkspaceSession, format: string, res: ServerResponse): void {
+export function handleExportRoute(session: UiWorkspaceSession, format: string, res: ServerResponse, taxYearParam?: string | null): void {
   if (session.activeBooksPath === null) { sendJson(res, HTTP_BAD_REQUEST, { error: 'No active books initialized' }); return; }
   const books = Books.open(session.activeBooksPath);
   try {
-    dispatchExport(session, books, format, res);
+    dispatchExport(session, books, { format, taxYearParam: taxYearParam ?? null }, res);
   } finally {
     books.close();
   }

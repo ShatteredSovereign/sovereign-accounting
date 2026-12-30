@@ -150,7 +150,7 @@ export async function handleCoreApiRoute(
   const searchParams = route.searchParams ?? new URLSearchParams();
   const key = `${(req.method ?? 'GET').toUpperCase()} ${route.pathname}`;
   if (key === 'POST /api/debug-log') { await handleDebugLog(req, res, debugLogger); return true; }
-  if (key === 'GET /api/export') { handleExportRoute(session, searchParams.get('format') ?? '', res); return true; }
+  if (key === 'GET /api/export') { handleExportRoute(session, searchParams.get('format') ?? '', res, searchParams.get('taxYear')); return true; }
   const coreHandler = CORE_API_ROUTES.get(key);
   if (coreHandler !== undefined) { await coreHandler(session, req, res); return true; }
   return dispatchExtendedApi(session, req, res, { pathname: route.pathname, searchParams, debugLogger });
