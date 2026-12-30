@@ -321,11 +321,30 @@ def click_ctrl(ctrl):
 
 def click_any(win, label: str, timeout: float = 10.0, exact: bool = False):
     types = ("ButtonControl", "HyperlinkControl", "TabItemControl", "ListItemControl", "MenuItemControl", "CheckBoxControl", "TextControl")
-    c = find_ctrl(win, control_types=types, exact_name=label if exact else None, name_sub=None if exact else label, timeout=timeout)
-    bring_app_front(win)
-    click_ctrl(c)
-    time.sleep(0.6)
-    return c
+    win_top = win.BoundingRectangle.top
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        for c in iter_controls(win, max_depth=32):
+            try:
+                if c.ControlTypeName not in types:
+                    continue
+                nm = (c.Name or "").strip()
+                if exact and nm != label:
+                    continue
+                if not exact and label.lower() not in nm.lower():
+                    continue
+                r = c.BoundingRectangle
+                # Never click native window title-bar buttons (Close / Maximize / Minimize)
+                if r.top <= win_top + 38 and nm in ("Close", "Maximize", "Minimize", "Restore"):
+                    continue
+                bring_app_front(win)
+                click_ctrl(c)
+                time.sleep(0.6)
+                return c
+            except Exception:
+                continue
+        time.sleep(0.4)
+    raise RuntimeError(f"Control not found: label={label} exact={exact}")
 
 
 def set_edit(ctrl, value: str, use_keys: bool = True):
@@ -395,8 +414,28 @@ def edits_with(win, placeholder_sub: str = None, automation_id: str = None):
     return out
 
 
+def click_drawer_close(win, timeout: float = 3.0):
+    """Click an in-page Close button strictly below the native title bar (never the window X button!)."""
+    win_top = win.BoundingRectangle.top
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        for c in iter_controls(win, max_depth=30):
+            try:
+                if c.ControlTypeName == "ButtonControl" and (c.Name or "").strip() == "Close":
+                    r = c.BoundingRectangle
+                    if r.top > win_top + 45 and is_visible_in_desktop(c):
+                        bring_app_front(win)
+                        click_ctrl(c)
+                        time.sleep(0.5)
+                        return True
+            except Exception:
+                continue
+        time.sleep(0.3)
+    return False
+
+
 def dismiss_overlays(win):
-    for label in ("Skip", "Got it", "Close"):
+    for label in ("Skip", "Got it"):
         try:
             b = find_ctrl(win, control_types=("ButtonControl",), exact_name=label, timeout=0.8)
             if is_visible_in_desktop(b):

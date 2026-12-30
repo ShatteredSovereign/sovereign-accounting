@@ -8,7 +8,7 @@ import uiautomation as auto
 os.environ["E2E_JOB_NAME"] = "job3-accounting-and-payroll"
 from real_ui_common import (
     FIXTURES_DIR, VideoRecorder, bring_app_front, check_numeric_column_alignment,
-    click_any, click_ctrl, collect_visible_text, dismiss_overlays, edits_with,
+    click_any, click_drawer_close, click_ctrl, collect_visible_text, dismiss_overlays, edits_with,
     find_ctrl, fresh_install_and_onboard_0212, iter_controls, open_module,
     pick_windows_file, record, save_summary, set_edit, shot, wait_module_ready, wait_text
 )
@@ -137,7 +137,7 @@ def main():
         shot("j3-05-acct-permissions-acl.png")
         auto.SendKeys("{Esc}", waitTime=0.4)
         try:
-            click_any(win, "Close", exact=True, timeout=2)
+            click_drawer_close(win, timeout=2)
         except Exception:
             pass
         record("REQ-41", "client_acls_and_snooping_audit_ui",
@@ -155,7 +155,7 @@ def main():
             shot("j3-06-acct-intake-tray.png")
             auto.SendKeys("{Esc}", waitTime=0.4)
             try:
-                click_any(win, "Close", exact=True, timeout=2)
+                click_drawer_close(win, timeout=2)
             except Exception:
                 pass
         except Exception as e:

@@ -9,7 +9,7 @@ import uiautomation as auto
 os.environ["E2E_JOB_NAME"] = "job1-shell-and-negative"
 from real_ui_common import (
     DATA_DIR, FIXTURES_DIR, TARGET_VERSION, VideoRecorder, bring_app_front,
-    check_numeric_column_alignment, check_window_border_color, click_any,
+    check_numeric_column_alignment, check_window_border_color, click_any, click_drawer_close,
     click_ctrl, collect_visible_text, dismiss_overlays, edits_with,
     find_app_window, find_ctrl, fresh_install_and_onboard_0212, iter_controls,
     kill_app, open_module, pick_windows_file, record, save_summary, set_edit,
@@ -105,7 +105,7 @@ def main():
                f"no_key={has_no_key}, all_4_providers={has_all_4}, saved={byok_saved}, live_chat_ui={has_chat_input}",
                "j1-08-assistant-after-key-save.png")
         try:
-            click_any(win, "Close", exact=True, timeout=3)
+            click_drawer_close(win, timeout=4)
         except Exception:
             auto.SendKeys("{Esc}", waitTime=0.3)
 
@@ -123,7 +123,7 @@ def main():
                 else:
                     feat_ok = "feature" in t.lower() or "request" in t.lower()
                 try:
-                    click_any(win, "Close", exact=True, timeout=4)
+                    click_drawer_close(win, timeout=4)
                 except Exception:
                     auto.SendKeys("{Esc}", waitTime=0.3)
                 time.sleep(0.5)
