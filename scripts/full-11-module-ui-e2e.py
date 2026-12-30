@@ -64,8 +64,47 @@ def record(name: str, ok: bool, detail: str = ""):
         summary["errors"].append(f"{name}: {detail}")
 
 
+def bring_app_front(win):
+    """Keep the Sovereign Suite window in front. In run 52654042784 the GitHub runner's
+    'C:\\ProgramData\\GitHub\\Host' console came to the foreground mid-run and covered the app,
+    so later screenshots/videos showed the console and pixel comparisons were meaningless."""
+    try:
+        import ctypes
+        hwnd = win.NativeWindowHandle
+        user32 = ctypes.windll.user32
+        if user32.GetForegroundWindow() != hwnd:
+            # Minimize runner host consoles (e.g. 'C:\\ProgramData\\GitHub\\Host') that steal the foreground.
+            try:
+                for w in auto.GetRootControl().GetChildren():
+                    nm = (w.Name or "")
+                    if "GitHub" in nm and "Host" in nm or nm in ("Windows PowerShell", "Command Prompt"):
+                        user32.ShowWindow(w.NativeWindowHandle, 6)  # SW_MINIMIZE
+            except Exception:
+                pass
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(hwnd)
+            try:
+                win.SetFocus()
+            except Exception:
+                pass
+            time.sleep(0.3)
+            if user32.GetForegroundWindow() != hwnd:
+                # Topmost toggle forces z-order without leaving the window always-on-top.
+                HWND_TOPMOST, HWND_NOTOPMOST, FLAGS = -1, -2, 0x0001 | 0x0002 | 0x0040
+                user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, FLAGS)
+                user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, FLAGS)
+                user32.SetForegroundWindow(hwnd)
+                time.sleep(0.3)
+    except Exception:
+        pass
+
+
 def shot(name: str) -> Path:
     p = SHOTS_DIR / name
+    try:
+        bring_app_front(find_app_window(timeout=3))
+    except Exception:
+        pass
     img = ImageGrab.grab()
     img.save(p)
     summary["screenshots"].append({"name": name, "bytes": p.stat().st_size})
@@ -334,6 +373,10 @@ def is_visible_in_desktop(ctrl) -> bool:
 
 
 def click_ctrl(ctrl):
+    try:
+        bring_app_front(find_app_window(timeout=2))
+    except Exception:
+        pass
     scroll_into_view(ctrl)
     if is_visible_in_desktop(ctrl):
         try:
@@ -500,10 +543,10 @@ def pick_windows_file(file_path: Path, timeout=15):
     time.sleep(0.6)
 
 
-def collect_visible_text(root, max_chars=8000) -> str:
+def collect_visible_text(root, max_chars=8000, max_depth=28) -> str:
     parts = []
     seen = set()
-    for c in iter_controls(root, max_depth=28):
+    for c in iter_controls(root, max_depth=max_depth):
         try:
             if c.ControlTypeName in ("TextControl", "DataItemControl", "HeaderItemControl", "HyperlinkControl", "ButtonControl"):
                 t = (c.Name or "").strip()
@@ -716,10 +759,11 @@ def wf_tax_prep(win):
     for b in boxes[:14]:
         try:
             r = b.BoundingRectangle
-            try:
-                b.DoubleClick(simulateMove=True)
-            except Exception:
-                double_click_at((r.left + r.right) // 2, (r.top + r.bottom) // 2)
+            # Always use a real, fast OS double-click (two press/release pairs ~60 ms apart).
+            # uiautomation's DoubleClick can space the clicks too far apart for the DOM dblclick
+            # handler on .irs-amt[data-box], which left the Glass-Box drawer closed.
+            bring_app_front(win)
+            double_click_at((r.left + r.right) // 2, (r.top + r.bottom) // 2)
             time.sleep(1.5)
             # On a 1024x768 runner the drawer stacks below the form pages; scroll so it is on screen in the video.
             auto.MoveTo(600, 500)
@@ -727,7 +771,7 @@ def wf_tax_prep(win):
                 auto.WheelDown(5)
                 time.sleep(0.25)
             time.sleep(0.6)
-            after = collect_visible_text(win, 24000)
+            after = collect_visible_text(win, 40000, max_depth=40)
             # Proof must be content that exists ONLY after a box drill-down opens the Glass-Box drawer.
             # Do NOT use AUTO-FLOW/DELTA: the hidden Form 1116 sheet carries those column headers, which
             # produced a false PASS in run 52650571563 while the video showed no drawer.
@@ -749,6 +793,9 @@ def wf_tax_prep(win):
             except Exception:
                 pass
         print("[TAXPREP UIA] " + " | ".join(names[:120]), flush=True)
+        allt = collect_visible_text(win, 60000, max_depth=40)
+        hits = [k for k in ("Source document", "Glass-Box Workpaper", "Save Override", "Add Row", "W-2", "Double-click a government-form box") if k in allt]
+        print("[TAXPREP PROOF SCAN] hits=" + repr(hits) + " tail=" + allt[-1200:], flush=True)
     ws_ok = False
     try:
         click_any(win, "Glass-Box Worksheets & Overrides", timeout=10)
