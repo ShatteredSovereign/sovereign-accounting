@@ -49,6 +49,90 @@ def dump_controls(win, name):
     (TEXT_DIR / name).write_text("\n".join(rows), encoding="utf-8")
 
 
+
+def rect_of(c):
+    r = c.BoundingRectangle
+    return r.left, r.top, r.right, r.bottom
+
+
+def on_screen(c):
+    l, t, r, b = rect_of(c)
+    return r > l and b > t and t >= 130 and b <= 700
+
+
+def bring_on_screen(c, tries=30):
+    """Wheel-scroll the module pane until the control sits between y=130 and y=700 (click_ctrl clamps y to 705)."""
+    for i in range(tries):
+        try:
+            l, t, r, b = rect_of(c)
+        except Exception:
+            return False
+        if on_screen(c):
+            return True
+        auto.MoveTo(650, 450)
+        if b > 700 or t >= 700:
+            auto.WheelDown(2)
+        else:
+            auto.WheelUp(2)
+        time.sleep(0.2)
+    log("could not bring on screen", getattr(c, "Name", ""), rect_of(c))
+    return False
+
+
+def val_of(c):
+    try:
+        return c.GetValuePattern().Value
+    except Exception:
+        return None
+
+
+def fill(c, value):
+    ok = bring_on_screen(c)
+    l, t, r, b = rect_of(c)
+    if ok:
+        auto.Click((l + r) // 2, (t + b) // 2)
+        time.sleep(0.15)
+    else:
+        try:
+            c.SetFocus()
+        except Exception:
+            pass
+    auto.SendKeys("{Ctrl}a{Back}", waitTime=0.1)
+    auto.SendKeys(value, waitTime=0.05, interval=0.01)
+    time.sleep(0.2)
+    got = val_of(c)
+    if got != value:
+        try:
+            c.GetValuePattern().SetValue(value)
+            time.sleep(0.2)
+        except Exception as e:
+            log("SetValue failed", e)
+        got = val_of(c)
+    log(f"fill {c.Name!r} want={value!r} got={got!r} onscreen={ok} rect={rect_of(c)}")
+    return got
+
+
+def press(c):
+    ok = bring_on_screen(c)
+    l, t, r, b = rect_of(c)
+    if ok:
+        auto.Click((l + r) // 2, (t + b) // 2)
+    else:
+        try:
+            c.GetInvokePattern().Invoke()
+        except Exception as e:
+            log("invoke failed", e)
+    time.sleep(0.8)
+    log(f"press {c.Name!r} onscreen={ok}")
+
+
+def by_name(root, name, ctype="EditControl", index=0):
+    m = [c for c in iter_controls(root, max_depth=16) if c.ControlTypeName == ctype and (c.Name or "").strip() == name]
+    if len(m) <= index:
+        raise RuntimeError(f"{ctype} {name!r} not found ({len(m)})")
+    return m[index]
+
+
 def section(win, aid, timeout=12):
     return find_ctrl(win, automation_id=aid, timeout=timeout, max_depth=45)
 
@@ -144,9 +228,8 @@ def click_export(win, label, tag, before):
     except Exception as e:
         log("export link not found", label, e)
         return []
-    scroll_into_view(link)
     bring_app_front(win)
-    click_ctrl(link)
+    press(link)
     time.sleep(1.5)
     save_dialog_handle(DL / f"{tag}-saved")
     time.sleep(3.0)
@@ -180,17 +263,13 @@ def payroll(win):
         co = section(win, "company-setup")
         eds = kids(co, "EditControl")
         log("company edits", len(eds), [e.Name for e in eds])
-        set_edit(eds[0], "Magnolia Timber Supply LLC", use_keys=True)
-        set_edit(eds[2], "72-8419203", use_keys=True)
-        set_edit(eds[3], "LA", use_keys=True)
+        fill(by_name(co, "Legal name"), "Magnolia Timber Supply LLC")
+        fill(by_name(co, "EIN"), "72-8419203")
+        fill(by_name(co, "State"), "LA")
         # bank routing / account are edits after state
-        for e in eds:
-            nm = (e.Name or "").lower()
-            if "routing" in nm:
-                set_edit(e, "123456780", use_keys=True)
-            elif "account number" in nm:
-                set_edit(e, "000123456789", use_keys=True)
-        click_any(co, "Save company setup", exact=True, timeout=8)
+        fill(by_name(co, "Bank routing number"), "123456780")
+        fill(by_name(co, "Bank account number"), "000123456789")
+        press(by_name(co, "Save company setup", "ButtonControl"))
         time.sleep(2.5)
     except Exception as e:
         log("company setup error", e); traceback.print_exc()
@@ -207,25 +286,15 @@ def payroll(win):
             eds = kids(es, "EditControl")
             combos = kids(es, "ComboBoxControl")
             log("employee edits", len(eds), [e.Name for e in eds], "combos", [c.Name for c in combos])
-            set_edit(eds[0], eid, use_keys=True)
-            set_edit(eds[1], name, use_keys=True)
-            set_edit(eds[2], ssn, use_keys=True)
-            if combos:
-                select_combo_option(combos[0], "Salary")
-            set_edit(eds[3], rate, use_keys=True)
-            if len(combos) > 1:
-                select_combo_option(combos[1], "Biweekly")
-            if len(combos) > 2:
-                select_combo_option(combos[2], "Single")
-            set_edit(eds[7], "LA", use_keys=True)
-            for e in eds:
-                nm = (e.Name or "").lower()
-                if "routing" in nm:
-                    set_edit(e, rtn, use_keys=True)
-                elif "deposit account" in nm:
-                    set_edit(e, acct, use_keys=True)
-            btn = find_ctrl(es, control_types=("ButtonControl",), exact_name="Save employee", timeout=8)
-            click_ctrl(btn)
+            fill(by_name(es, "Employee ID"), eid)
+            fill(by_name(es, "Full name"), name)
+            fill(by_name(es, "SSN"), ssn)
+            fill(by_name(es, "Rate (annual salary or hourly dollars)"), rate)
+            fill(by_name(es, "Work state"), "LA")
+            fill(by_name(es, "Direct deposit routing"), rtn)
+            fill(by_name(es, "Direct deposit account"), acct)
+            shot(f"p-02b-employee-form-{eid}.png")
+            press(by_name(es, "Save employee", "ButtonControl"))
             time.sleep(2.5)
             dismiss_overlays(win)
         except Exception as e:
@@ -246,12 +315,12 @@ def payroll(win):
         scroll_into_view(rs)
         eds = kids(rs, "EditControl")
         log("run edits", len(eds), [e.Name for e in eds])
-        set_edit(eds[0], "2026-01", use_keys=True)
-        set_edit(eds[1], "2026-01-01", use_keys=True)
-        set_edit(eds[2], "2026-01-14", use_keys=True)
-        set_edit(eds[3], "2026-01-16", use_keys=True)
+        fill(by_name(rs, "Run ID"), "2026-01")
+        fill(by_name(rs, "Period start"), "2026-01-01")
+        fill(by_name(rs, "Period end"), "2026-01-14")
+        fill(by_name(rs, "Pay date"), "2026-01-16")
         shot("p-04-run-fields.png")
-        click_any(rs, "Preview gross-to-net", exact=True, timeout=8)
+        press(by_name(rs, "Preview gross-to-net", "ButtonControl"))
         time.sleep(3.0)
     except Exception as e:
         log("run error", e); traceback.print_exc()
@@ -263,7 +332,7 @@ def payroll(win):
     shot("p-05-preview.png")
     dump_text(win, "p-05-preview.txt")
     try:
-        click_any(win, "Post pay run", exact=True, timeout=8)
+        press(find_ctrl(win, control_types=("ButtonControl",), exact_name="Post pay run", timeout=8, max_depth=45))
         time.sleep(3.0)
     except Exception as e:
         log("post error", e)
@@ -323,13 +392,10 @@ def fixed_assets(win):
         eds = kids(reg, "EditControl")
         log("quick add edits", len(eds), [e.Name for e in eds])
         vals = ["FA-Q01", "Delivery Van", "2026-03-10", "20000.00"]
-        for e, v in zip(eds[:4], vals):
-            set_edit(e, v, use_keys=True)
-        if len(eds) >= 5:
-            set_edit(eds[4], "0", use_keys=True)
+        for nm, v in zip(["Asset ID (e.g. FA-001)", "Asset Name", "YYYY-MM-DD", "Cost (e.g. 25000.00)", "Sec. 179 (e.g. 0)"], vals + ["0"]):
+            fill(by_name(reg, nm), v)
         shot("f-02-quick-add-filled.png")
-        btn = find_ctrl(reg, control_types=("ButtonControl",), exact_name="Add Asset", timeout=8)
-        click_ctrl(btn)
+        press(by_name(reg, "Add Asset", "ButtonControl"))
         time.sleep(3.0)
     except Exception as e:
         log("quick add error", e); traceback.print_exc()
@@ -355,13 +421,22 @@ def fixed_assets(win):
         scroll_into_view(card)
         shot("f-05-import-card.png")
         fi = find_ctrl(card, automation_id="csv-file", timeout=5)
-        click_ctrl(fi)
+        press(fi)
         time.sleep(1.0)
-        pick_windows_file(csvp)
+        try:
+            pick_windows_file(csvp)
+        except Exception as e:
+            log("picker", e)
+            shot("f-05b-picker-missing.png")
+            for w in auto.GetRootControl().GetChildren():
+                log("top window", repr(w.Name), repr(w.ClassName))
         time.sleep(1.0)
         shot("f-06-import-file-chosen.png")
-        btn = find_ctrl(card, control_types=("ButtonControl",), exact_name="Import CSV", timeout=6)
-        click_ctrl(btn)
+        dump_controls(win, "f-06-controls.tsv")
+        btns = [c for c in iter_controls(card, max_depth=12) if c.ControlTypeName == "ButtonControl" and "import" in (c.Name or "").lower()]
+        log("import buttons", [b.Name for b in btns])
+        if btns:
+            press(btns[0])
         time.sleep(3.5)
         try:
             st = find_ctrl(win, automation_id="csv-import-status", timeout=3)
