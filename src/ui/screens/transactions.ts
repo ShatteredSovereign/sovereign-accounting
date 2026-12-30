@@ -38,7 +38,15 @@ function renderQueueTable(proposals: readonly Proposal[], accounts: readonly Acc
   return `<div class="sov-table-wrap"><table class="sov-table"><thead><tr><th>ID</th><th>Date</th><th>Description</th><th>Category</th><th class="sov-num">Amount</th><th>Math Proof</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-function renderImportCard(session: UiWorkspaceSession): string {
+function importAccountOptions(accounts: readonly Account[]): string {
+  const eligible = accounts.filter((a) => a.class === 'A' || a.class === 'L');
+  if (eligible.length === 0) return '<option value="1000">Checking / Cash (1000)</option>';
+  return eligible
+    .map((a) => `<option value="${escapeHtml(a.number)}"${a.number === '1000' ? ' selected' : ''}>${escapeHtml(a.name)} (${escapeHtml(a.number)})</option>`)
+    .join('');
+}
+
+function renderImportCard(session: UiWorkspaceSession, accounts: readonly Account[]): string {
   const helper = session.viewDensity === 'guided'
     ? '<p class="sov-metric-sub">Drop or choose a CSV, OFX, Excel (.xlsx), or PDF statement. Nothing posts until you approve.</p>'
     : '';
@@ -53,7 +61,7 @@ function renderImportCard(session: UiWorkspaceSession): string {
     notice === '' ? '' : `<div class="sov-dup-banner" data-testid="import-duplicate-banner">${notice}</div>`,
     '<form id="sov-import-form" data-testid="import-form" class="sov-row">',
     '<input type="file" id="sov-import-file" data-testid="file-import-input" accept=".csv,.ofx,.qfx,.qbo,.pdf,.docx,.xlsx,.pptx,.doc,.xls,.ppt" class="sov-input"/>',
-    '<select id="sov-import-account" data-testid="import-account-select" class="sov-select"><option value="1000">Checking / Cash (1000)</option></select>',
+    `<select id="sov-import-account" data-testid="import-account-select" class="sov-select">${importAccountOptions(accounts)}</select>`,
     '<button type="submit" data-testid="btn-import-file" class="sov-btn sov-btn-primary">Import Statement</button>',
     '<button type="button" data-testid="btn-approve-all" data-action="approve-all" class="sov-btn">Approve All Open</button>',
     undoBtn,
@@ -103,5 +111,5 @@ export function renderTransactionsScreen(session: UiWorkspaceSession, books: Boo
     bodyHtml: renderQueueTable(openProposals, books.accounts()),
   });
   const split = renderSplitPane(queueCard, renderSourcePreviewPane(books));
-  return [`<div><h1 class="sov-h1">Transactions</h1>${subtitle}</div>`, renderImportCard(session), renderBuyerWorkbench(books), split].join('\n');
+  return [`<div><h1 class="sov-h1">Transactions</h1>${subtitle}</div>`, renderImportCard(session, books.accounts()), renderBuyerWorkbench(books), split].join('\n');
 }
