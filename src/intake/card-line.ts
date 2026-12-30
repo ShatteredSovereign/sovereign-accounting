@@ -231,6 +231,7 @@ export function readIssuerTxnId(line: string): { readonly id: string; readonly r
   while (i < trimmed.length && isTxnIdChar(trimmed[i] ?? '')) i += 1;
   if (i < 4) return null;
   const token = trimmed.slice(0, i);
+  if (/^\d{4}-\d{2}-\d{2}$/u.test(token) || /^\d{1,2}-\d{1,2}(?:-\d{2,4})?$/u.test(token)) return null;
   if ((!token.includes('-') && !token.includes('_')) || !issuerPrefixOk(token)) return null;
   const rest = trimmed.slice(i).trim();
   if (rest !== '' && readDateToken(rest, 0) === null) return null;
