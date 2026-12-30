@@ -11,7 +11,7 @@ from real_ui_common import (
     check_numeric_column_alignment, click_any, click_ctrl,
     collect_visible_text, dismiss_overlays, edits_with, find_ctrl,
     fresh_install_and_onboard_0212, iter_controls, open_module,
-    pick_windows_file, record, save_summary, set_edit, shot, wait_text
+    pick_windows_file, record, save_summary, set_edit, shot, wait_module_ready, wait_text
 )
 
 
@@ -45,8 +45,8 @@ def main():
     win, _exe, _info = fresh_install_and_onboard_0212()
 
     # Bootstrap one Accounting client so Workpapers & sibling modules see Bayou Timber Supply LLC
-    open_module(win, "Sovereign Accounting")
-    time.sleep(3.5)
+    open_module(win, "Sovereign Accounting", wait_sec=5.0)
+    wait_module_ready(win, ["Terms of Use", "Create Books", "Reports & Tax Packet"], timeout=35)
     try:
         t_name = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-name", timeout=8)
         set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
@@ -70,8 +70,8 @@ def main():
     v1.start()
     try:
         # REQ-52: Sovereign Workpapers — Custom Sheets -> Open Grid -> Formulas/Tickmarks + Tick-and-Tie + Oil & Gas + WIP
-        open_module(win, "Sovereign Workpapers")
-        time.sleep(3.0)
+        open_module(win, "Sovereign Workpapers", wait_sec=5.0)
+        wait_module_ready(win, ["Custom Sheets", "Tick-and-Tie", "Workpapers"], timeout=35)
         dismiss_overlays(win)
         click_any(win, "Custom Sheets", timeout=10)
         time.sleep(1.5)
@@ -265,4 +265,14 @@ def main():
 
 
 if __name__ == "__main__":
+    try:
+        main()
+    except Exception as _e:
+        import traceback
+        traceback.print_exc()
+        record("FATAL", "unhandled_exception", False, str(_e))
+        save_summary()
+        raise
+
+if False:
     main()

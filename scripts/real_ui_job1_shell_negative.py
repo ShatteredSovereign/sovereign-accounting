@@ -123,12 +123,9 @@ def main():
                 else:
                     feat_ok = "feature" in t.lower() or "request" in t.lower()
                 try:
-                    click_any(win, "Cancel", timeout=3)
+                    click_any(win, "Close", exact=True, timeout=4)
                 except Exception:
-                    try:
-                        click_any(win, "Close", timeout=3)
-                    except Exception:
-                        auto.SendKeys("{Esc}", waitTime=0.3)
+                    auto.SendKeys("{Esc}", waitTime=0.3)
                 time.sleep(0.5)
             except Exception as e:
                 print(f"[FEEDBACK CHECK] {btn_lbl}: {e}", flush=True)
@@ -176,9 +173,9 @@ def main():
         record("NEG-02", "wrong_file_type_graceful", bad_handled,
                f"Wrong file (.exe) handled without crash: {after_bad[:180]}", "j1-11-wrong-file-type.png")
 
-        # NEG-3: Open Accounting -> Terms -> Very long client name (120 chars) + Cancel mid-wizard
-        open_module(win, "Sovereign Accounting")
-        time.sleep(3.5)
+        # NEG-3: Open Accounting -> Terms -> Cancel mid-wizard
+        open_module(win, "Sovereign Accounting", wait_sec=5.0)
+        time.sleep(3.0)
         try:
             t_name = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-name", timeout=8)
             set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
@@ -270,7 +267,7 @@ def main():
                 click_ctrl(c)
                 time.sleep(0.8)
             time.sleep(1.5)
-            spam_ok = "Sovereign Accounting" in collect_visible_text(win, 10000)
+            spam_ok = "Sovereign Accounting" in collect_visible_text(win, 15000)
             shot("j1-17-after-double-click-spam.png")
         except Exception as e:
             spam_ok = False

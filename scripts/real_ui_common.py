@@ -67,13 +67,15 @@ def save_summary():
 def _dismiss_system_dialogs():
     try:
         for w in auto.GetRootControl().GetChildren():
-            nm = (w.Name or "").strip()
-            if nm in ("System Properties", "Settings", "Windows Security", "Open File - Security Warning"):
+            if (w.Name or "").strip() in ("System Properties", "Performance Options", "Windows Security", "Open File - Security Warning"):
                 try:
-                    w.SetFocus()
-                    auto.SendKeys("{Esc}", waitTime=0.2)
+                    w.GetWindowPattern().Close()
                 except Exception:
-                    pass
+                    try:
+                        w.SetFocus()
+                        auto.SendKeys("{Esc}", waitTime=0.2)
+                    except Exception:
+                        pass
     except Exception:
         pass
 
@@ -82,15 +84,16 @@ def bring_app_front(win):
     try:
         _dismiss_system_dialogs()
         hwnd = win.NativeWindowHandle
-        if hwnd:
-            u32 = ctypes.windll.user32
-            if u32.IsIconic(hwnd):
-                u32.ShowWindow(hwnd, 9)
-            u32.BringWindowToTop(hwnd)
-            u32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002)
-            u32.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x0001 | 0x0002)
-            u32.SetForegroundWindow(hwnd)
-        win.SetFocus()
+        u32 = ctypes.windll.user32
+        if not hwnd or not u32.IsWindow(hwnd):
+            return
+        if u32.IsIconic(hwnd):
+            u32.ShowWindow(hwnd, 9)
+        HWND_TOPMOST, HWND_NOTOPMOST, FLAGS = -1, -2, 0x0001 | 0x0002 | 0x0010
+        u32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, FLAGS)
+        u32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, FLAGS)
+        u32.SetForegroundWindow(hwnd)
+        time.sleep(0.15)
     except Exception:
         pass
 
@@ -403,11 +406,31 @@ def dismiss_overlays(win):
             pass
 
 
-def open_module(win, mod_name: str):
+def open_module(win, mod_name: str, wait_sec: float = 4.0):
     bring_app_front(win)
-    c = find_ctrl(win, control_types=("ButtonControl", "ListItemControl", "HyperlinkControl", "TextControl"), exact_name=mod_name, timeout=12)
+    c = find_ctrl(win, control_types=("ButtonControl", "ListItemControl", "HyperlinkControl", "TextControl"), exact_name=mod_name, timeout=15)
     click_ctrl(c)
-    time.sleep(2.2)
+    time.sleep(1.5)
+    try:
+        btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Open module workspace", timeout=8)
+        bring_app_front(win)
+        click_ctrl(btn)
+        time.sleep(wait_sec)
+    except Exception:
+        time.sleep(1.5)
+
+
+def wait_module_ready(win, keywords, timeout: float = 35.0):
+    deadline = time.time() + timeout
+    last = ""
+    while time.time() < deadline:
+        bring_app_front(win)
+        last = collect_visible_text(win, 16000)
+        low = last.lower()
+        if any(k.lower() in low for k in keywords):
+            return True, last
+        time.sleep(0.8)
+    return False, last
 
 
 def pick_windows_file(file_path: Path, timeout: float = 12.0):

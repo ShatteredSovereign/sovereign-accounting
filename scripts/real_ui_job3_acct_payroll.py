@@ -10,7 +10,7 @@ from real_ui_common import (
     FIXTURES_DIR, VideoRecorder, bring_app_front, check_numeric_column_alignment,
     click_any, click_ctrl, collect_visible_text, dismiss_overlays, edits_with,
     find_ctrl, fresh_install_and_onboard_0212, iter_controls, open_module,
-    pick_windows_file, record, save_summary, set_edit, shot, wait_text
+    pick_windows_file, record, save_summary, set_edit, shot, wait_module_ready, wait_text
 )
 
 
@@ -54,8 +54,8 @@ def main():
     v1 = VideoRecorder("j3-01-accounting-deep-features.mp4")
     v1.start()
     try:
-        open_module(win, "Sovereign Accounting")
-        time.sleep(3.5)
+        open_module(win, "Sovereign Accounting", wait_sec=5.0)
+        wait_module_ready(win, ["Terms of Use", "Create Books", "Reports & Tax Packet"], timeout=35)
         try:
             t_name = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-name", timeout=8)
             set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
@@ -231,8 +231,8 @@ def main():
     v2 = VideoRecorder("j3-02-payroll-deep-scorp-states-filings.mp4")
     v2.start()
     try:
-        open_module(win, "Sovereign Payroll")
-        time.sleep(3.5)
+        open_module(win, "Sovereign Payroll", wait_sec=5.0)
+        wait_module_ready(win, ["Save company setup", "Payroll", "Save employee"], timeout=35)
         dismiss_overlays(win)
         shot("j3-10-payroll-initial.png")
 
@@ -328,4 +328,14 @@ def main():
 
 
 if __name__ == "__main__":
+    try:
+        main()
+    except Exception as _e:
+        import traceback
+        traceback.print_exc()
+        record("FATAL", "unhandled_exception", False, str(_e))
+        save_summary()
+        raise
+
+if False:
     main()

@@ -10,7 +10,7 @@ from real_ui_common import (
     VideoRecorder, bring_app_front, check_numeric_column_alignment, click_any,
     click_ctrl, collect_visible_text, dismiss_overlays, double_click_at,
     edits_with, find_ctrl, fresh_install_and_onboard_0212, is_visible_in_desktop,
-    iter_controls, open_module, record, save_summary, set_edit, shot, wait_text
+    iter_controls, open_module, record, save_summary, set_edit, shot, wait_module_ready, wait_text
 )
 
 
@@ -23,8 +23,8 @@ def main():
     v1 = VideoRecorder("j2-01-tax-prep-gov-form-glassbox-py.mp4")
     v1.start()
     try:
-        open_module(win, "Sovereign Tax Prep")
-        time.sleep(3.5)
+        open_module(win, "Sovereign Tax Prep", wait_sec=5.0)
+        wait_module_ready(win, ["Government Form Workstation", "Accept Terms", "Busy-Season"], timeout=35)
         dismiss_overlays(win)
         try:
             btn = find_ctrl(win, control_types=("ButtonControl",), exact_name="Accept Terms", timeout=4)
@@ -244,4 +244,14 @@ def main():
 
 
 if __name__ == "__main__":
+    try:
+        main()
+    except Exception as _e:
+        import traceback
+        traceback.print_exc()
+        record("FATAL", "unhandled_exception", False, str(_e))
+        save_summary()
+        raise
+
+if False:
     main()
