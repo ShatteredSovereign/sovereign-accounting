@@ -616,22 +616,11 @@ def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", 
     if inspect_onboarding:
         shot("j1-03-license-screen.png")
     if license_key_env and os.environ.get(license_key_env):
-        try:
-            auto.SetClipboardText(os.environ[license_key_env].strip())
-            key_edit = find_ctrl(win, control_types=("EditControl", "DocumentControl"), timeout=10)
-            r = key_edit.BoundingRectangle
-            auto.Click(int((r.left + r.right) / 2), int((r.top + r.bottom) / 2))
-            time.sleep(0.3)
-            auto.SendKeys("{Ctrl}a", waitTime=0.1)
-            auto.SendKeys("^a^v", waitTime=0.5)
-            time.sleep(0.5)
-            click_any(win, "Activate key", exact=True, timeout=10)
-            time.sleep(2.0)
-        finally:
-            try:
-                auto.SetClipboardText("")
-            except Exception:
-                pass
+        key_edit = find_ctrl(win, control_types=("EditControl", "DocumentControl"), timeout=10)
+        set_edit(key_edit, os.environ[license_key_env].strip(), use_keys=True)
+        time.sleep(0.6)
+        click_any(win, "Activate key", exact=True, timeout=10)
+        time.sleep(2.5)
     else:
         click_any(win, "Start evaluation", exact=True, timeout=10)
     time.sleep(0.8)
@@ -686,23 +675,19 @@ def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC
         if "Welcome to Sovereign Accounting" not in txt_now and "Create Books" not in txt_now:
             break
         try:
-            # Find the empty EditControl for '2. Name your books or client entity' (unlike Reviewer which has 'Owner')
-            empty_edits = []
+            lbl = None
             for c in iter_controls(win, max_depth=40):
                 try:
-                    if c.ControlTypeName == "EditControl" and is_visible_in_desktop(c) and c.BoundingRectangle.left > 240 and c.BoundingRectangle.top > 350:
-                        val = ""
-                        try:
-                            val = (c.GetValuePattern().Value or "").strip()
-                        except Exception:
-                            pass
-                        if val == "":
-                            empty_edits.append(c)
+                    if "name your books" in (c.Name or "").lower() and is_visible_in_desktop(c):
+                        lbl = c
+                        break
                 except Exception:
                     pass
-            empty_edits.sort(key=lambda c: c.BoundingRectangle.top)
-            if empty_edits:
-                set_edit(empty_edits[0], client_name, use_keys=True)
+            if lbl is not None:
+                rl = lbl.BoundingRectangle
+                auto.Click(int(rl.left + 120), int(rl.bottom + 24))
+                time.sleep(0.3)
+                auto.SendKeys(client_name, waitTime=0.3)
                 time.sleep(0.4)
             auto.MoveTo(520, 420)
             for _ in range(6):
