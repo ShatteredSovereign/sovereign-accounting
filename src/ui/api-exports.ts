@@ -17,6 +17,8 @@ import type { UiWorkspaceSession } from './workspace-state.ts';
 
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
+const MIN_EXPORT_TAX_YEAR = 2000;
+const MAX_EXPORT_TAX_YEAR = 2100;
 
 const BOOKKEEPING_FORMATS: Readonly<Record<string, ExportFormat>> = {
   qbo: 'qbo-csv',
@@ -77,7 +79,7 @@ function resolveExportTaxYear(session: UiWorkspaceSession, taxYearParam?: string
     return session.contextBus.getState().taxYear || new Date().getUTCFullYear();
   }
   const parsed = Number(taxYearParam);
-  if (!Number.isInteger(parsed) || parsed < 2000 || parsed > 2100) return null;
+  if (!Number.isInteger(parsed) || parsed < MIN_EXPORT_TAX_YEAR || parsed > MAX_EXPORT_TAX_YEAR) return null;
   return parsed;
 }
 
@@ -92,7 +94,8 @@ function sendTaxHandoffExport(session: UiWorkspaceSession, books: Books, res: Se
 }
 
 /** Handles `GET /api/export?format=...` against the active Books SQLite database. */
-function dispatchExport(session: UiWorkspaceSession, books: Books, format: string, res: ServerResponse, taxYearParam?: string | null): void {
+function dispatchExport(session: UiWorkspaceSession, books: Books, req: { readonly format: string; readonly taxYearParam?: string | null }, res: ServerResponse): void {
+  const { format, taxYearParam } = req;
   if (format === 'xlsx') {
     sendDownload(res, { filename: 'sovereign-books.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: exportBooksXlsx(books) });
     return;
@@ -110,7 +113,7 @@ export function handleExportRoute(session: UiWorkspaceSession, format: string, r
   if (session.activeBooksPath === null) { sendJson(res, HTTP_BAD_REQUEST, { error: 'No active books initialized' }); return; }
   const books = Books.open(session.activeBooksPath);
   try {
-    dispatchExport(session, books, format, res, taxYearParam);
+    dispatchExport(session, books, { format, taxYearParam }, res);
   } finally {
     books.close();
   }
