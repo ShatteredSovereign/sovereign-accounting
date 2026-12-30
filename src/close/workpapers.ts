@@ -34,8 +34,9 @@ function firstHuman(books: Books): string {
 
 function proposeCited(books: Books, draft: EntryDraft, note: string): number {
   const actor = firstHuman(books);
-  const source = addNoteSource(books, note, actor);
-  const prop = books.propose({ ...draft, cites: [{ source, quote: note.split('\n')[0] ?? note }] }, actor);
+  const unique = `${note} [${books.status().head.hash.slice(0, 12)}-${String(books.proposals('all').length + 1)}]`;
+  const source = addNoteSource(books, unique, actor);
+  const prop = books.propose({ ...draft, cites: [{ source, quote: unique.split('\n')[0] ?? unique }] }, actor);
   return prop.id;
 }
 

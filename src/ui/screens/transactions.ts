@@ -3,7 +3,7 @@
  */
 import { Books, formatMoney, type Account, type Proposal } from '../../core/index.ts';
 import { loadCloseRegister } from '../../close/register.ts';
-import { escapeHtml, renderBadge, renderBanner, renderCard, renderSplitPane } from '../design-system/index.ts';
+import { escapeHtml, renderBadge, renderBanner, renderCard } from '../design-system/index.ts';
 import type { UiWorkspaceSession } from '../workspace-state.ts';
 import { renderBuyerWorkbench } from './buyer-workbench.ts';
 
@@ -128,6 +128,5 @@ export function renderTransactionsScreen(session: UiWorkspaceSession, books: Boo
     title: `Review Queue (${String(openProposals.length)} open)`,
     bodyHtml: renderQueueTable(openProposals, books.accounts(), classByProposal),
   });
-  const split = renderSplitPane(queueCard, renderSourcePreviewPane(books));
-  return [`<div><h1 class="sov-h1">Transactions</h1>${subtitle}</div>`, renderImportCard(session, books.accounts()), renderIntakeHistory(session), renderBuyerWorkbench(books), split].join('\n');
+  return [`<div><h1 class="sov-h1">Transactions</h1>${subtitle}</div>`, renderImportCard(session, books.accounts()), renderIntakeHistory(session), renderBuyerWorkbench(books), queueCard, renderSourcePreviewPane(books)].join('\n');
 }

@@ -12,8 +12,14 @@ function money(cents: bigint): string {
   return formatMoney(cents, { grouping: true });
 }
 
-function accountOptions(books: Books): string {
-  return books.accounts().map((a) => `<option value="${escapeHtml(a.number)}">${escapeHtml(a.number)} ${escapeHtml(a.name)}</option>`).join('');
+function accountOptions(books: Books, selected: string, extra?: { number: string; name: string }): string {
+  const rows = books.accounts().map((a) => ({ number: a.number, name: a.name }));
+  if (extra !== undefined && !rows.some((a) => a.number === extra.number)) rows.push(extra);
+  return rows.map((a) => `<option value="${escapeHtml(a.number)}"${a.number === selected ? ' selected' : ''}>${escapeHtml(a.number)} ${escapeHtml(a.name)}</option>`).join('');
+}
+
+function defaultAccount(books: Books, pred: (n: string, name: string, cls: string) => boolean, fallback: string): string {
+  return books.accounts().find((a) => pred(a.number, a.name.toLowerCase(), a.class))?.number ?? fallback;
 }
 
 function openingCard(books: Books, register: CloseRegister): string {
@@ -94,11 +100,11 @@ function assetsCard(register: CloseRegister): string {
       emptyMessage: 'No fixed assets on the register yet.',
     }),
     '<form id="sov-asset-form" data-testid="asset-form" class="sov-row">',
-    '<input class="sov-input" name="assetId" data-testid="asset-id" placeholder="Asset ID" required/>',
-    '<input class="sov-input" name="name" data-testid="asset-name" placeholder="Description" required/>',
-    '<input class="sov-input sov-num" name="cost" data-testid="asset-cost" placeholder="Cost 0.00" required/>',
-    '<input class="sov-input sov-num" name="salvage" data-testid="asset-salvage" placeholder="Salvage 0.00"/>',
-    '<input class="sov-input" name="placedInService" data-testid="asset-pis" type="date" required/>',
+    '<label>Asset ID <input class="sov-input" name="assetId" data-testid="asset-id" required/></label>',
+    '<label>Description <input class="sov-input" name="name" data-testid="asset-name" required/></label>',
+    '<label>Cost <input class="sov-input sov-num" name="cost" data-testid="asset-cost" placeholder="0.00" required/></label>',
+    '<label>Salvage <input class="sov-input sov-num" name="salvage" data-testid="asset-salvage" placeholder="0.00"/></label>',
+    '<label>Placed in service <input class="sov-input" name="placedInService" data-testid="asset-pis" type="date" required/></label>',
     '<select class="sov-select" name="method" data-testid="asset-method">',
     '<option value="macrs-5yr">MACRS 5-year half-year</option>',
     '<option value="macrs-7yr">MACRS 7-year half-year</option>',
@@ -110,18 +116,19 @@ function assetsCard(register: CloseRegister): string {
     '<option value="macrs-39yr">MACRS 39-year nonresidential</option>',
     '<option value="straight-line">Straight-line</option>',
     '</select>',
-    '<input class="sov-input" name="usefulLifeYears" data-testid="asset-life" placeholder="Life years" value="5"/>',
-    '<input class="sov-input" name="propertyClass" data-testid="asset-class" placeholder="Property or class"/>',
+    '<label>Life years <input class="sov-input" name="usefulLifeYears" data-testid="asset-life" value="5"/></label>',
+    '<label>Property or class <input class="sov-input" name="propertyClass" data-testid="asset-class"/></label>',
     '<button type="submit" class="sov-btn sov-btn-primary" data-testid="btn-asset-save">Save Asset</button>',
     '</form>',
     '<form id="sov-depr-form" data-testid="depr-form" class="sov-row">',
-    '<input class="sov-input" name="assetId" data-testid="depr-asset-id" placeholder="Asset ID"/>',
+    '<label>Asset ID for depreciation <input class="sov-input" name="assetId" data-testid="depr-asset-id"/></label>',
     '<button type="submit" class="sov-btn" data-testid="btn-depr-propose">Propose This Year Depreciation</button>',
+    '<span id="sov-depr-status" class="sov-metric-sub" role="status"></span>',
     '</form>',
     '<form id="sov-dispose-form" data-testid="dispose-form" class="sov-row">',
-    '<input class="sov-input" name="assetId" data-testid="dispose-asset-id" placeholder="Asset ID"/>',
-    '<input class="sov-input" name="date" data-testid="dispose-date" type="date"/>',
-    '<input class="sov-input sov-num" name="proceeds" data-testid="dispose-proceeds" placeholder="Proceeds 0.00"/>',
+    '<label>Asset ID for disposition <input class="sov-input" name="assetId" data-testid="dispose-asset-id"/></label>',
+    '<label>Disposition date <input class="sov-input" name="date" data-testid="dispose-date" type="date"/></label>',
+    '<label>Proceeds <input class="sov-input sov-num" name="proceeds" data-testid="dispose-proceeds" placeholder="0.00"/></label>',
     '<button type="submit" class="sov-btn" data-testid="btn-dispose-propose">Propose Disposition</button>',
     '</form>',
   ].join('');
@@ -136,7 +143,9 @@ function loansCard(books: Books, register: CloseRegister): string {
     { text: money(BigInt(l.paymentCents)), numeric: true },
     { text: l.liabilityAccount },
   ]);
-  const opts = accountOptions(books);
+  const liability = defaultAccount(books, (_n, name, cls) => cls === 'L' && (name.includes('loan') || name.includes('note') || name.includes('mortgage')), '2500');
+  const interest = defaultAccount(books, (_n, name, cls) => cls === 'X' && name.includes('interest'), '7100');
+  const cash = defaultAccount(books, (n, _name, cls) => cls === 'A' && n === '1000', '1000');
   const body = [
     renderDataTable({
       columns: [{ label: 'ID' }, { label: 'Loan' }, { label: 'Principal', numeric: true }, { label: 'Payment', numeric: true }, { label: 'Liability' }],
@@ -144,17 +153,18 @@ function loansCard(books: Books, register: CloseRegister): string {
       emptyMessage: 'No loans on the register yet.',
     }),
     '<form id="sov-loan-form" data-testid="loan-form" class="sov-row">',
-    '<input class="sov-input" name="loanId" data-testid="loan-id" placeholder="Loan ID" required/>',
-    '<input class="sov-input" name="name" data-testid="loan-name" placeholder="Lender / loan name" required/>',
-    '<input class="sov-input sov-num" name="principal" data-testid="loan-principal" placeholder="Beginning principal 0.00" required/>',
-    '<input class="sov-input" name="rateBps" data-testid="loan-rate" placeholder="Rate bps (e.g. 650)" value="0"/>',
-    '<input class="sov-input" name="termMonths" data-testid="loan-term" placeholder="Term months" value="12"/>',
-    '<input class="sov-input" name="startDate" data-testid="loan-start" type="date"/>',
-    '<input class="sov-input sov-num" name="payment" data-testid="loan-payment" placeholder="Payment 0.00"/>',
-    `<select class="sov-select" name="liabilityAccount" data-testid="loan-liability">${opts}</select>`,
-    `<select class="sov-select" name="interestAccount" data-testid="loan-interest">${opts}</select>`,
-    `<select class="sov-select" name="cashAccount" data-testid="loan-cash">${opts}</select>`,
+    '<label>Loan ID <input class="sov-input" name="loanId" data-testid="loan-id" required/></label>',
+    '<label>Lender / loan name <input class="sov-input" name="name" data-testid="loan-name" required/></label>',
+    '<label>Beginning principal <input class="sov-input sov-num" name="principal" data-testid="loan-principal" placeholder="0.00" required/></label>',
+    '<label>Annual rate (basis points) <input class="sov-input" name="rateBps" data-testid="loan-rate" value="0"/></label>',
+    '<label>Term months <input class="sov-input" name="termMonths" data-testid="loan-term" value="12"/></label>',
+    '<label>First payment date <input class="sov-input" name="startDate" data-testid="loan-start" type="date"/></label>',
+    '<label>Payment <input class="sov-input sov-num" name="payment" data-testid="loan-payment" placeholder="0.00"/></label>',
+    `<label>Liability account <select class="sov-select" name="liabilityAccount" data-testid="loan-liability">${accountOptions(books, liability, { number: '2500', name: 'Loan Payable' })}</select></label>`,
+    `<label>Interest account <select class="sov-select" name="interestAccount" data-testid="loan-interest">${accountOptions(books, interest, { number: '7100', name: 'Interest Expense' })}</select></label>`,
+    `<label>Cash account <select class="sov-select" name="cashAccount" data-testid="loan-cash">${accountOptions(books, cash)}</select></label>`,
     '<button type="submit" class="sov-btn sov-btn-primary" data-testid="btn-loan-save">Save Loan and Propose Payment Split</button>',
+    '<span id="sov-loan-status" class="sov-metric-sub" role="status"></span>',
     '</form>',
   ].join('');
   return renderCard({ title: 'Loans and Lines of Credit', bodyHtml: body });
@@ -178,8 +188,8 @@ function vendorsCard(register: CloseRegister, taxYear: number): string {
       emptyMessage: 'No vendor roster imported yet.',
     }),
     '<form id="sov-vendor-pay-form" data-testid="vendor-pay-form" class="sov-row">',
-    '<input class="sov-input" name="vendorId" data-testid="vendor-id" placeholder="Vendor ID"/>',
-    '<input class="sov-input sov-num" name="paid" data-testid="vendor-paid" placeholder="YTD paid 0.00"/>',
+    '<label>Vendor ID <input class="sov-input" name="vendorId" data-testid="vendor-id"/></label>',
+    '<label>YTD paid <input class="sov-input sov-num" name="paid" data-testid="vendor-paid" placeholder="0.00"/></label>',
     '<select class="sov-select" name="form" data-testid="vendor-form"><option value="1099-NEC">1099-NEC</option><option value="1099-MISC">1099-MISC</option><option value="none">Not reportable</option></select>',
     '<button type="submit" class="sov-btn sov-btn-primary" data-testid="btn-vendor-save">Save Vendor Payment</button>',
     '</form>',
@@ -197,8 +207,8 @@ function classCard(register: CloseRegister): string {
       emptyMessage: 'No property or class tags yet.',
     }),
     '<form id="sov-class-form" data-testid="class-form" class="sov-row">',
-    '<input class="sov-input" name="proposalId" data-testid="class-proposal" placeholder="Proposal ID"/>',
-    '<input class="sov-input" name="className" data-testid="class-name" placeholder="Property or class"/>',
+    '<label>Proposal ID <input class="sov-input" name="proposalId" data-testid="class-proposal"/></label>',
+    '<label>Property or class <input class="sov-input" name="className" data-testid="class-name"/></label>',
     '<button type="submit" class="sov-btn sov-btn-primary" data-testid="btn-class-save">Save Tag</button>',
     '</form>',
   ].join('');

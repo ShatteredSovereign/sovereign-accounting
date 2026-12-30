@@ -126,6 +126,15 @@ describe('batch intake, close workpapers, and tax-handoff close packet', () => {
         ],
       });
       assert.ok(result.proposalId > 0);
+      const again = proposeOpeningBalances(books, path, {
+        asOf: '2025-01-01',
+        lines: [
+          { account: '1000', name: 'Business Checking', dollars: '1,250.00', class: 'A' },
+          { account: '2100', name: 'Credit Card', dollars: '250.00', class: 'L' },
+          { account: '3000', name: 'Owner Equity', dollars: '1,000.00', class: 'E' },
+        ],
+      });
+      assert.ok(again.proposalId > result.proposalId);
       books.close();
       const reopened = Books.open(path);
       assert.equal(reopened.verify().ok, true);
@@ -324,6 +333,8 @@ describe('batch intake, close workpapers, and tax-handoff close packet', () => {
         });
         assert.equal(closePage.status, 200);
         assert.match(closePage.body, /Close Workpapers/);
+        assert.match(closePage.body, /7100 Interest Expense/);
+        assert.match(closePage.body, /2500 Loan Payable/);
       } finally {
         await srv.close();
       }
