@@ -124,8 +124,9 @@ def main():
                     feat_ok = "feature" in t.lower() or "request" in t.lower()
                 closed = click_drawer_close(win, timeout=3)
                 if not closed:
-                    auto.SendKeys("{Esc}", waitTime=0.4)
-                    time.sleep(0.4)
+                    r_win = win.BoundingRectangle
+                    auto.Click(r_win.left + 768, r_win.top + 502)
+                    time.sleep(0.5)
                 time.sleep(0.5)
             except Exception as e:
                 print(f"[FEEDBACK CHECK] {btn_lbl}: {e}", flush=True)
@@ -212,10 +213,15 @@ def main():
         theme_ok = False
         try:
             # Close Feature Request drawer unconditionally before theme toggle
-            for _ in range(3):
-                if not click_drawer_close(win, timeout=2):
+            for _ in range(2):
+                if click_drawer_close(win, timeout=1.5):
+                    time.sleep(0.5)
+                else:
+                    # Fallback to verified Close button center (768, 502) in 1024x768 layout
+                    r_win = win.BoundingRectangle
+                    auto.Click(r_win.left + 768, r_win.top + 502)
+                    time.sleep(0.5)
                     break
-                time.sleep(0.5)
             before_t = shot("j1-14a-dark-theme.png")
             click_any(win, "Light theme", timeout=8)
             time.sleep(1.8)

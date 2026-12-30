@@ -479,11 +479,20 @@ def wait_module_ready(win, keywords, timeout: float = 35.0):
 def pick_windows_file(file_path: Path, timeout: float = 12.0):
     deadline = time.time() + timeout
     while time.time() < deadline:
-        for w in auto.GetRootControl().GetChildren():
-            nm = (w.Name or "").lower()
-            if nm in ("open", "choose file", "select file") or "open" in nm:
+        candidates = []
+        for top in auto.GetRootControl().GetChildren():
+            candidates.append(top)
+            if "Sovereign Suite" in (top.Name or ""):
                 try:
-                    edit = w.EditControl(Name="File name:", searchDepth=8)
+                    candidates.extend(top.GetChildren())
+                except Exception:
+                    pass
+        for w in candidates:
+            nm = (w.Name or "").lower()
+            cls = (w.ClassName or "")
+            if cls == "#32770" or nm in ("open", "choose file", "select file") or ("open" in nm and "sovereign" not in nm):
+                try:
+                    edit = w.EditControl(Name="File name:", searchDepth=10)
                     if edit.Exists(1.0, 0.2):
                         edit.SetFocus()
                         edit.GetValuePattern().SetValue(str(file_path))
