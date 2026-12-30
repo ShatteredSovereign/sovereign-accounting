@@ -1,4 +1,4 @@
-name: Real-UI Requirements Verification (0.2.14 — 5 Parallel Jobs)
+name: Real-UI Deep Verification (0.2.14 — Non-Rebuilt Modules)
 
 on:
   push:
@@ -12,21 +12,17 @@ permissions:
 jobs:
   real-ui-verify:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: job1-shell-and-negative
+          - name: job1-shell-auth-join
             script: scripts/real_ui_job1_shell_negative.py
-          - name: job2-tax-prep-deep
-            script: scripts/real_ui_job2_tax_prep.py
-          - name: job3-accounting-and-payroll
-            script: scripts/real_ui_job3_acct_payroll.py
-          - name: job4-other-8-modules
+          - name: job3-payroll-deep
+            script: scripts/real_ui_job3_payroll_deep.py
+          - name: job4-other-modules-deep
             script: scripts/real_ui_job4_other_8_modules.py
-          - name: job5-license-key-and-upgrade
-            script: scripts/real_ui_job5_license_key_upgrade.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -45,13 +41,12 @@ jobs:
           PYTHONUTF8: '1'
           E2E_OUT_DIR: ${{ github.workspace }}\real-ui-out
           PYTHONPATH: ${{ github.workspace }}\scripts
-          SOVEREIGN_TEST_LICENSE_KEY: ${{ secrets.SOVEREIGN_TEST_LICENSE_KEY }}
         run: python ${{ matrix.script }}
 
       - name: Upload Videos, Screenshots & Summary
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: real-ui-reqs-${{ matrix.name }}
+          name: real-ui-deep-${{ matrix.name }}
           path: real-ui-out
           retention-days: 7

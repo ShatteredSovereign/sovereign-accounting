@@ -563,7 +563,7 @@ def check_numeric_column_alignment(win, context_name: str):
     return ok, f"{context_name}: {len(cells)} numeric cells, max_right_edge_spread={max_spread}px, has_commas={has_commas}, cols={col_details[:5]}"
 
 
-def fresh_install_and_onboard_0212(firm_name: str = "Catherine L. Dupuis, CPA", inspect_onboarding: bool = False, version: str = None, license_key_env: str = None):
+def fresh_install_and_onboard_0212(firm_name: str = "Pelican Bayou CPAs LLP", inspect_onboarding: bool = False, version: str = None, license_key_env: str = None):
     """Clean install 0.2.12 via NSIS GUI and complete exact Desktop 0.2.12 onboarding wizard."""
     kill_app()
     if DATA_DIR.exists():
@@ -680,7 +680,7 @@ def bootstrap_accounting_client(win, client_name: str = "Bayou Timber Supply LLC
     wait_module_ready(win, ["Terms of Use", "Create Books", "Reports & Tax Packet"], timeout=35)
     try:
         t_name = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-name", timeout=6)
-        set_edit(t_name, "Catherine L. Dupuis, CPA", use_keys=True)
+        set_edit(t_name, "Pelican Bayou CPAs LLP", use_keys=True)
         try:
             t_firm = find_ctrl(win, control_types=("EditControl",), automation_id="sov-terms-firm", timeout=2)
             set_edit(t_firm, client_name, use_keys=True)
