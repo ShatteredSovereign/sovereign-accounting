@@ -691,14 +691,26 @@ def wf_tax_prep(win):
     ok_form, txt = wait_text(win, ["U.S. Individual Income Tax Return"], timeout=20)
     shot("30-taxprep-gov-form-1040.png")
     markers = [m for m in ("U.S. Individual Income Tax Return", "Filing Status", "adjusted gross income", "taxable income") if m.lower() in txt.lower()]
+    auto.MoveTo(600, 500)
+    for _ in range(3):
+        auto.WheelDown(4)
+        time.sleep(0.4)
+    shot("30b-taxprep-gov-form-1040-lines.png")
     boxes = []
     for c in iter_controls(win, max_depth=40):
         try:
             nm = (c.Name or "").strip()
-            if c.ControlTypeName in ("TextControl", "DataItemControl", "CustomControl", "EditControl", "GroupControl") and re.fullmatch(r"-?\(?\$?[\d,]+\)?", nm or "x") and is_visible_in_desktop(c):
-                boxes.append(c)
+            aid = c.AutomationId or ""
+            if not is_visible_in_desktop(c):
+                continue
+            if c.ControlTypeName == "DataItemControl" or re.fullmatch(r"-?\(?\$?\d{1,3}(,\d{3})*(\.\d{2})?\)?", nm or "x") and ("," in nm or "." in nm):
+                r = c.BoundingRectangle
+                if r.width() >= 6 and r.height() >= 6:
+                    boxes.append(c)
         except Exception:
             continue
+    # Prefer boxes that carry an amount over blank ones
+    boxes.sort(key=lambda c: 0 if re.search(r"\d", c.Name or "") else 1)
     drilled = False
     drill_detail = ""
     for b in boxes[:14]:
@@ -740,7 +752,23 @@ def wf_workpapers(win):
     time.sleep(3.0)
     dismiss_overlays(win)
     click_any(win, "Custom Sheets", timeout=12)
-    ok_panel, _ = wait_text(win, ["Custom Workpaper Sheets"], timeout=12)
+    ok_panel, panel_txt = wait_text(win, ["Custom Workpaper Sheets"], timeout=12)
+    import_note = "client already available"
+    if "No authorized clients" in panel_txt:
+        try:
+            click_any(win, "Tick-and-Tie", timeout=10)
+            time.sleep(1.0)
+            click_any(win, "Choose File", timeout=8)
+            pick_windows_file(FIXTURES_DIR / "opening-trial-balance-2026-01-01.csv")
+            time.sleep(1.0)
+            click_any(win, "Import Trial Balance", timeout=8)
+            time.sleep(2.5)
+            shot("33a-workpapers-tb-import.png")
+            import_note = "TB import attempted: " + collect_visible_text(win, 16000)[-300:]
+        except Exception as e:
+            import_note = f"TB import via UI failed: {e}"
+        click_any(win, "Custom Sheets", timeout=12)
+        ok_panel, panel_txt = wait_text(win, ["Custom Workpaper Sheets"], timeout=12)
     shot("33-workpapers-custom-sheets.png")
     title = "E2E Cash Lead Sheet"
     fields = edits_with(win, "Workpaper Title") or edits_with(win, automation_id="sheets-title")
@@ -762,7 +790,7 @@ def wf_workpapers(win):
     click_any(win, "Tick-and-Tie", timeout=10)
     tt_ok, _ = wait_text(win, ["Tick"], timeout=8)
     shot("36-workpapers-tick-and-tie.png")
-    return ok_panel and created and tt_ok, f"custom sheets panel={ok_panel}; created '{title}'={created}; grid opened={opened}; tick-and-tie={tt_ok}; status={txt[-200:]}"
+    return ok_panel and created and tt_ok, f"{import_note[:300]} | custom sheets panel={ok_panel}; created '{title}'={created}; grid opened={opened}; tick-and-tie={tt_ok}; status={txt[-200:]}"
 
 
 def wf_fixed_assets(win):
@@ -992,7 +1020,26 @@ def main():
         time.sleep(0.5)
         click_btn(win, "Create Books & Open Workspace", exact=False, timeout=10)
         time.sleep(2.5)
-        record("sa_client_created_ui", "Bayou Timber Supply LLC" in collect_visible_text(win, 6000), "Created Bayou Timber Supply LLC via Sovereign Accounting setup wizard UI")
+        client_seen = "Bayou Timber Supply LLC" in collect_visible_text(win, 6000)
+        if not client_seen:
+            for _c in iter_controls(win, max_depth=28):
+                try:
+                    if _c.ControlTypeName in ("ComboBoxControl", "EditControl", "TextControl"):
+                        _v = ""
+                        try:
+                            _v = _c.GetValuePattern().Value or ""
+                        except Exception:
+                            _v = ""
+                        if "Bayou Timber Supply LLC" in _v or "Bayou Timber Supply LLC" in (_c.Name or ""):
+                            client_seen = True
+                            break
+                except Exception:
+                    continue
+        if not client_seen:
+            client_seen, _ = wait_text(win, ["Transactions"], timeout=6)
+            client_seen = client_seen and "Bayou Timber Supply LLC" in " ".join(
+                ((c.Name or "") + " " + ((c.GetValuePattern().Value or "") if c.ControlTypeName == "ComboBoxControl" else "")) for c in iter_controls(win, max_depth=28) if c.ControlTypeName in ("ComboBoxControl", "TextControl"))
+        record("sa_client_created_ui", client_seen, "Created Bayou Timber Supply LLC via Sovereign Accounting setup wizard UI")
         summary["uiDrivenSteps"].append("Created Bayou Timber Supply LLC via Sovereign Accounting setup wizard UI")
 
         # Navigate to Transactions screen
